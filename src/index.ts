@@ -47,7 +47,7 @@ export default {
    const token=userToken(req);const verified=await auth.fetch(new Request("https://do/verify",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token})}));
    if(!verified.ok)return fail("로그인이 필요합니다.",401);
    const identity=await verified.json() as {userId:string;username:string};
-   if(url.pathname==="/api/rooms"&&req.method==="POST"){const body=await req.json() as any;const code=rand(3).toUpperCase().slice(0,6);const id=env.GAME.idFromName("ROOM:"+code);return env.GAME.get(id).fetch(new Request("https://do/create",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({identity,settings:body,code})}));}
+   if(url.pathname==="/api/rooms"&&req.method==="POST"){const body=await req.json() as any;for(let attempt=0;attempt<5;attempt++){const code=rand(3).toUpperCase().slice(0,6);const id=env.GAME.idFromName("ROOM:"+code);const response=await env.GAME.get(id).fetch(new Request("https://do/create",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({identity,settings:body,code})}));if(response.status!==409)return response;}return fail("방 코드 생성에 실패했습니다. 다시 시도해 주세요.",503);}
    const match=url.pathname.match(/^\/api\/rooms\/([A-Fa-f0-9]+)(?:\/(join|trade|order|cancel|reset|start|finish))?$/);
    if(match){
     const action=match[2]||"state";
@@ -79,13 +79,15 @@ export class GameRoom {
    const username=String(body.username||"").trim().toLowerCase(),password=String(body.password||"");
    if(!/^[a-z0-9_]{3,20}$/.test(username)||password.length<8||password.length>128)return fail("아이디는 영문/숫자/_ 3~20자, 비밀번호는 8자 이상이어야 합니다.");
    const key="account:"+username;let account=await this.state.storage.get<Account>(key);
-   if(path==="/register"){if(account)return fail("이미 사용 중인 아이디입니다.",409);const salt=rand(16);account={id:rand(12),username,salt,passwordHash:await passwordHash(password,salt),createdAt:Date.now()};await this.state.storage.put(key,account);}
+   if(path==="/register"){if(account)return fail("이미 사용 중인 아이디입니다.",409);const salt=rand(16);account={id:rand(12),username,salt,passwordHash:await passwordHash(password,salt),createdAt:Date.now()};await this.state.storage.put(key,account);await this.state.storage.put("account-id:"+account.id,account);}
    else if(!account||account.passwordHash!==await passwordHash(password,account.salt))return fail("아이디 또는 비밀번호가 올바르지 않습니다.",401);
+   if(account)await this.state.storage.put("account-id:"+account.id,account);
    const token=rand(32);await this.state.storage.put("session:"+await hash(token),{userId:account.id,expiresAt:Date.now()+30*86400000} satisfies Session);
    return json({token,user:{id:account.id,username:account.username}});
   }
-  if(path==="/verify"){const s=await this.state.storage.get<Session>("session:"+await hash(String(body.token||"")));if(!s||s.expiresAt<Date.now())return fail("세션이 만료되었습니다.",401);const accounts=await this.state.storage.list<Account>({prefix:"account:"});const a=[...accounts.values()].find(x=>x.id===s.userId);return a?json({userId:a.id,username:a.username}):fail("계정을 찾을 수 없습니다.",401);}
+  if(path==="/verify"){const s=await this.state.storage.get<Session>("session:"+await hash(String(body.token||"")));if(!s||s.expiresAt<Date.now())return fail("세션이 만료되었습니다.",401);let a=await this.state.storage.get<Account>("account-id:"+s.userId);if(!a){const accounts=await this.state.storage.list<Account>({prefix:"account:"});a=[...accounts.values()].find(x=>x.id===s.userId);if(a)await this.state.storage.put("account-id:"+a.id,a);}return a?json({userId:a.id,username:a.username}):fail("계정을 찾을 수 없습니다.",401);}
   if(path==="/create"){
+   if(await this.state.storage.get<Room>("room"))return fail("방 코드가 이미 사용 중입니다.",409);
    const {identity,settings}=body;if(!identity?.userId)return fail("인증 오류",401);
    const maxPlayers=Math.min(5,Math.max(1,Number(settings?.maxPlayers)||5)),startingCash=Math.min(1500000000,Math.max(150000,Number(settings?.startingCash)||15000000)),durationRaw=Number(settings?.duration),duration=Number.isFinite(durationRaw)?Math.max(0,durationRaw):1800;
    const room:Room={code:String(body.code||"").toUpperCase(),hostId:identity.userId,settings:{startingCash,duration,allowLateJoin:settings?.allowLateJoin!==false,maxPlayers},status:"running",createdAt:Date.now(),startedAt:Date.now(),endsAt:duration?Date.now()+duration*1000:null,coins:START_COINS.map(c=>({...c})),players:{},history:[],events:[],orders:[],fills:[]};
