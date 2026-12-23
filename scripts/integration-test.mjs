@@ -72,6 +72,13 @@ try {
     assert.ok(Math.abs(execution.total - execution.price * 0.001) < 0.01, "player " + index + " fill total mismatch");
   });
 
+  const personalAfterBuys = ok(await call("/rooms/" + code, { token: accounts[2].token }), "personal fills after buy").room.me;
+  assert.equal(personalAfterBuys.fillCount, 1, "personal ledger should record the market buy");
+  assert.ok(Math.abs(personalAfterBuys.avgCost.BTC - afterBuys[2].data.room.coins.find(coin => coin.symbol === "BTC").price) < 0.01, "average cost should persist after refresh");
+  const partialSale = ok(await call("/rooms/" + code + "/trade", { token: accounts[2].token, method: "POST", body: { symbol: "BTC", side: "sell", quantity: 0.0005 } }), "partial sale for realized PnL");
+  assert.ok(Number.isFinite(partialSale.room.me.realizedPnl), "partial sale should calculate realized PnL");
+  assert.equal(partialSale.room.me.fillCount, 2, "personal ledger should retain both sides of trading");
+
   const currentPrice = afterBuys[0].data.room.coins.find(coin => coin.symbol === "BTC").price;
   const sellPrice = currentPrice * 1.02;
   const buyPrice = currentPrice * 1.04;
