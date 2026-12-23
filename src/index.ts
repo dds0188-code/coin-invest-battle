@@ -61,7 +61,7 @@ export class GameRoom {
   if(path==="/verify"){const s=await this.state.storage.get<Session>("session:"+await hash(String(body.token||"")));if(!s||s.expiresAt<Date.now())return fail("세션이 만료되었습니다.",401);const accounts=await this.state.storage.list<Account>({prefix:"account:"});const a=[...accounts.values()].find(x=>x.id===s.userId);return a?json({userId:a.id,username:a.username}):fail("계정을 찾을 수 없습니다.",401);}
   if(path==="/create"){
    const {identity,settings}=body;if(!identity?.userId)return fail("인증 오류",401);
-   const maxPlayers=Math.min(10,Math.max(1,Number(settings?.maxPlayers)||10)),startingCash=Math.min(1000000000,Math.max(100000,Number(settings?.startingCash)||10000000)),duration=Math.max(0,Number(settings?.duration)||1800);
+   const maxPlayers=Math.min(10,Math.max(1,Number(settings?.maxPlayers)||10)),startingCash=Math.min(1000000000,Math.max(100000,Number(settings?.startingCash)||10000000)),durationRaw=Number(settings?.duration),duration=Number.isFinite(durationRaw)?Math.max(0,durationRaw):1800;
    const room:Room={code:String(body.code||"").toUpperCase(),hostId:identity.userId,settings:{startingCash,duration,allowLateJoin:settings?.allowLateJoin!==false,maxPlayers},status:"running",createdAt:Date.now(),startedAt:Date.now(),endsAt:duration?Date.now()+duration*1000:null,coins:START_COINS.map(c=>({...c})),players:{},history:[],events:[]};
    room.players[identity.userId]={userId:identity.userId,username:identity.username,cash:startingCash,holdings:{},joinedAt:Date.now(),trades:0};await this.state.storage.put("room",room);await this.saveTick(room);return json({room:await this.publicRoom(room,identity.userId)});
   }
