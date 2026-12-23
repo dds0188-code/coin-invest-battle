@@ -9,13 +9,15 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm install
+      - name: Run complete test suite
+        run: npm test
       - name: Deploy Worker
         uses: cloudflare/wrangler-action@v3
         with:
