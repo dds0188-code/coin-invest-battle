@@ -64,7 +64,7 @@ for (const [label, fragment] of [
   ["player equity history", "room.playerHistory.push({t:now,values:"],
   ["market volume accounting", "coin.volume=(coin.volume||0)+amount"],
   ["public portfolio analytics", "unrealizedPnl:Object.entries(p.holdings)"],
-  ["per-player performance series", "performanceHistory:[{t:p.joinedAt,value:room.settings.startingCash}"]
+  ["per-player performance series", "performanceHistory:[{t:p.joinedAt,value:room.settings.startingCash}"],\n  ["market breadth summary", "marketChange:room.coins.reduce"],\n  ["news sentiment metadata", "sentiment:positive?\"positive\":\"negative\""],\n  ["legacy cost basis migration", "player.avgCost??=Object.fromEntries"]
 ]) {
   if (!server.includes(fragment)) throw new Error("Missing portfolio/market feature: " + label);
 }
@@ -72,7 +72,7 @@ for (const [label, fragment] of [
   ["portfolio analytics panel", 'id="portfolioMetrics"'],
   ["equity performance chart", 'id="performanceChart"'],
   ["market volume column", "<th>거래대금</th>"],
-  ["escaped player names", "esc(x.username)"]
+  ["escaped player names", "esc(x.username)"],\n  ["aggregated order book", "const groupedLevels=Object.values"],\n  ["best bid and ask spread", "호가 스프레드"]
 ]) {
   if (!html.includes(fragment)) throw new Error("Missing UI feature: " + label);
 }
