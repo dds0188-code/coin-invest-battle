@@ -47,9 +47,10 @@ export default {
  }
 };
 export class GameRoom {
- state:DurableObjectState; env:Env;
+ state:DurableObjectState; env:Env; private queue:Promise<void>=Promise.resolve();
  constructor(state:DurableObjectState,env:Env){this.state=state;this.env=env;}
- async fetch(req:Request):Promise<Response>{
+ fetch(req:Request):Promise<Response>{const task=this.queue.then(()=>this.handle(req));this.queue=task.then(()=>undefined,()=>undefined);return task;}
+ private async handle(req:Request):Promise<Response>{
   const path=new URL(req.url).pathname;let body:any={};if(req.method==="POST")try{body=await req.json();}catch{return fail("잘못된 요청입니다.");}
   if(path==="/register"||path==="/login"){
    const username=String(body.username||"").trim().toLowerCase(),password=String(body.password||"");
@@ -108,7 +109,8 @@ export class GameRoom {
   return fail("요청 경로를 찾을 수 없습니다.",404);
  }
  async saveTick(room:Room){room.history.push({t:Date.now(),prices:Object.fromEntries(room.coins.map(c=>[c.symbol,c.price]))});if(room.history.length>500)room.history.shift();await this.state.storage.put("room",room);await this.state.storage.setAlarm(Date.now()+10000);}
- async alarm(){const room=await this.state.storage.get<Room>("room");if(!room||room.status!=="running")return;const now=Date.now();if(room.endsAt&&now>=room.endsAt){room.status="finished";await this.state.storage.put("room",room);return;}
+ alarm():Promise<void>{const task=this.queue.then(()=>this.runAlarm());this.queue=task.then(()=>undefined,()=>undefined);return task;}
+ private async runAlarm():Promise<void>{const room=await this.state.storage.get<Room>("room");if(!room||room.status!=="running")return;const now=Date.now();if(room.endsAt&&now>=room.endsAt){room.status="finished";await this.state.storage.put("room",room);return;}
   for(const c of room.coins){const npcFlow=(Math.random()-.5)*0.0015;const microNoise=(Math.random()-.5)*0.001;const factor=1+npcFlow+microNoise;c.price=Math.max(c.price*0.05,c.price*factor);c.change=factor-1;}
   if(Math.random()<0.045){const coin=room.coins[Math.floor(Math.random()*room.coins.length)];const positive=Math.random()>.48;const impact=(0.025+Math.random()*0.065)*(positive?1:-1);coin.price=Math.max(coin.price*0.05,coin.price*(1+impact));coin.change+=impact;const headlines=positive?["대형 기관의 매집 소식에 매수세 유입","생태계 확장 발표, 투자 심리 개선","주요 파트너십 공개로 거래량 급증","기술 업그레이드 기대감 확산"]:["대규모 물량 출회로 매도 압력 확대","규제 우려 확산, 위험자산 회피 심리","프로젝트 악재 보도로 투자 심리 위축","레버리지 청산 여파로 변동성 확대"];room.events.unshift({id:rand(6),text:coin.symbol+" · "+headlines[Math.floor(Math.random()*headlines.length)],t:now});room.events=room.events.slice(0,20);}
   room.history.push({t:now,prices:Object.fromEntries(room.coins.map(c=>[c.symbol,c.price]))});if(room.history.length>500)room.history.shift();await this.matchOrders(room);await this.state.storage.put("room",room);await this.state.storage.setAlarm(now+10000);}
