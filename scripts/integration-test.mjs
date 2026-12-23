@@ -28,7 +28,8 @@ async function call(path, { token, method = "GET", body } = {}) {
   const response = await fetch(base + "/api" + path, {
     method,
     headers: { "content-type": "application/json", ...(token ? { authorization: "Bearer " + token } : {}) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),\n    signal: AbortSignal.timeout(15000)
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    signal: AbortSignal.timeout(15000)
   });
   const data = await response.json().catch(() => ({}));
   return { status: response.status, data };
@@ -81,7 +82,7 @@ try {
   assert.equal(sellerState.orders.length, 0, "matched limit orders should be removed");
   assert.ok(sellerState.fills.filter(fill => fill.symbol === "BTC").length >= 4, "both sides of the match should be recorded");
 
-  const racePrice = buyerState.room.coins.find(coin => coin.symbol === "BTC").price;
+  const racePrice = buyerState.coins.find(coin => coin.symbol === "BTC").price;
   const raceQuantity = (startingCash / racePrice) * 0.6;
   const overspendRace = await Promise.all([0, 1].map(() => call(`/rooms/${code}/trade`, { token: accounts[4].token, method: "POST", body: { symbol: "BTC", side: "buy", quantity: raceQuantity } })));
   assert.equal(overspendRace.filter(result => result.status === 200).length, 1, "exactly one competing oversized buy should succeed");
