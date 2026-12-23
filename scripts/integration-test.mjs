@@ -17,7 +17,7 @@ async function waitForServer() {
   for (let i = 0; i < 60; i++) {
     if (child.exitCode !== null) throw new Error("Wrangler dev exited early: " + logs);
     try {
-      const response = await fetch(base + "/api/health", { signal: AbortSignal.timeout(3000) });
+      const response = await fetch(base + "/", { signal: AbortSignal.timeout(1000) });
       if (response.ok) return;
     } catch {}
     await delay(500);
