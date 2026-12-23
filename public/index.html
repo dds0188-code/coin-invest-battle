@@ -22,7 +22,7 @@ async function auth(kind){try{const d=await api("/auth/"+kind,"POST",{username:$
 $("login").onclick=()=>auth("login");$("register").onclick=()=>auth("register");$("logout").onclick=()=>{localStorage.removeItem("cb_token");localStorage.removeItem("cb_room");token=null;user=null;roomCode=null;clearInterval(timer);timer=null;show("auth")};
 async function create(){const d=await api("/rooms","POST",{startingCash:+$("cash").value,duration:+$("duration").value,maxPlayers:+$("maxplayers").value,allowLateJoin:$("late").checked});enter(d.room.code);}
 async function join(code){const d=await api("/rooms/"+code.toUpperCase()+"/join","POST",{});enter(d.room.code);}
-function startSync(){clearInterval(timer);timer=null;refresh();if(!document.hidden)timer=setInterval(refresh,10000);}
+function startSync(){clearInterval(timer);timer=null;refresh();if(!document.hidden)timer=setInterval(refresh,5000);}
 document.addEventListener("visibilitychange",()=>{if(document.hidden){clearInterval(timer);timer=null;}else if(roomCode)startSync();});
 function enter(code){roomCode=code;localStorage.setItem("cb_room",code);const u=new URL(location.href);u.searchParams.set("room",code);history.replaceState(null,"",u);show("game");$("roomtag").textContent="ROOM "+code;startSync();}
 $("create").onclick=()=>create().catch(e=>msg(e.message));$("join").onclick=()=>join($("roomcode").value).catch(e=>msg(e.message));$("refresh").onclick=()=>refresh();$("copy").onclick=()=>navigator.clipboard.writeText(location.href).then(()=>msg("초대 링크 복사 완료")).catch(()=>msg("초대 코드: "+roomCode));
