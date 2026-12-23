@@ -47,6 +47,9 @@ for (const [label, fragment] of [
 ]) {
   if (!server.includes(fragment)) throw new Error("Missing server regression guard: " + label);
 }
+if (!html.includes("시세 15초 갱신 / 거래 현황 5초 동기화")) {
+  throw new Error("Market refresh/sync label must advertise 15-second prices and five-second room sync.");
+}
 for (const [label, fragment] of [
   ["five-second room polling", "setInterval(refresh,5000)"],
   ["hidden-tab polling pause", 'document.addEventListener("visibilitychange"'],
