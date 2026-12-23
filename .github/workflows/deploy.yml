@@ -1,6 +1,11 @@
 name: Deploy to Cloudflare Workers
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
+concurrency:
+  group: coin-invest-battle-production
+  cancel-in-progress: false
 jobs:
   deploy:
     runs-on: ubuntu-latest
