@@ -8,7 +8,8 @@
     "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit",
     "check:ui": "node scripts/check-html.mjs",
-    "test": "npm run typecheck && npm run check:ui"
+    "test": "npm run typecheck && npm run check:ui && npm run test:integration",
+    "test:integration": "node scripts/integration-test.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20241230.0",
