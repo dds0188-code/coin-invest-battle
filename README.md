@@ -27,6 +27,8 @@
 4. `npx wrangler deploy`
 5. 생성된 Worker 주소로 접속합니다.
 
+또는 GitHub 저장소의 Settings → Secrets and variables → Actions에 `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`를 등록한 뒤 Actions → Deploy to Cloudflare Workers → Run workflow로 수동 배포할 수 있습니다. 배포용 API 토큰은 Workers 배포 권한만 부여하고 채팅에 공유하지 마세요.
+
 Durable Objects 바인딩과 SQLite 클래스 마이그레이션은 `wrangler.toml`에 선언되어 있습니다. 배포 전 Cloudflare 계정에서 Durable Objects 지원 및 무료 한도를 확인해야 합니다.
 
 ## 아직 남은 작업
