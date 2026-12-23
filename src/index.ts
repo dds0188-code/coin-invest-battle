@@ -36,7 +36,7 @@ export default {
    }
    if(url.pathname.startsWith("/api/auth/")){
     const authPath=url.pathname.replace("/api/auth","")||"/";
-    const payload=authPath==="/verify"||authPath==="/logout"?{token:userToken(req)}:await req.json().catch(()=>({}));
+    const payload=authPath==="/verify"||authPath==="/logout"?{token:userToken(req)}:{...(await req.json().catch(()=>({}))),clientIp:req.headers.get("CF-Connecting-IP")||"unknown"};
     try{
      const response=await auth.fetch(new Request("https://do"+authPath,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)}));
      const contentType=response.headers.get("content-type")||"";
@@ -79,7 +79,7 @@ export class GameRoom {
    const username=String(body.username||"").trim().toLowerCase(),password=String(body.password||"");
    if(!/^[a-z0-9_]{3,20}$/.test(username)||password.length<8||password.length>128)return fail("아이디는 영문/숫자/_ 3~20자, 비밀번호는 8자 이상이어야 합니다.");
    const key="account:"+username;let account=await this.state.storage.get<Account>(key);
-   const failureKey="login-fail:"+await hash(username);
+   const failureKey="login-fail:"+await hash(username+"|"+String(body.clientIp||"unknown"));
    if(path==="/login"){const failure=await this.state.storage.get<{count:number;until:number}>(failureKey);if(failure&&failure.until>Date.now()&&failure.count>=5)return fail("로그인 시도가 너무 많습니다. 5분 후 다시 시도해 주세요.",429);}
    if(path==="/register"){if(account)return fail("이미 사용 중인 아이디입니다.",409);const salt=rand(16);account={id:rand(12),username,salt,passwordHash:await passwordHash(password,salt),createdAt:Date.now()};await this.state.storage.put(key,account);}
    else if(!account||account.passwordHash!==await passwordHash(password,account.salt)){const previous=await this.state.storage.get<{count:number;until:number}>(failureKey);const count=previous&&previous.until>Date.now()?previous.count+1:1;await this.state.storage.put(failureKey,{count,until:Date.now()+300000});return fail("아이디 또는 비밀번호가 올바르지 않습니다.",401);}
