@@ -68,7 +68,11 @@ for (const [label, fragment] of [
   ["personal execution ledger", "recentFills:room.fills.filter(f=>f.userId===userId)"],
   ["market breadth summary", "marketChange:room.coins.reduce"],
   ["news sentiment metadata", "sentiment:positive?\"positive\":\"negative\""],
-  ["legacy cost basis migration", "player.avgCost??=Object.fromEntries"]
+  ["legacy cost basis migration", "player.avgCost??=Object.fromEntries"],
+  ["persisted legacy cost basis migration", "if(!player.avgCost){player.avgCost=Object.fromEntries"],
+  ["per-player durable fill ledger", "room.playerFills??={}"],
+  ["bounded personal fill history", "if(personal.length>500)personal.length=500"],
+  ["personal fill count", "fillCount:(room.playerFills?.[userId]"]
 ]) {
   if (!server.includes(fragment)) throw new Error("Missing portfolio/market feature: " + label);
 }
