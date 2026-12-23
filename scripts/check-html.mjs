@@ -5,10 +5,10 @@ import { dirname, resolve } from "node:path";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const html = readFileSync(resolve(root, "public/index.html"), "utf8");
 const server = readFileSync(resolve(root, "src/index.ts"), "utf8");
-const capacitySelect = html.match(/<select id="maxplayers">([\\s\\S]*?)<\\/select>/);
+const capacitySelect = html.match(/<select id="maxplayers">([\s\S]*?)<\/select>/);
 if (!capacitySelect) throw new Error("Room capacity selector is missing.");
-const capacityOptions = [...capacitySelect[1].matchAll(/<option(?:\\s+selected)?>(\\d+)<\\/option>/g)].map(match => Number(match[1]));
-if (capacityOptions.length !== 5 || capacityOptions.some((value, index) => value !== index + 1) || !/<option selected>5<\\/option>/.test(capacitySelect[1])) {
+const capacityOptions = [...capacitySelect[1].matchAll(/<option(?:\s+selected)?>(\d+)<\/option>/g)].map(match => Number(match[1]));
+if (capacityOptions.length !== 5 || capacityOptions.some((value, index) => value !== index + 1) || !/<option selected>5<\/option>/.test(capacitySelect[1])) {
   throw new Error("Room capacity selector must offer 1–5 players and default to 5.");
 }
 if (!server.includes("Math.min(5,Math.max(1,Number(settings?.maxPlayers)||5))")) {
