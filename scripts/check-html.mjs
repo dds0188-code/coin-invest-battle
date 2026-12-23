@@ -65,7 +65,7 @@ for (const [label, fragment] of [
   ["market volume accounting", "coin.volume=(coin.volume||0)+amount"],
   ["public portfolio analytics", "unrealizedPnl:Object.entries(p.holdings)"],
   ["per-player performance series", "performanceHistory:[{t:p.joinedAt,value:room.settings.startingCash}"],
-  ["personal execution ledger", "recentFills:room.fills.filter(f=>f.userId===userId)"],
+  ["personal execution ledger", "recentFills:(room.playerFills?.[userId]||room.fills.filter(f=>f.userId===userId))"],
   ["market breadth summary", "marketChange:room.coins.reduce"],
   ["news sentiment metadata", "sentiment:positive?\"positive\":\"negative\""],
   ["legacy cost basis migration", "player.avgCost??=Object.fromEntries"],
