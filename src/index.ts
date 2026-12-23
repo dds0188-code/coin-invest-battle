@@ -36,7 +36,7 @@ export default {
    }
    if(url.pathname.startsWith("/api/auth/")){
     const authPath=url.pathname.replace("/api/auth","")||"/";
-    const payload=authPath==="/verify"?{token:userToken(req)}:await req.json().catch(()=>({}));
+    const payload=authPath==="/verify"||authPath==="/logout"?{token:userToken(req)}:await req.json().catch(()=>({}));
     try{
      const response=await auth.fetch(new Request("https://do"+authPath,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)}));
      const contentType=response.headers.get("content-type")||"";
@@ -79,13 +79,17 @@ export class GameRoom {
    const username=String(body.username||"").trim().toLowerCase(),password=String(body.password||"");
    if(!/^[a-z0-9_]{3,20}$/.test(username)||password.length<8||password.length>128)return fail("아이디는 영문/숫자/_ 3~20자, 비밀번호는 8자 이상이어야 합니다.");
    const key="account:"+username;let account=await this.state.storage.get<Account>(key);
+   const failureKey="login-fail:"+await hash(username);
+   if(path==="/login"){const failure=await this.state.storage.get<{count:number;until:number}>(failureKey);if(failure&&failure.until>Date.now()&&failure.count>=5)return fail("로그인 시도가 너무 많습니다. 5분 후 다시 시도해 주세요.",429);}
    if(path==="/register"){if(account)return fail("이미 사용 중인 아이디입니다.",409);const salt=rand(16);account={id:rand(12),username,salt,passwordHash:await passwordHash(password,salt),createdAt:Date.now()};await this.state.storage.put(key,account);}
-   else if(!account||account.passwordHash!==await passwordHash(password,account.salt))return fail("아이디 또는 비밀번호가 올바르지 않습니다.",401);
+   else if(!account||account.passwordHash!==await passwordHash(password,account.salt)){const previous=await this.state.storage.get<{count:number;until:number}>(failureKey);const count=previous&&previous.until>Date.now()?previous.count+1:1;await this.state.storage.put(failureKey,{count,until:Date.now()+300000});return fail("아이디 또는 비밀번호가 올바르지 않습니다.",401);}
+   if(path==="/login")await this.state.storage.delete(failureKey);
    if(account)await this.state.storage.put("account-id:"+account.id,account);
    const token=rand(32);await this.state.storage.put("session:"+await hash(token),{userId:account.id,expiresAt:Date.now()+30*86400000} satisfies Session);
    return json({token,user:{id:account.id,username:account.username}});
   }
   if(path==="/verify"){const s=await this.state.storage.get<Session>("session:"+await hash(String(body.token||"")));if(!s||s.expiresAt<Date.now())return fail("세션이 만료되었습니다.",401);let a=await this.state.storage.get<Account>("account-id:"+s.userId);if(!a){const accounts=await this.state.storage.list<Account>({prefix:"account:"});a=[...accounts.values()].find(x=>x.id===s.userId);if(a)await this.state.storage.put("account-id:"+a.id,a);}return a?json({userId:a.id,username:a.username}):fail("계정을 찾을 수 없습니다.",401);}
+  if(path==="/logout"){await this.state.storage.delete("session:"+await hash(String(body.token||"")));return json({ok:true});}
   if(path==="/create"){
    if(await this.state.storage.get<Room>("room"))return fail("방 코드가 이미 사용 중입니다.",409);
    const {identity,settings}=body;if(!identity?.userId)return fail("인증 오류",401);
