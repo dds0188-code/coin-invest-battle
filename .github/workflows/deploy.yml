@@ -15,6 +15,7 @@ jobs:
         with:
           node-version: 22
       - run: npm install
+      - run: npm run test
       - name: Deploy Worker
         uses: cloudflare/wrangler-action@v3
         with:
