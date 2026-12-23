@@ -51,7 +51,7 @@ export default {
    const match=url.pathname.match(/^\/api\/rooms\/([A-Fa-f0-9]+)(?:\/(join|trade|order|cancel|reset|start|finish))?$/);
    if(match){
     const action=match[2]||"state";
-    const input=req.method==="POST"?await req.json().catch(()=>({})):{};
+    const input:Record<string,unknown>=req.method==="POST"?(await req.json().catch(()=>({}))) as Record<string,unknown>:{};
     const id=env.GAME.idFromName("ROOM:"+match[1].toUpperCase());
     return env.GAME.get(id).fetch(new Request("https://do/"+action,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...input,identity})}));
    }
