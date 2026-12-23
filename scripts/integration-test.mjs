@@ -66,8 +66,10 @@ try {
   const afterBuys = await Promise.all(accounts.slice(0, 5).map(account => call(`/rooms/${code}`, { token: account.token })));
   afterBuys.forEach((result, index) => {
     const room = ok(result, "player state " + index).room;
+    const execution = buys[index].data.executed;
     assert.ok(Math.abs((room.me.holdings.BTC || 0) - 0.001) < 1e-10, "player " + index + " BTC holding mismatch");
-    assert.ok(room.me.cash < startingCash && room.me.cash > 0, "player " + index + " cash was not debited correctly");
+    assert.ok(Math.abs(room.me.cash - (startingCash - execution.total)) < 0.01, "player " + index + " cash debit mismatch");
+    assert.ok(Math.abs(execution.total - execution.price * 0.001) < 0.01, "player " + index + " fill total mismatch");
   });
 
   const currentPrice = afterBuys[0].data.room.coins.find(coin => coin.symbol === "BTC").price;
@@ -96,11 +98,16 @@ try {
     assert.equal(data.userId, accounts[index].user.id, "reconnect must restore the correct identity");
   });
 
+  const pendingSellPrice = raceState.coins.find(coin => coin.symbol === "BTC").price * 1.1;
+  ok(await call(`/rooms/${code}/order`, { token: accounts[2].token, method: "POST", body: { symbol: "BTC", side: "sell", quantity: 0.0001, price: pendingSellPrice } }), "pending order before finish");
+  const beforeFinish = ok(await call(`/rooms/${code}`, { token: accounts[0].token }), "state before finish").room;
+  assert.equal(beforeFinish.orders.length, 1, "test pending order should remain open");
   ok(await call(`/rooms/${code}/finish`, { token: accounts[0].token, method: "POST", body: {} }), "finish match");
   const rejectedTrade = await call(`/rooms/${code}/trade`, { token: accounts[2].token, method: "POST", body: { symbol: "BTC", side: "buy", quantity: 0.001 } });
   assert.equal(rejectedTrade.status, 409, "finished match must reject trades");
   const finishedState = ok(await call(`/rooms/${code}`, { token: accounts[0].token }), "finished room state").room;
   assert.equal(finishedState.status, "finished");
+  assert.equal(finishedState.orders.length, 0, "finishing a match must clear resting orders");
 
   ok(await call(`/rooms/${code}/reset`, { token: accounts[0].token, method: "POST", body: {} }), "reset match");
   const resetStates = await Promise.all(accounts.slice(0, 5).map(account => call(`/rooms/${code}`, { token: account.token })));
