@@ -30,10 +30,19 @@ export default {
   const url=new URL(req.url);
   if(url.pathname.startsWith("/api/")){
    const auth=env.GAME.get(env.GAME.idFromName("AUTH"));
+   if(url.pathname==="/api/health"){
+    try{const response=await auth.fetch(new Request("https://do/health"));const data=await response.json();return json({ok:true,auth:data});}
+    catch(error){console.error("Health check failed",error);return json({ok:false,service:"auth-unavailable"},503);}
+   }
    if(url.pathname.startsWith("/api/auth/")){
     const authPath=url.pathname.replace("/api/auth","")||"/";
     const payload=authPath==="/verify"?{token:userToken(req)}:await req.json().catch(()=>({}));
-    return auth.fetch(new Request("https://do"+authPath,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)}));
+    try{
+     const response=await auth.fetch(new Request("https://do"+authPath,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)}));
+     const contentType=response.headers.get("content-type")||"";
+     if(!contentType.includes("application/json")){console.error("Auth DO returned non-JSON response",response.status,contentType);return json({error:"인증 서비스 응답 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",code:"AUTH_UPSTREAM_NON_JSON"},502);}
+     return response;
+    }catch(error){console.error("Auth DO request failed",error);return json({error:"인증 서버 내부 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",code:"AUTH_UPSTREAM_FAILED"},500);}
    }
    const token=userToken(req);const verified=await auth.fetch(new Request("https://do/verify",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token})}));
    if(!verified.ok)return fail("로그인이 필요합니다.",401);
@@ -51,7 +60,8 @@ export class GameRoom {
  constructor(state:DurableObjectState,env:Env){this.state=state;this.env=env;}
  fetch(req:Request):Promise<Response>{const task=this.queue.then(()=>this.handle(req));this.queue=task.then(()=>undefined,()=>undefined);return task;}
  private async handle(req:Request):Promise<Response>{
-  const path=new URL(req.url).pathname;let body:any={};if(req.method==="POST")try{body=await req.json();}catch{return fail("잘못된 요청입니다.");}
+  const path=new URL(req.url).pathname;let body:any={};
+  if(path==="/health")return json({ok:true,service:"durable-object",at:Date.now()});if(req.method==="POST")try{body=await req.json();}catch{return fail("잘못된 요청입니다.");}
   if(path==="/register"||path==="/login"){
    const username=String(body.username||"").trim().toLowerCase(),password=String(body.password||"");
    if(!/^[a-z0-9_]{3,20}$/.test(username)||password.length<8||password.length>128)return fail("아이디는 영문/숫자/_ 3~20자, 비밀번호는 8자 이상이어야 합니다.");
