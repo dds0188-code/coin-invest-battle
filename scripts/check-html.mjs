@@ -58,4 +58,22 @@ for (const [label, fragment] of [
 ]) {
   if (!source.includes(fragment)) throw new Error("Missing UI regression guard: " + label);
 }
+for (const [label, fragment] of [
+  ["average cost basis", "avgCost[symbol]=(oldQty*oldCost+amount)/(oldQty+qty)"],
+  ["realized profit and loss", "realizedPnl=(p.realizedPnl||0)+(coin.price-(p.avgCost?.[symbol]||coin.price))*qty"],
+  ["player equity history", "room.playerHistory.push({t:now,values:"],
+  ["market volume accounting", "coin.volume=(coin.volume||0)+amount"],
+  ["public portfolio analytics", "unrealizedPnl:Object.entries(p.holdings)"],
+  ["per-player performance series", "performanceHistory:[{t:p.joinedAt,value:room.settings.startingCash}"]
+]) {
+  if (!server.includes(fragment)) throw new Error("Missing portfolio/market feature: " + label);
+}
+for (const [label, fragment] of [
+  ["portfolio analytics panel", 'id="portfolioMetrics"'],
+  ["equity performance chart", 'id="performanceChart"'],
+  ["market volume column", "<th>거래대금</th>"],
+  ["escaped player names", "esc(x.username)"]
+]) {
+  if (!html.includes(fragment)) throw new Error("Missing UI feature: " + label);
+}
 console.log("UI syntax OK: " + scripts.length + " script block(s), " + ids.length + " unique element IDs; multiplayer/auth regression guards OK.");
