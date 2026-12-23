@@ -22,7 +22,7 @@ const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,
 const fail=(message:string,status=400)=>json({error:message},status);
 const rand=(n=16)=>Array.from(crypto.getRandomValues(new Uint8Array(n))).map(x=>x.toString(16).padStart(2,"0")).join("");
 const hash=async(value:string)=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value)))).map(x=>x.toString(16).padStart(2,"0")).join("");
-async function passwordHash(password:string,salt:string){const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:new TextEncoder().encode(salt),iterations:180000,hash:"SHA-256"},key,256);return Array.from(new Uint8Array(bits)).map(x=>x.toString(16).padStart(2,"0")).join("");}
+async function passwordHash(password:string,salt:string){const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:new TextEncoder().encode(salt),iterations:100000,hash:"SHA-256"},key,256);return Array.from(new Uint8Array(bits)).map(x=>x.toString(16).padStart(2,"0")).join("");}
 function userToken(req:Request){return (req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");}
 export default {
  async fetch(req:Request,env:Env):Promise<Response>{
@@ -42,7 +42,7 @@ export default {
      const contentType=response.headers.get("content-type")||"";
      if(!contentType.includes("application/json")){console.error("Auth DO returned non-JSON response",response.status,contentType);return json({error:"인증 서비스 응답 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",code:"AUTH_UPSTREAM_NON_JSON"},502);}
      return response;
-    }catch(error){const detail=error instanceof Error?error.message:String(error);console.error("Auth DO request failed",detail);return json({error:"인증 서버 내부 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",code:"AUTH_UPSTREAM_FAILED",detail},500);}
+    }catch(error){console.error("Auth DO request failed",error);return json({error:"인증 서버 내부 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",code:"AUTH_UPSTREAM_FAILED"},500);}
    }
    const token=userToken(req);const verified=await auth.fetch(new Request("https://do/verify",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token})}));
    if(!verified.ok)return fail("로그인이 필요합니다.",401);
@@ -66,9 +66,9 @@ export class GameRoom {
     const probe="__health_probe_"+rand(6);await this.state.storage.put(probe,true);
     const storageOk=(await this.state.storage.get<boolean>(probe))===true;await this.state.storage.delete(probe);
     const key=await crypto.subtle.importKey("raw",new TextEncoder().encode("probe"),"PBKDF2",false,["deriveBits"]);
-    await crypto.subtle.deriveBits({name:"PBKDF2",salt:new TextEncoder().encode("salt"),iterations:180000,hash:"SHA-256"},key,256);
+    await crypto.subtle.deriveBits({name:"PBKDF2",salt:new TextEncoder().encode("salt"),iterations:100000,hash:"SHA-256"},key,256);
     return json({ok:true,service:"durable-object",storageOk,pbkdf2Ok:true,at:Date.now()});
-   }catch(error){const detail=error instanceof Error?error.message:String(error);console.error("Health diagnostic failed",detail);return json({ok:false,detail},500);}
+   }catch(error){console.error("Health diagnostic failed",error);return json({ok:false,service:"diagnostic-failed"},500);}
   }if(req.method==="POST")try{body=await req.json();}catch{return fail("잘못된 요청입니다.");}
   if(path==="/register"||path==="/login"){
    const username=String(body.username||"").trim().toLowerCase(),password=String(body.password||"");
