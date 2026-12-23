@@ -48,7 +48,7 @@ for (const [label, fragment] of [
   if (!server.includes(fragment)) throw new Error("Missing server regression guard: " + label);
 }
 for (const [label, fragment] of [
-  ["10-second room polling", "setInterval(refresh,10000)"],
+  ["five-second room polling", "setInterval(refresh,5000)"],
   ["hidden-tab polling pause", 'document.addEventListener("visibilitychange"'],
   ["single-flight refresh", "if(!roomCode||refreshing||document.hidden)return"],
   ["finished-match trade lock", 'const tradingEnabled=room.status==="running"']
