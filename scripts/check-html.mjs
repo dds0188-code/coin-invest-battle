@@ -36,4 +36,21 @@ for (const id of ["buy", "sell", "submittrade", "finish", "reset"]) {
     throw new Error("Missing interactive handler for #" + id + ".");
   }
 }
-console.log("UI syntax OK: " + scripts.length + " script block(s), " + ids.length + " unique element IDs.");
+for (const [label, fragment] of [
+  ["account ID index write", 'this.state.storage.put("account-id:"+account.id,account)'],
+  ["direct session account lookup", 'this.state.storage.get<Account>("account-id:"+s.userId)'],
+  ["legacy account index migration", 'this.state.storage.put("account-id:"+a.id,a)'],
+  ["room collision guard", 'this.state.storage.get<Room>("room"))return fail("방 코드가 이미 사용 중입니다.",409)'],
+  ["room code collision retry", "for(let attempt=0;attempt<5;attempt++)"]
+]) {
+  if (!server.includes(fragment)) throw new Error("Missing server regression guard: " + label);
+}
+for (const [label, fragment] of [
+  ["10-second room polling", "setInterval(refresh,10000)"],
+  ["hidden-tab polling pause", 'document.addEventListener("visibilitychange"'],
+  ["single-flight refresh", "if(!roomCode||refreshing||document.hidden)return"],
+  ["finished-match trade lock", 'const tradingEnabled=room.status==="running"']
+]) {
+  if (!source.includes(fragment)) throw new Error("Missing UI regression guard: " + label);
+}
+console.log("UI syntax OK: " + scripts.length + " script block(s), " + ids.length + " unique element IDs; multiplayer/auth regression guards OK.");
