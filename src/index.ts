@@ -114,7 +114,7 @@ export class GameRoom {
    const amount=qty*coin.price;if(!Number.isFinite(amount))return fail("주문 금액이 너무 큽니다.");
    if(side==="buy"){if(amount>p.cash-reservedBuy+1e-8)return fail("미체결 매수 예약금을 제외한 현금이 부족합니다.");const oldQty=p.holdings[symbol]||0,oldCost=p.avgCost?.[symbol]||0;p.cash-=amount;p.holdings[symbol]=oldQty+qty;p.avgCost??={};p.avgCost[symbol]=(oldQty*oldCost+amount)/(oldQty+qty);}
    else{if(qty>(p.holdings[symbol]||0)-reservedSell+1e-10)return fail("미체결 매도 예약 수량을 제외한 보유량이 부족합니다.");p.realizedPnl=(p.realizedPnl||0)+(coin.price-(p.avgCost?.[symbol]||coin.price))*qty;p.holdings[symbol]-=qty;p.cash+=amount;if(p.holdings[symbol]<=1e-10){p.holdings[symbol]=0;if(p.avgCost)delete p.avgCost[symbol];}}
-   p.trades++;room.fills.unshift({id:rand(8),userId:identity.userId,username:p.username,symbol,side,price:coin.price,quantity:qty,total:amount,at:Date.now()});room.fills=room.fills.slice(0,100);
+   p.trades++;coin.volume=(coin.volume||0)+amount;coin.tickTrades=(coin.tickTrades||0)+1;coin.high=Math.max(coin.high??coin.price,coin.price);coin.low=Math.min(coin.low??coin.price,coin.price);room.fills.unshift({id:rand(8),userId:identity.userId,username:p.username,symbol,side,price:coin.price,quantity:qty,total:amount,at:Date.now()});room.fills=room.fills.slice(0,100);
    await this.state.storage.put("room",room);return json({room:await this.publicRoom(room,identity.userId),executed:{symbol,side,quantity:qty,price:coin.price,total:amount,at:Date.now()}});
   }
   if(path==="/order"){
@@ -166,7 +166,7 @@ export class GameRoom {
      const at=Date.now();
      room.fills.unshift({id:rand(8),userId:buyer.userId,username:buyer.username,symbol:buy.symbol,side:"buy",price,quantity:qty,total:amount,at});
      room.fills.unshift({id:rand(8),userId:seller.userId,username:seller.username,symbol:sell.symbol,side:"sell",price,quantity:qty,total:amount,at});
-     matched=true;break outer;
+     const tradedCoin=room.coins.find(c=>c.symbol===buy.symbol);if(tradedCoin){tradedCoin.volume=(tradedCoin.volume||0)+amount;tradedCoin.tickTrades=(tradedCoin.tickTrades||0)+1;}matched=true;break outer;
     }
    }
   }
@@ -186,7 +186,7 @@ export class GameRoom {
     if(qty>(p.holdings[o.symbol]||0)+1e-10)continue;
     p.realizedPnl=(p.realizedPnl||0)+(coin.price-(p.avgCost?.[o.symbol]||coin.price))*qty;p.holdings[o.symbol]-=qty;p.cash+=amount;if(p.holdings[o.symbol]<=1e-10){p.holdings[o.symbol]=0;if(p.avgCost)delete p.avgCost[o.symbol];}
    }
-   p.trades++;
+   p.trades++;coin.volume=(coin.volume||0)+amount;coin.tickTrades=(coin.tickTrades||0)+1;
    room.fills.unshift({id:rand(8),userId:p.userId,username:p.username,symbol:o.symbol,side:o.side,price:coin.price,quantity:qty,total:amount,at:Date.now()});
    o.remaining=0;
   }
