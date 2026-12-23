@@ -49,7 +49,12 @@ export default {
    const identity=await verified.json() as {userId:string;username:string};
    if(url.pathname==="/api/rooms"&&req.method==="POST"){const body=await req.json() as any;const code=rand(3).toUpperCase().slice(0,6);const id=env.GAME.idFromName("ROOM:"+code);return env.GAME.get(id).fetch(new Request("https://do/create",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({identity,settings:body,code})}));}
    const match=url.pathname.match(/^\/api\/rooms\/([A-Fa-f0-9]+)(?:\/(join|trade|order|cancel|reset|start|finish))?$/);
-   if(match){const id=env.GAME.idFromName("ROOM:"+match[1].toUpperCase());return env.GAME.get(id).fetch(new Request("https://do/"+(match[2]||"state"),{method:req.method,headers:{"content-type":"application/json"},body:req.method==="POST"?JSON.stringify({...await req.json() as object,identity}):undefined}));}
+   if(match){
+    const action=match[2]||"state";
+    const input=req.method==="POST"?await req.json().catch(()=>({})):{};
+    const id=env.GAME.idFromName("ROOM:"+match[1].toUpperCase());
+    return env.GAME.get(id).fetch(new Request("https://do/"+action,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...input,identity})}));
+   }
    return fail("요청 경로를 찾을 수 없습니다.",404);
   }
   return env.ASSETS.fetch(req);
