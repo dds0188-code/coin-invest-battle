@@ -1,0 +1,141 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+
+const port = 8787;
+const base = `http://127.0.0.1:${port}`;
+const stateDir = await mkdtemp(join(tmpdir(), "coin-battle-do-"));
+const child = spawn("npx", ["wrangler", "dev", "--local", "--ip", "127.0.0.1", "--port", String(port), "--persist-to", stateDir, "--log-level", "error"], { stdio: ["ignore", "pipe", "pipe"] });
+let logs = "";
+child.stdout.on("data", chunk => { logs += chunk.toString(); });
+child.stderr.on("data", chunk => { logs += chunk.toString(); });
+
+async function waitForServer() {
+  for (let i = 0; i < 60; i++) {
+    if (child.exitCode !== null) throw new Error("Wrangler dev exited early: " + logs);
+    try {
+      const response = await fetch(base + "/api/health");
+      if (response.ok) return;
+    } catch {}
+    await delay(500);
+  }
+  throw new Error("Wrangler dev did not become ready: " + logs);
+}
+async function call(path, { token, method = "GET", body } = {}) {
+  const response = await fetch(base + "/api" + path, {
+    method,
+    headers: { "content-type": "application/json", ...(token ? { authorization: "Bearer " + token } : {}) },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) })
+  });
+  const data = await response.json().catch(() => ({}));
+  return { status: response.status, data };
+}
+function ok(result, label) {
+  assert.equal(result.status, 200, label + " failed (" + result.status + "): " + JSON.stringify(result.data));
+  return result.data;
+}
+
+try {
+  await waitForServer();
+  const suffix = Math.random().toString(36).slice(2, 9);
+  const accounts = await Promise.all(Array.from({ length: 6 }, async (_, index) => {
+    const username = `qa${suffix}${index}`;
+    const result = ok(await call("/auth/register", { method: "POST", body: { username, password: "TestOnly-" + Math.random().toString(36) + "-A9!" } }), "register " + index);
+    return { username, token: result.token, user: result.user };
+  }));
+  const startingCash = 10_000_000;
+  const created = ok(await call("/rooms", { token: accounts[0].token, method: "POST", body: { maxPlayers: 5, startingCash, duration: 1800, allowLateJoin: true } }), "create room");
+  const code = created.room.code;
+  assert.equal(created.room.players.length, 1, "host should be the first participant");
+
+  const joins = await Promise.all(accounts.slice(1, 5).map(account => call(`/rooms/${code}/join`, { token: account.token, method: "POST", body: {} })));
+  joins.forEach((result, index) => ok(result, "concurrent join " + (index + 2)));
+  const fullRoom = ok(await call(`/rooms/${code}`, { token: accounts[0].token }), "room state after joins");
+  assert.equal(fullRoom.room.players.length, 5, "room must contain exactly five players");
+
+  const sixthJoin = await call(`/rooms/${code}/join`, { token: accounts[5].token, method: "POST", body: {} });
+  assert.equal(sixthJoin.status, 409, "sixth player must be rejected");
+  assert.match(sixthJoin.data.error || "", /정원|5명/, "sixth-player rejection should explain room capacity");
+
+  const buys = await Promise.all(accounts.slice(0, 5).map(account => call(`/rooms/${code}/trade`, { token: account.token, method: "POST", body: { symbol: "BTC", side: "buy", quantity: 0.001 } })));
+  buys.forEach((result, index) => ok(result, "simultaneous market buy " + index));
+  const afterBuys = await Promise.all(accounts.slice(0, 5).map(account => call(`/rooms/${code}`, { token: account.token })));
+  afterBuys.forEach((result, index) => {
+    const room = ok(result, "player state " + index).room;
+    assert.ok(Math.abs((room.me.holdings.BTC || 0) - 0.001) < 1e-10, "player " + index + " BTC holding mismatch");
+    assert.ok(room.me.cash < startingCash && room.me.cash > 0, "player " + index + " cash was not debited correctly");
+  });
+
+  const currentPrice = afterBuys[0].data.room.coins.find(coin => coin.symbol === "BTC").price;
+  const sellPrice = currentPrice * 1.02;
+  const buyPrice = currentPrice * 1.04;
+  ok(await call(`/rooms/${code}/order`, { token: accounts[0].token, method: "POST", body: { symbol: "BTC", side: "sell", quantity: 0.001, price: sellPrice } }), "resting sell order");
+  ok(await call(`/rooms/${code}/order`, { token: accounts[1].token, method: "POST", body: { symbol: "BTC", side: "buy", quantity: 0.001, price: buyPrice } }), "crossing buy order");
+  const sellerState = ok(await call(`/rooms/${code}`, { token: accounts[0].token }), "seller state after match").room;
+  const buyerState = ok(await call(`/rooms/${code}`, { token: accounts[1].token }), "buyer state after match").room;
+  assert.ok(sellerState.me.cash > startingCash - currentPrice * 0.001, "seller did not receive limit-order proceeds");
+  assert.ok(Math.abs(buyerState.me.holdings.BTC - 0.002) < 1e-10, "buyer did not receive matched BTC");
+  assert.equal(sellerState.orders.length, 0, "matched limit orders should be removed");
+  assert.ok(sellerState.fills.filter(fill => fill.symbol === "BTC").length >= 4, "both sides of the match should be recorded");
+
+  const racePrice = buyerState.room.coins.find(coin => coin.symbol === "BTC").price;
+  const raceQuantity = (startingCash / racePrice) * 0.6;
+  const overspendRace = await Promise.all([0, 1].map(() => call(`/rooms/${code}/trade`, { token: accounts[4].token, method: "POST", body: { symbol: "BTC", side: "buy", quantity: raceQuantity } })));
+  assert.equal(overspendRace.filter(result => result.status === 200).length, 1, "exactly one competing oversized buy should succeed");
+  assert.equal(overspendRace.filter(result => result.status !== 200).length, 1, "the second competing buy should be rejected");
+  const raceState = ok(await call(`/rooms/${code}`, { token: accounts[4].token }), "balance after overspend race").room;
+  assert.ok(raceState.me.cash >= -1e-7, "concurrent trades must never make cash negative");
+
+  const verifications = await Promise.all(accounts.slice(0, 5).map(account => call("/auth/verify", { token: account.token, method: "POST", body: {} })));
+  verifications.forEach((result, index) => {
+    const data = ok(result, "reconnect verification " + index);
+    assert.equal(data.userId, accounts[index].user.id, "reconnect must restore the correct identity");
+  });
+
+  ok(await call(`/rooms/${code}/finish`, { token: accounts[0].token, method: "POST", body: {} }), "finish match");
+  const rejectedTrade = await call(`/rooms/${code}/trade`, { token: accounts[2].token, method: "POST", body: { symbol: "BTC", side: "buy", quantity: 0.001 } });
+  assert.equal(rejectedTrade.status, 409, "finished match must reject trades");
+  const finishedState = ok(await call(`/rooms/${code}`, { token: accounts[0].token }), "finished room state").room;
+  assert.equal(finishedState.status, "finished");
+
+  ok(await call(`/rooms/${code}/reset`, { token: accounts[0].token, method: "POST", body: {} }), "reset match");
+  const resetStates = await Promise.all(accounts.slice(0, 5).map(account => call(`/rooms/${code}`, { token: account.token })));
+  resetStates.forEach((result, index) => {
+    const room = ok(result, "reset player state " + index).room;
+    assert.equal(room.status, "running");
+    assert.equal(room.players.length, 5);
+    assert.equal(room.me.cash, startingCash);
+    assert.deepEqual(room.me.holdings, {});
+    assert.equal(room.me.trades, 0);
+    assert.equal(room.me.orders.length, 0);
+    assert.equal(room.fills.length, 0);
+  });
+
+  console.log(JSON.stringify({
+    result: "PASS",
+    mode: "local Wrangler + Durable Objects (isolated test storage; production untouched)",
+    roomCode: code,
+    registeredSyntheticAccounts: 6,
+    concurrentJoins: 4,
+    playerCount: 5,
+    sixthPlayerRejected: sixthJoin.status,
+    simultaneousMarketBuys: buys.length,
+    limitOrderMatching: "PASS",
+    concurrentOverspendRace: overspendRace.map(result => result.status),
+    reconnects: verifications.length,
+    finishTradeLock: rejectedTrade.status,
+    resetBalances: resetStates.length,
+    productionDataTouched: false
+  }, null, 2));
+} catch (error) {
+  console.error("INTEGRATION TEST FAILED:", error);
+  console.error(logs);
+  process.exitCode = 1;
+} finally {
+  child.kill("SIGTERM");
+  await delay(300);
+  await rm(stateDir, { recursive: true, force: true });
+}
