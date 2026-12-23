@@ -28,11 +28,15 @@ export default {
   const url=new URL(req.url);
   if(url.pathname.startsWith("/api/")){
    const auth=env.GAME.get(env.GAME.idFromName("AUTH"));
-   if(url.pathname.startsWith("/api/auth/"))return auth.fetch(new Request("https://do"+url.pathname+url.search,req));
+   if(url.pathname.startsWith("/api/auth/")){
+    const authPath=url.pathname.replace("/api/auth","")||"/";
+    const payload=authPath==="/verify"?{token:userToken(req)}:await req.json().catch(()=>({}));
+    return auth.fetch(new Request("https://do"+authPath,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)}));
+   }
    const token=userToken(req);const verified=await auth.fetch(new Request("https://do/verify",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token})}));
    if(!verified.ok)return fail("로그인이 필요합니다.",401);
    const identity=await verified.json() as {userId:string;username:string};
-   if(url.pathname==="/api/rooms"&&req.method==="POST"){const body=await req.json() as any;const code=rand(3).toUpperCase().slice(0,6);const id=env.GAME.idFromName("ROOM:"+code);return env.GAME.get(id).fetch(new Request("https://do/create",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({identity,settings:body})}));}
+   if(url.pathname==="/api/rooms"&&req.method==="POST"){const body=await req.json() as any;const code=rand(3).toUpperCase().slice(0,6);const id=env.GAME.idFromName("ROOM:"+code);return env.GAME.get(id).fetch(new Request("https://do/create",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({identity,settings:body,code})}));}
    const match=url.pathname.match(/^\/api\/rooms\/([A-Fa-f0-9]+)(?:\/(join|trade|reset|start|finish))?$/);
    if(match){const id=env.GAME.idFromName("ROOM:"+match[1].toUpperCase());return env.GAME.get(id).fetch(new Request("https://do/"+(match[2]||"state"),{method:req.method,headers:{"content-type":"application/json"},body:req.method==="POST"?JSON.stringify({...await req.json() as object,identity}):undefined}));}
    return fail("요청 경로를 찾을 수 없습니다.",404);
@@ -58,7 +62,7 @@ export class GameRoom {
   if(path==="/create"){
    const {identity,settings}=body;if(!identity?.userId)return fail("인증 오류",401);
    const maxPlayers=Math.min(10,Math.max(1,Number(settings?.maxPlayers)||10)),startingCash=Math.min(1000000000,Math.max(100000,Number(settings?.startingCash)||10000000)),duration=Math.max(0,Number(settings?.duration)||1800);
-   const room:Room={code:this.state.id.toString().slice(-6).toUpperCase(),hostId:identity.userId,settings:{startingCash,duration,allowLateJoin:settings?.allowLateJoin!==false,maxPlayers},status:"running",createdAt:Date.now(),startedAt:Date.now(),endsAt:duration?Date.now()+duration*1000:null,coins:START_COINS.map(c=>({...c})),players:{},history:[],events:[]};
+   const room:Room={code:String(body.code||"").toUpperCase(),hostId:identity.userId,settings:{startingCash,duration,allowLateJoin:settings?.allowLateJoin!==false,maxPlayers},status:"running",createdAt:Date.now(),startedAt:Date.now(),endsAt:duration?Date.now()+duration*1000:null,coins:START_COINS.map(c=>({...c})),players:{},history:[],events:[]};
    room.players[identity.userId]={userId:identity.userId,username:identity.username,cash:startingCash,holdings:{},joinedAt:Date.now(),trades:0};await this.state.storage.put("room",room);await this.saveTick(room);return json({room:await this.publicRoom(room,identity.userId)});
   }
   let room=await this.state.storage.get<Room>("room");if(!room)return fail("방을 찾을 수 없습니다.",404);
