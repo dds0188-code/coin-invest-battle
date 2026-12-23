@@ -47,7 +47,7 @@ for (const [label, fragment] of [
 ]) {
   if (!server.includes(fragment)) throw new Error("Missing server regression guard: " + label);
 }
-if (!html.includes("시세 15초 갱신 / 거래 현황 5초 동기화")) {
+if (!html.includes("시세 15초 / 동기화 5초")) {
   throw new Error("Market refresh/sync label must advertise 15-second prices and five-second room sync.");
 }
 for (const [label, fragment] of [
@@ -65,7 +65,10 @@ for (const [label, fragment] of [
   ["market volume accounting", "coin.volume=(coin.volume||0)+amount"],
   ["public portfolio analytics", "unrealizedPnl:Object.entries(p.holdings)"],
   ["per-player performance series", "performanceHistory:[{t:p.joinedAt,value:room.settings.startingCash}"],
-  ["personal execution ledger", "recentFills:room.fills.filter(f=>f.userId===userId)"],\n  ["market breadth summary", "marketChange:room.coins.reduce"],\n  ["news sentiment metadata", "sentiment:positive?\"positive\":\"negative\""],\n  ["legacy cost basis migration", "player.avgCost??=Object.fromEntries"]
+  ["personal execution ledger", "recentFills:room.fills.filter(f=>f.userId===userId)"],
+  ["market breadth summary", "marketChange:room.coins.reduce"],
+  ["news sentiment metadata", "sentiment:positive?\"positive\":\"negative\""],
+  ["legacy cost basis migration", "player.avgCost??=Object.fromEntries"]
 ]) {
   if (!server.includes(fragment)) throw new Error("Missing portfolio/market feature: " + label);
 }
@@ -73,7 +76,9 @@ for (const [label, fragment] of [
   ["portfolio analytics panel", 'id="portfolioMetrics"'],
   ["equity performance chart", 'id="performanceChart"'],
   ["market volume column", "<th>거래대금</th>"],
-  ["escaped player names", "esc(x.username)"],\n  ["aggregated order book", "const groupedLevels=Object.values"],\n  ["best bid and ask spread", "호가 스프레드"],
+  ["escaped player names", "esc(x.username)"],
+  ["aggregated order book", "const groupedLevels=Object.values"],
+  ["best bid and ask spread", "호가 스프레드"],
   ["portfolio allocation", 'id="allocation"'],
   ["personal trade history panel", 'id="myfills"']
 ]) {
