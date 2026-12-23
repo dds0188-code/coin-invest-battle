@@ -36,7 +36,7 @@ export default {
    }
    if(url.pathname.startsWith("/api/auth/")){
     const authPath=url.pathname.replace("/api/auth","")||"/";
-    const payload=authPath==="/verify"||authPath==="/logout"?{token:userToken(req)}:{...(await req.json().catch(()=>({}))),clientIp:req.headers.get("CF-Connecting-IP")||"unknown"};
+    const payload=authPath==="/verify"||authPath==="/logout"?{token:userToken(req)}:{...((await req.json().catch(()=>({}))) as Record<string,unknown>),clientIp:req.headers.get("CF-Connecting-IP")||"unknown"};
     try{
      const response=await auth.fetch(new Request("https://do"+authPath,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)}));
      const contentType=response.headers.get("content-type")||"";
