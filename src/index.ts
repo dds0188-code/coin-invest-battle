@@ -97,7 +97,7 @@ export class GameRoom {
    if(side==="buy"&&qty*price>p.cash-reservedBuy+1e-8)return fail("미체결 매수 주문 예약금을 제외한 현금이 부족합니다.");
    if(side==="sell"&&qty>(p.holdings[symbol]||0)-reservedSell+1e-10)return fail("미체결 매도 예약 수량을 제외한 보유량이 부족합니다.");
    const order:LimitOrder={id:rand(8),userId:identity.userId,symbol,side,price,quantity:qty,remaining:qty,createdAt:Date.now()};room.orders.push(order);
-   await this.matchOrders(room);await this.state.storage.put("room",room);return json({room:await this.publicRoom(room,identity.userId),orderId:order.id});
+   await this.matchOrders(room,false);await this.state.storage.put("room",room);return json({room:await this.publicRoom(room,identity.userId),orderId:order.id});
   }
   if(path==="/cancel"){
    const order=room.orders.find(o=>o.id===String(body.orderId||"")&&o.userId===identity.userId);if(!order)return fail("취소할 미체결 주문을 찾을 수 없습니다.",404);
@@ -114,7 +114,7 @@ export class GameRoom {
   for(const c of room.coins){const npcFlow=(Math.random()-.5)*0.0015;const microNoise=(Math.random()-.5)*0.001;const factor=1+npcFlow+microNoise;c.price=Math.max(c.price*0.05,c.price*factor);c.change=factor-1;}
   if(Math.random()<0.045){const coin=room.coins[Math.floor(Math.random()*room.coins.length)];const positive=Math.random()>.48;const impact=(0.025+Math.random()*0.065)*(positive?1:-1);coin.price=Math.max(coin.price*0.05,coin.price*(1+impact));coin.change+=impact;const headlines=positive?["대형 기관의 매집 소식에 매수세 유입","생태계 확장 발표, 투자 심리 개선","주요 파트너십 공개로 거래량 급증","기술 업그레이드 기대감 확산"]:["대규모 물량 출회로 매도 압력 확대","규제 우려 확산, 위험자산 회피 심리","프로젝트 악재 보도로 투자 심리 위축","레버리지 청산 여파로 변동성 확대"];room.events.unshift({id:rand(6),text:coin.symbol+" · "+headlines[Math.floor(Math.random()*headlines.length)],t:now});room.events=room.events.slice(0,20);}
   room.history.push({t:now,prices:Object.fromEntries(room.coins.map(c=>[c.symbol,c.price]))});if(room.history.length>500)room.history.shift();await this.matchOrders(room);await this.state.storage.put("room",room);await this.state.storage.setAlarm(now+15000);}
- async matchOrders(room:Room){
+ async matchOrders(room:Room,matchMarket=true){
   // Match player limit orders first, honoring best price and resting-order time.
   const buys=()=>room.orders.filter(o=>o.side==="buy"&&o.remaining>1e-10).sort((a,b)=>b.price-a.price||a.createdAt-b.createdAt);
   const sells=()=>room.orders.filter(o=>o.side==="sell"&&o.remaining>1e-10).sort((a,b)=>a.price-b.price||a.createdAt-b.createdAt);
@@ -141,8 +141,8 @@ export class GameRoom {
     }
    }
   }
-  // Any remaining order can also fill against the simulated market price.
-  for(const o of [...room.orders].sort((a,b)=>a.createdAt-b.createdAt)){
+  // Market-maker fills happen on scheduled market ticks, not at order submission.
+  if(matchMarket)for(const o of [...room.orders].sort((a,b)=>a.createdAt-b.createdAt)){
    if(o.remaining<=1e-10)continue;
    const coin=room.coins.find(c=>c.symbol===o.symbol),p=room.players[o.userId];
    if(!coin||!p)continue;
