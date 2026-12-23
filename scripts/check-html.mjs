@@ -13,4 +13,13 @@ for (const [index, match] of scripts.entries()) {
 const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
 const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
 if (duplicates.length) throw new Error("Duplicate HTML ids: " + [...new Set(duplicates)].join(", "));
+const source = scripts.map(match => match[1]).join("\\n");
+if (source.includes('$("ordertype").onchange();')) {
+  throw new Error("Do not invoke the order-type change handler before assigning it.");
+}
+for (const id of ["buy", "sell", "submittrade", "finish", "reset"]) {
+  if (!source.includes('$("' + id + '").onclick=')) {
+    throw new Error("Missing interactive handler for #" + id + ".");
+  }
+}
 console.log("UI syntax OK: " + scripts.length + " script block(s), " + ids.length + " unique element IDs.");
