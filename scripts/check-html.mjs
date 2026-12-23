@@ -41,7 +41,9 @@ for (const [label, fragment] of [
   ["direct session account lookup", 'this.state.storage.get<Account>("account-id:"+s.userId)'],
   ["legacy account index migration", 'this.state.storage.put("account-id:"+a.id,a)'],
   ["room collision guard", 'this.state.storage.get<Room>("room"))return fail("방 코드가 이미 사용 중입니다.",409)'],
-  ["room code collision retry", "for(let attempt=0;attempt<5;attempt++)"]
+  ["room code collision retry", "for(let attempt=0;attempt<5;attempt++)"],
+  ["manual finish clears resting orders", 'room.status="finished";room.orders=[];'],
+  ["automatic finish clears resting orders", 'if(room.endsAt&&now>=room.endsAt){room.status="finished";room.orders=[];']
 ]) {
   if (!server.includes(fragment)) throw new Error("Missing server regression guard: " + label);
 }
