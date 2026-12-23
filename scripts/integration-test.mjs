@@ -8,7 +8,7 @@ import { setTimeout as delay } from "node:timers/promises";
 const port = 8787;
 const base = `http://127.0.0.1:${port}`;
 const stateDir = await mkdtemp(join(tmpdir(), "coin-battle-do-"));
-const child = spawn("npx", ["wrangler", "dev", "--local", "--ip", "127.0.0.1", "--port", String(port), "--persist-to", stateDir, "--log-level", "error"], { stdio: ["ignore", "pipe", "pipe"] });
+const child = spawn(process.execPath, ["node_modules/wrangler/bin/wrangler.js", "dev", "--local", "--ip", "127.0.0.1", "--port", String(port), "--persist-to", stateDir, "--log-level", "error"], { stdio: ["ignore", "pipe", "pipe"] });
 let logs = "";
 child.stdout.on("data", chunk => { logs += chunk.toString(); });
 child.stderr.on("data", chunk => { logs += chunk.toString(); });
@@ -17,7 +17,7 @@ async function waitForServer() {
   for (let i = 0; i < 60; i++) {
     if (child.exitCode !== null) throw new Error("Wrangler dev exited early: " + logs);
     try {
-      const response = await fetch(base + "/api/health");
+      const response = await fetch(base + "/api/health", { signal: AbortSignal.timeout(3000) });
       if (response.ok) return;
     } catch {}
     await delay(500);
@@ -28,7 +28,7 @@ async function call(path, { token, method = "GET", body } = {}) {
   const response = await fetch(base + "/api" + path, {
     method,
     headers: { "content-type": "application/json", ...(token ? { authorization: "Bearer " + token } : {}) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) })
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),\n    signal: AbortSignal.timeout(15000)
   });
   const data = await response.json().catch(() => ({}));
   return { status: response.status, data };
