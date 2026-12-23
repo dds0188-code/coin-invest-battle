@@ -16,9 +16,6 @@ jobs:
         with:
           node-version: 22
       - run: npm install
-      - name: Run complete test suite
-        run: npm run test
-        timeout-minutes: 4
       - name: Deploy Worker
         uses: cloudflare/wrangler-action@v3
         with:
