@@ -141,8 +141,38 @@ export class GameRoom {
  async saveTick(room:Room){room.history.push({t:Date.now(),prices:Object.fromEntries(room.coins.map(c=>[c.symbol,c.price]))});if(room.history.length>500)room.history.shift();await this.state.storage.put("room",room);await this.state.storage.setAlarm(Date.now()+15000);}
  alarm():Promise<void>{const task=this.queue.then(()=>this.runAlarm());this.queue=task.then(()=>undefined,()=>undefined);return task;}
  private async runAlarm():Promise<void>{const room=await this.state.storage.get<Room>("room");if(!room||room.status!=="running")return;const now=Date.now();if(room.endsAt&&now>=room.endsAt){room.status="finished";room.orders=[];await this.state.storage.put("room",room);return;}
-  for(const c of room.coins){const npcFlow=(Math.random()-.5)*0.0015;const microNoise=(Math.random()-.5)*0.001;const factor=1+npcFlow+microNoise;c.price=Math.max(c.price*0.05,c.price*factor);c.change=factor-1;c.open??=c.price;c.high=Math.max(c.high??c.price,c.price);c.low=Math.min(c.low??c.price,c.price);c.volume=(c.volume||0)+c.price*(250+Math.random()*1800);c.tickTrades=(c.tickTrades||0)+Math.floor(Math.random()*18);}
-  if(Math.random()<0.045){const coin=room.coins[Math.floor(Math.random()*room.coins.length)];const positive=Math.random()>.48;const impact=(0.025+Math.random()*0.065)*(positive?1:-1);coin.price=Math.max(coin.price*0.05,coin.price*(1+impact));coin.change+=impact;const headlines=positive?["대형 기관의 매집 소식에 매수세 유입","생태계 확장 발표, 투자 심리 개선","주요 파트너십 공개로 거래량 급증","기술 업그레이드 기대감 확산"]:["대규모 물량 출회로 매도 압력 확대","규제 우려 확산, 위험자산 회피 심리","프로젝트 악재 보도로 투자 심리 위축","레버리지 청산 여파로 변동성 확대"];room.events.unshift({id:rand(6),text:coin.symbol+" · "+headlines[Math.floor(Math.random()*headlines.length)],t:now,sentiment:positive?"positive":"negative",impact});coin.high=Math.max(coin.high??coin.price,coin.price);coin.low=Math.min(coin.low??coin.price,coin.price);coin.volume=(coin.volume||0)+Math.abs(impact)*coin.price*1000;room.events=room.events.slice(0,20);}
+  // Multi-style simulated market participants: momentum, mean-reversion and liquidity flow.
+  const prior=room.history.slice(-8);
+  const marketReturns=prior.length>1?prior.slice(1).map((point,i)=>{const before=prior[i];const a=Object.values(point.prices),b=Object.values(before.prices);return a.reduce((sum,value,index)=>sum+(Number.isFinite(value)&&Number.isFinite(b[index])&&b[index]>0?value/b[index]-1:0),0)/Math.max(1,a.length);}):[];
+  const marketTrend=marketReturns.reduce((sum,value)=>sum+value,0);
+  const regime=marketTrend>0.012?"bull":marketTrend< -0.012?"bear":"sideways";
+  for(const c of room.coins){
+   const samples=prior.map(point=>point.prices[c.symbol]).filter(value=>Number.isFinite(value)&&value>0);
+   const shortMomentum=samples.length>1?samples[samples.length-1]/samples[0]-1:0;
+   const anchor=c.open||c.price, distance=anchor>0?c.price/anchor-1:0;
+   const momentumFlow=Math.max(-0.0025,Math.min(0.0025,shortMomentum*0.12));
+   const reversionFlow=Math.max(-0.0018,Math.min(0.0018,-distance*0.018));
+   const regimeFlow=(regime==="bull"?0.00018:regime==="bear"?-0.00018:0);
+   const participantStyle=(Math.random()-.5)*0.0011;
+   const microNoise=(Math.random()-.5)*0.00065;
+   const factor=1+momentumFlow+reversionFlow+regimeFlow+participantStyle+microNoise;
+   const previous=c.price;c.price=Math.max(c.price*0.05,c.price*factor);c.change=c.price/previous-1;
+   c.open??=previous;c.high=Math.max(c.high??c.price,c.price);c.low=Math.min(c.low??c.price,c.price);
+   const activity=250+Math.random()*1800+Math.abs(c.change)*c.price*18000;
+   c.volume=(c.volume||0)+c.price*activity;c.tickTrades=(c.tickTrades||0)+Math.floor(2+Math.random()*12+Math.abs(c.change)*500);
+  }
+  if(Math.random()<0.045){
+   const coin=room.coins[Math.floor(Math.random()*room.coins.length)],positive=Math.random()>.48;
+   const impact=(0.025+Math.random()*0.065)*(positive?1:-1),previous=coin.price;
+   coin.price=Math.max(coin.price*0.05,coin.price*(1+impact));coin.change+=coin.price/previous-1;
+   const headlines=positive?["대형 기관의 매집 소식에 매수세 유입","생태계 확장 발표, 투자 심리 개선","주요 파트너십 공개로 거래량 급증","기술 업그레이드 기대감 확산"]:["대규모 물량 출회로 매도 압력 확대","규제 우려 확산, 위험자산 회피 심리","프로젝트 악재 보도로 투자 심리 위축","레버리지 청산 여파로 변동성 확대"];
+   room.events.unshift({id:rand(6),text:coin.symbol+" · "+headlines[Math.floor(Math.random()*headlines.length)],t:now,sentiment:positive?"positive":"negative",impact});
+   coin.high=Math.max(coin.high??coin.price,coin.price);coin.low=Math.min(coin.low??coin.price,coin.price);coin.volume=(coin.volume||0)+Math.abs(impact)*coin.price*1000;
+   // Market-wide sentiment spillover: correlated assets react, but with smaller differentiated shocks.
+   const peers=room.coins.filter(item=>item.symbol!==coin.symbol).sort((a,b)=>Math.abs(b.price/Math.max(b.open||b.price,1)-1)-Math.abs(a.price/Math.max(a.open||a.price,1)-1)).slice(0,5);
+   for(const peer of peers){const beta=(0.08+Math.random()*0.16)*(positive?1:-1),spill=impact*beta,oldPrice=peer.price;peer.price=Math.max(peer.price*0.05,peer.price*(1+spill));peer.change+=peer.price/oldPrice-1;peer.high=Math.max(peer.high??peer.price,peer.price);peer.low=Math.min(peer.low??peer.price,peer.price);peer.volume=(peer.volume||0)+Math.abs(spill)*peer.price*500;}
+   room.events=room.events.slice(0,20);
+  }
   room.history.push({t:now,prices:Object.fromEntries(room.coins.map(c=>[c.symbol,c.price]))});if(room.history.length>500)room.history.shift();await this.matchOrders(room);room.playerHistory??=[];room.playerHistory.push({t:now,values:Object.fromEntries(Object.values(room.players).map(p=>[p.userId,p.cash+Object.entries(p.holdings).reduce((sum,[sym,q])=>sum+q*(room.coins.find(c=>c.symbol===sym)?.price||0),0)]))});if(room.playerHistory.length>500)room.playerHistory.shift();await this.state.storage.put("room",room);await this.state.storage.setAlarm(now+15000);}
  async matchOrders(room:Room,matchMarket=true){
   // Match player limit orders first, honoring best price and resting-order time.
