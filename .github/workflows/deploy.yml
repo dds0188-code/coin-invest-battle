@@ -4,18 +4,21 @@ on:
     branches: [main]
   workflow_dispatch:
 concurrency:
-  group: coin-invest-battle-production
+  group: coin-invest-battle-production-v2
   cancel-in-progress: false
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm install
-      - run: npm run test
+      - name: Run complete test suite
+        run: npm run test
+        timeout-minutes: 4
       - name: Deploy Worker
         uses: cloudflare/wrangler-action@v3
         with:
