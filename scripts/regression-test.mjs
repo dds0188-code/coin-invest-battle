@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
-import { GameRoom, exchangeEvents, simulateTraders } from "../src/index.ts";
+import { GameRoom, exchangeEvents, simulateTraders, clearRisk } from "../src/index.ts";
 
 class Storage {
   data=new Map();
@@ -210,3 +210,34 @@ await operate("futures",open,host,409);
 const clean=await operate("reset");
 assert.equal(clean.me.total,1e6);assert.deepEqual(clean.me.settlements,[]);
 console.log("PASS: futures permissions, margin, PnL, private positions, long/short liquidation, finish and reset");
+
+const charged=await wallet.get("room");charged.settings.feeBps=10;await wallet.put("room",charged);
+const buyOnce={requestId:"one",symbol:"BTC",side:"buy",quantity:.001};
+const bought=await operate("trade",buyOnce);
+assert.equal(bought.me.fees,95);
+await operate("trade",buyOnce,host,409);
+const guard=await operate("order",{symbol:"BTC",side:"sell",quantity:.001,price:95e6,stop:92e6,take:96e6});
+assert.equal(guard.orders.length,0);
+assert.equal(guard.me.availableHoldings.BTC,0);
+await operate("futures",{...open,stop:91e6,take:96e6});
+await operate("futures",{...open,side:"short",stop:96e6,take:88e6});
+const moved=await wallet.get("room");
+moved.coins[0].price=97e6;
+clearRisk(moved);await derivatives.matchOrders(moved);
+const net=moved.players.host;
+assert.equal(net.positions.length,0);
+assert.deepEqual(net.settlements.map(x=>x.reason).sort(),["손절","익절"].sort());
+assert.equal(net.holdings.BTC,0);
+assert.ok(Math.abs(net.fees-(95+97+1000+1000*97/95))<1e-7);
+assert.ok(Math.abs(net.cash-(1e6+2000-net.fees))<1e-6);
+const paid=net.cash;clearRisk(moved);await derivatives.matchOrders(moved);
+assert.equal(net.cash,paid);
+for(const side of ["long","short"]){
+ const c=moved.coins[0];c.price=side==="long"?94:106;
+ net.positions=[100,side==="long"?97:103].map((entry,i)=>({id:String(i),entry,margin:2e6,leverage:20,side,symbol:"BTC"}));
+ clearRisk(moved);
+ assert.equal(net.positions.length,0);
+ assert.match(moved.events[0].text,/2차/);
+ assert.ok(side==="long"?c.price<94:c.price>106);
+}
+console.log("PASS: one-shot stops, fee reconciliation, duplicate request, two-wave long/short liquidation");
