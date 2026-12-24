@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
-import { GameRoom, exchangeEvents, simulateTraders, clearRisk } from "../src/index.ts";
+import { GameRoom, exchangeEvents, simulateTraders, clearRisk, awards, table } from "../src/index.ts";
 
 class Storage {
   data=new Map();
@@ -241,3 +241,27 @@ for(const side of ["long","short"]){
  assert.ok(side==="long"?c.price<94:c.price>106);
 }
 console.log("PASS: one-shot stops, fee reconciliation, duplicate request, two-wave long/short liquidation");
+
+for(const mode of ["normal","risk","chaos","spot","speed","invalid"]){
+ const mem=new Storage(),match=new GameRoom({storage:mem},{});
+ const run=async(path,data={})=>{
+  const res=await match.fetch(new Request("https://do/"+path,{method:"POST",body:JSON.stringify({...data,identity:host})}));
+  assert.equal(res.status,200);return (await res.json()).room;
+ };
+ const created=await run("create",{code:"ABC123",settings:{mode,allowFutures:true,aiRace:true,volatility:1.6,difficulty:1.6,duration:600}});
+ assert.equal(created.settings.mode,mode==="invalid"?"normal":mode);
+ assert.equal(created.settings.allowFutures,mode!=="spot");
+ assert.equal(created.settings.duration,mode==="speed"?180:600);
+ assert.ok(Math.abs(mem.alarm-created.startedAt-(mode==="speed"?5000:15000))<1000);
+ await match.alarm();
+ const active=await run("state");
+ assert.equal(active.leaderboard.length,6);assert.equal(active.players.length,1);
+ assert.ok(active.leaderboard.every(x=>x.trend.length===2&&Number.isFinite(x.total)));
+ const finished=await run("finish");
+ assert.equal(finished.awards[0].winners[0],host.username);
+ const restart=await run("reset");
+ assert.equal(restart.leaderboard.length,1);assert.deepEqual(restart.awards,[]);
+}
+net.quick=2;net.floor=100;net.cash=1000000;
+assert.deepEqual(awards(table(moved)).map(x=>x.title),["수익률왕","단타왕","역전왕","청산왕"]);
+console.log("PASS: 5 modes, invalid-mode fallback, speed timer, AI rankings, awards, reset");
