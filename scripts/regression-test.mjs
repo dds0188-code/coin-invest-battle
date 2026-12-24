@@ -502,3 +502,8 @@ assert.equal(await transferStore.get("legacy-revoked"),"former");
 assert.equal((await transferStore.get("account:admin1")).id,originalOwner.id);
 await transfer.transferOwner(originalOwner);
 assert.equal(await transferStore.get("owner-id"),originalOwner.id);
+
+assert.equal(depthFill.room.coins.find(c=>c.symbol==="BTC").spotUnits,depthFill.executed.quantity);
+const risks=readFileSync(new URL("../public/index.html",import.meta.url),"utf8").split("function marketRisks(c){")[1].split("function marketInfo()")[0];
+const riskTest=vm.runInNewContext("(function(c){"+risks+")",{room:{quotes:[],orders:[]}});
+assert.equal(riskTest({symbol:"BTC",change:.26,warning:true,price:100}),"상폐 주의 · 과열 · 저유동성");
