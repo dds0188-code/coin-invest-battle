@@ -37,7 +37,7 @@ for (const id of ["buy", "sell", "submittrade", "finish", "reset"]) {
   }
 }
 for (const [label, fragment] of [
-  ["account ID index write", 'this.state.storage.put("account-id:"+account.id,account)'],
+  ["account ID index write", '["account-id:"+account.id]:account'],
   ["direct session account lookup", 'this.state.storage.get<Account>("account-id:"+s.userId)'],
   ["legacy account index migration", 'this.state.storage.put("account-id:"+a.id,a)'],
   ["room collision guard", 'this.state.storage.get<Room>("room"))return fail("방 코드가 이미 사용 중입니다.",409)'],

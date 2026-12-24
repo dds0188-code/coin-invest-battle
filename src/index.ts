@@ -1,8 +1,8 @@
 export interface Env { GAME: DurableObjectNamespace; ASSETS: Fetcher; }
-type Account = { id:string; username:string; salt:string; passwordHash:string; createdAt:number };
+type Account = {lastSeen?:number; id:string; username:string; salt:string; passwordHash:string; createdAt:number };
 type Session = { userId:string; expiresAt:number };
 type RoomVisit = { code:string; isHost:boolean; startingCash:number; duration:number; maxPlayers:number; visitedAt:number };
-type Identity = {userId:string;username:string};
+type Identity = {admin?:boolean;userId:string;username:string};
 type Coin = { futuresDepth?:{price:number;side:string;remaining:number}[]; depth?:{buy:number;sell:number}; symbol:string; name:string; price:number; change:number; open?:number; high?:number; low?:number; volume?:number; tickTrades?:number };
 type Player = { lastFill?:number; admitted?:number; nextAt?:number;lastAt?:number;newsId?:string;target?:string;holdUntil?:number; lastBuys?:Record<string,number>;quick?:number; seed?:number;floor?:number;futuresCount?:number; fees?:number;liquidations?:number;requests?:string[]; positions?:Position[];settlements?:{symbol:string;side:string;profit:number;reason:string;at:number}[]; userId:string; username:string; cash:number; holdings:Record<string,number>; avgCost?:Record<string,number>; realizedPnl?:number; joinedAt:number; trades:number };
 type LimitOrder = Stops & { id:string; userId:string; symbol:string; side:"buy"|"sell"; price:number; quantity:number; remaining:number; createdAt:number };
@@ -623,6 +623,10 @@ export default {
    const token=streaming?req.headers.get("Sec-WebSocket-Protocol")?.split(",")[1]?.trim()||"":userToken(req);const verified=await auth.fetch(new Request("https://do/verify",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token})}));
    if(!verified.ok)return fail("로그인이 필요합니다.",401);
    const identity=await verified.json() as Identity;
+   if(url.pathname==="/api/admin/accounts"){
+    if(!identity.admin||req.method!=="GET")return fail("관리자 권한이 필요합니다.",403);
+    return auth.fetch(internal("/directory",{identity,query:url.searchParams.get("q"),cursor:url.searchParams.get("cursor")}));
+   }
    // Use a per-account registry, keeping the auth Durable Object free of room-list traffic.
    const registry=env.GAME.get(env.GAME.idFromName("ROOM-HISTORY:"+identity.userId));
    if((url.pathname==="/api/room-history"||url.pathname==="/api/rooms")&&req.method==="GET"){
@@ -641,7 +645,10 @@ export default {
     }catch(error){console.warn("Legacy room list unavailable",error);}
     return json(data);
    }
-   if(url.pathname==="/api/rooms"&&req.method==="POST"){const body=await req.json() as any;for(let attempt=0;attempt<5;attempt++){const code=rand(3).toUpperCase().slice(0,6);const id=env.GAME.idFromName("ROOM:"+code);const response=await env.GAME.get(id).fetch(new Request("https://do/create",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({identity,settings:body,code})}));if(response.status!==409){await rememberRoom(registry,identity,response);return response;}}return fail("방 코드 생성에 실패했습니다. 다시 시도해 주세요.",503);}
+   if(url.pathname==="/api/rooms"&&req.method==="POST"){const body=await req.json() as any;
+    const duration=body?.duration??1800;
+    if(!(duration===0&&identity.admin)&&(!Number.isInteger(duration)||duration<1800||duration>43200))return fail("거래 시간은 30분에서 12시간 사이로 설정하세요.");
+    for(let attempt=0;attempt<5;attempt++){const code=rand(3).toUpperCase().slice(0,6);const id=env.GAME.idFromName("ROOM:"+code);const response=await env.GAME.get(id).fetch(new Request("https://do/create",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({identity,settings:body,code,customDuration:true})}));if(response.status!==409){await rememberRoom(registry,identity,response);return response;}}return fail("방 코드 생성에 실패했습니다. 다시 시도해 주세요.",503);}
    const match=url.pathname.match(/^\/api\/rooms\/(PUBLIC|[A-Fa-f0-9]{6})(?:\/(join|trade|order|cancel|reset|start|finish|delete|futures|remember))?$/);
    if(match){
     if(streaming){
@@ -782,6 +789,22 @@ export class GameRoom {
     marks:room.coins.map(c=>[c.symbol,c.price,c.volume||0,c.change])});
   for(const ws of this.watchers)try{if(ws.bufferedAmount>131072)ws.close(1000,"slow");else ws.send(message)}catch{this.watchers.delete(ws);this.leases.delete(ws)}
  }
+ private async isOwner(account:Account){
+  if(account.username!=="admin1")return false;
+  const pinned=await this.state.storage.get<string>("owner-id");
+  if(pinned)return pinned===account.id;
+  // Only the pre-existing account confirmed by the owner can enroll, after authenticated access.
+  const original=await this.state.storage.get<Account>("account:admin1");
+  if(!original||original.id!==account.id||original.createdAt!==account.createdAt||
+     !(original.createdAt>0&&original.createdAt<1798127540000))return false;
+  await this.state.storage.put("owner-id",account.id);
+  return true;
+ }
+ private async activity(account:Account){
+  if(Date.now()-(account.lastSeen||0)<300000)return;
+  account.lastSeen=Date.now();
+  await this.state.storage.put({["account:"+account.username]:account,["account-id:"+account.id]:account});
+ }
  private async handle(req:Request):Promise<Response>{
   let path=new URL(req.url).pathname;let body:any={};
   if(path==="/health"){
@@ -793,6 +816,16 @@ export class GameRoom {
     return json({ok:true,service:"durable-object",storageOk,pbkdf2Ok:true,at:Date.now()});
    }catch(error){console.error("Health diagnostic failed",error);return json({ok:false,service:"diagnostic-failed"},500);}
   }if(req.method==="POST")try{body=await req.json();}catch{return fail("잘못된 요청입니다.");}
+  if(path==="/directory"){
+   const pinned=await this.state.storage.get<string>("owner-id");
+   if(!pinned||body.identity?.userId!==pinned)return fail("관리자 전용",403);
+   const query=String(body.query||"").trim().toLowerCase().slice(0,20);
+   const cursor=String(body.cursor||"");
+   const rows=await this.state.storage.list<Account>({prefix:"account:",limit:100,...(cursor?{startAfter:"account:"+cursor}:{})});
+   const accounts=[...rows.values()];
+   return json({items:accounts.filter(a=>a.username.includes(query)).map(a=>({username:a.username,created:a.createdAt,seen:a.lastSeen||null,
+    due:a.id===pinned||!a.lastSeen?null:a.lastSeen+30*86400000})),cursor:accounts.length===100?accounts.at(-1)?.username:null});
+  }
   if(path==="/register"||path==="/login"){
    const username=String(body.username||"").trim().toLowerCase(),password=String(body.password||"");
    if(!/^[a-z0-9_]{3,20}$/.test(username)||password.length<8||password.length>128)return fail("아이디는 영문/숫자/_ 3~20자, 비밀번호는 8자 이상이어야 합니다.");
@@ -802,11 +835,11 @@ export class GameRoom {
    if(path==="/register"){if(account)return fail("이미 사용 중인 아이디입니다.",409);const salt=rand(16);account={id:rand(12),username,salt,passwordHash:await passwordHash(password,salt),createdAt:Date.now()};await this.state.storage.put(key,account);}
    else if(!account||account.passwordHash!==await passwordHash(password,account.salt)){const previous=await this.state.storage.get<{count:number;until:number}>(failureKey);const count=previous&&previous.until>Date.now()?previous.count+1:1;await this.state.storage.put(failureKey,{count,until:Date.now()+300000});return fail("아이디 또는 비밀번호가 올바르지 않습니다.",401);}
    if(path==="/login")await this.state.storage.delete(failureKey);
-   if(account)await this.state.storage.put("account-id:"+account.id,account);
+   await this.activity(account);
    const token=rand(32);await this.state.storage.put("session:"+await hash(token),{userId:account.id,expiresAt:Date.now()+30*86400000} satisfies Session);
-   return json({token,user:{id:account.id,username:account.username}});
+   return json({token,user:{id:account.id,username:account.username,admin:await this.isOwner(account)}});
   }
-  if(path==="/verify"){const s=await this.state.storage.get<Session>("session:"+await hash(String(body.token||"")));if(!s||s.expiresAt<Date.now())return fail("세션이 만료되었습니다.",401);let a=await this.state.storage.get<Account>("account-id:"+s.userId);if(!a){const accounts=await this.state.storage.list<Account>({prefix:"account:"});a=[...accounts.values()].find(x=>x.id===s.userId);if(a)await this.state.storage.put("account-id:"+a.id,a);}return a?json({userId:a.id,username:a.username}):fail("계정을 찾을 수 없습니다.",401);}
+  if(path==="/verify"){const s=await this.state.storage.get<Session>("session:"+await hash(String(body.token||"")));if(!s||s.expiresAt<Date.now())return fail("세션이 만료되었습니다.",401);let a=await this.state.storage.get<Account>("account-id:"+s.userId);if(!a){const accounts=await this.state.storage.list<Account>({prefix:"account:"});a=[...accounts.values()].find(x=>x.id===s.userId);if(a)await this.state.storage.put("account-id:"+a.id,a);}if(a)await this.activity(a);return a?json({userId:a.id,username:a.username,admin:await this.isOwner(a)}):fail("계정을 찾을 수 없습니다.",401);}
   if(path==="/logout"){await this.state.storage.delete("session:"+await hash(String(body.token||"")));return json({ok:true});}
   if(path==="/room-history/forget"||path==="/room-history/remember"||path==="/room-history/list"){
    const identity=body.identity as Identity;if(!identity?.userId)return fail("인증 오류",401);
@@ -846,7 +879,7 @@ export class GameRoom {
    const mode=modes.includes(settings?.mode)?settings.mode:"normal";
    const difficulty=[.65,1,1.6].includes(settings?.difficulty)?settings.difficulty:1;
    const volatility=[.6,1,1.6].includes(settings?.volatility)?settings.volatility:1;
-   const duration=mode==="speed"?Math.min(180,requested||180):requested;
+   const duration=mode==="speed"&&!body.customDuration?Math.min(180,requested||180):requested;
    const allowLateJoin=settings?.allowLateJoin!==false,waiting=!allowLateJoin&&maxPlayers>1,now=Date.now();
    const room:Room={publicMarket:admission,code:String(body.code||"").toUpperCase(),hostId:admission?"":identity.userId,settings:{startingCash,duration,allowLateJoin,maxPlayers,mode,difficulty,volatility,aiRace:settings?.aiRace===true,feeBps:[0,5,10,25,50].includes(settings?.feeBps)?settings.feeBps:0,allowFutures:mode!=="spot"&&settings?.allowFutures===true,maxLeverage:100},status:waiting?"waiting":"running",createdAt:now,startedAt:waiting?0:now,endsAt:!waiting&&duration?now+duration*1000:null,coins:initialCoins(),players:{},history:[],events:[],orders:[],fills:[],playerHistory:[]};
    room.players[identity.userId]={userId:identity.userId,username:identity.username,cash:startingCash,holdings:{},avgCost:{},realizedPnl:0,joinedAt:Date.now(),trades:0};if(waiting)await this.persist(room);else await this.saveTick(room);return json({room:await this.publicRoom(room,identity.userId)});

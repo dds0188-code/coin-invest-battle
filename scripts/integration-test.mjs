@@ -74,7 +74,7 @@ try {
   assert.equal((await call(`/rooms/${code}/remember`,{token:accounts[5].token,method:"POST",body:{}})).status,403,"legacy restore cannot bypass membership");
   assert.equal((await call("/auth/room-history/remember",{method:"POST",body:{identity:accounts[5].user,visit:{code}}})).status,404,"internal history writes cannot be exposed through auth");
   assert.equal((await call("/room-history")).status,401,"room history requires authentication");
-  const otherRoom = ok(await call("/rooms",{token:accounts[1].token,method:"POST",body:{startingCash,maxPlayers:1,duration:60}}),"second room").room;
+  const otherRoom = ok(await call("/rooms",{token:accounts[1].token,method:"POST",body:{startingCash,maxPlayers:1,duration:1800}}),"second room").room;
   const secondLogin = ok(await call("/auth/login",{method:"POST",body:{username:accounts[1].username,password:accounts[1].password}}),"another session").token;
   const acrossSessions=ok(await call("/room-history",{token:secondLogin}),"same account other session").rooms;
   assert.deepEqual(new Set(acrossSessions.map(v=>v.code)),new Set([code,otherRoom.code]),"account should keep multiple room entries across sessions");
@@ -150,7 +150,7 @@ try {
     assert.equal(room.fills.length, 0);
   });
 
-  const waiting = ok(await call("/rooms", {token:accounts[0].token, method:"POST", body:{startingCash,maxPlayers:2.9,duration:120,allowLateJoin:false}}), "closed room waiting").room;
+  const waiting = ok(await call("/rooms", {token:accounts[0].token, method:"POST", body:{startingCash,maxPlayers:2.9,duration:1800,allowLateJoin:false}}), "closed room waiting").room;
   assert.equal(waiting.settings.maxPlayers,2);
   assert.equal(waiting.status,"waiting"); assert.equal(waiting.endsAt,null);
   const waitingCode=waiting.code;
@@ -175,10 +175,11 @@ try {
     }
     for(const name of ["join","remember","reset"])assert.equal((await action(name,index)).status,404);
   }
-  const short=ok(await call("/rooms",{token:accounts[0].token,method:"POST",body:{startingCash,duration:1,maxPlayers:1}}),"deadline room").room;
-  await delay(1200);
-  assert.equal((await call(`/rooms/${short.code}/trade`,{token:accounts[0].token,method:"POST",body:{symbol:"BTC",side:"buy",quantity:0.001}})).status,409,"no trading after deadline even before alarm");
-  assert.equal(ok(await call(`/rooms/${short.code}`,{token:accounts[0].token}),"deadline state").room.status,"finished");
+  for(const duration of [0,1,1799,43201]){
+    const bad=await call("/rooms",{token:accounts[0].token,method:"POST",body:{duration,admin:true,username:"admin1"}});
+    assert.equal(bad.status,400);
+  }
+  assert.equal((await call("/admin/accounts",{token:accounts[0].token})).status,403);
 
   console.log(JSON.stringify({
     result: "PASS",
