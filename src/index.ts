@@ -851,12 +851,26 @@ export class GameRoom {
   await this.state.storage.put("owner-id",account.id);
   return true;
  }
+ private async transferOwner(owner:Account){
+  const store=this.state.storage;
+  if(owner.username!=="admin1"||await store.get("owner-id")!==owner.id)return;
+  const canonical=await store.get<Account>("account:admin1");
+  if(canonical?.id!==owner.id)return;
+  const legacy=await store.get<Account>("account:admin");
+  if(!legacy||legacy.id===owner.id||!(legacy.createdAt>0&&legacy.createdAt<1798127540000))return;
+  const target=await store.get<string>("legacy-target");
+  if(target&&target!==legacy.id)return;
+  await store.put("legacy-target",legacy.id);
+  await this.retire(legacy,Date.now());
+ }
  private async retire(account:Account,now:number){
   const store=this.state.storage;
   const owner=await store.get<string>("owner-id");
-  if(account.id===owner||account.username==="admin1"||account.username==="admin")return false;
+  if(account.id===owner||account.username==="admin1")return false;
+  const legacy=account.username==="admin"&&account.createdAt<1798127540000;
+  if(legacy&&(!owner||await store.get("legacy-target")!==account.id))return false;
   const seen=account.lastSeen||account.observed;
-  if(!seen||now-seen<30*86400000+300000)return false;
+  if(!legacy&&(!seen||now-seen<30*86400000+300000))return false;
   // Keep accounts that still own or participate in a code room until its lifecycle completes.
   const history=this.env.GAME.get(this.env.GAME.idFromName("ROOM-HISTORY:"+account.id));
   const response=await history.fetch(internal("/has-visits",{id:account.id}));
@@ -868,6 +882,10 @@ export class GameRoom {
   return store.transaction(async tx=>{
    const current=await tx.get<Account>("account:"+account.username);
    if(!current||current.id!==account.id||(current.lastSeen||current.observed)!==seen)return false;
+   if(legacy){
+    if(await tx.get("owner-id")!==owner||await tx.get("legacy-target")!==account.id)return false;
+    await tx.put("legacy-revoked",account.id);
+   }
    await tx.delete("account:"+account.username);
    await tx.delete("account-id:"+account.id);
    return true;
@@ -885,7 +903,8 @@ export class GameRoom {
   }
   const sessionCursor=await store.get<string>("session-cursor");
   const sessions=await store.list<Session>({prefix:"session:",limit:64,...(sessionCursor?{startAfter:sessionCursor}:{})});
-  const expired=[...sessions].filter(([,session])=>session.expiresAt<=now).map(([key])=>key);
+  const revoked=await store.get<string>("legacy-revoked");
+  const expired=[...sessions].filter(([,session])=>session.expiresAt<=now||session.userId===revoked).map(([key])=>key);
   if(expired.length)await store.delete(expired);
   await store.put("session-cursor",sessions.size===64?[...sessions.keys()].at(-1)!:"");
   await store.put("retention-cursor",page.size===10?[...page.keys()].at(-1)!:"");
@@ -955,8 +974,9 @@ export class GameRoom {
    const cursor=String(body.cursor||"");
    const rows=await this.state.storage.list<Account>({prefix:"account:",limit:100,...(cursor?{startAfter:"account:"+cursor}:{})});
    const accounts=[...rows.values()];
-   return json({items:accounts.filter(a=>a.username.includes(query)).map(a=>({username:a.username,created:a.createdAt,seen:a.lastSeen||null,
-    due:a.id===pinned||["admin","admin1"].includes(a.username)||!(a.lastSeen||a.observed)?null:(a.lastSeen||a.observed||0)+30*86400000+300000})),cursor:accounts.length===100?accounts.at(-1)?.username:null});
+   const transition=await this.state.storage.get("legacy-revoked")?"이전 관리자 계정 삭제 및 세션 폐기 완료":await this.state.storage.get("legacy-target")?"이전 관리자 정리 대기 · 연결된 거래소 정리 후 재시도":"이전 관리자 이관 대기 · admin1으로 다시 로그인하거나 기존 계정 여부를 확인하세요.";
+   return json({transition,items:accounts.filter(a=>a.username.includes(query)).map(a=>({username:a.username,created:a.createdAt,seen:a.lastSeen||null,
+    due:a.id===pinned||(a.username==="admin"&&a.createdAt<1798127540000)||!(a.lastSeen||a.observed)?null:(a.lastSeen||a.observed||0)+30*86400000+300000})),cursor:accounts.length===100?accounts.at(-1)?.username:null});
   }
   if(path==="/register"||path==="/login"){
    const username=String(body.username||"").trim().toLowerCase(),password=String(body.password||"");
@@ -969,9 +989,13 @@ export class GameRoom {
    if(path==="/login")await this.state.storage.delete(failureKey);
    await this.activity(account);
    const token=rand(32);await this.state.storage.put("session:"+await hash(token),{userId:account.id,expiresAt:Date.now()+30*86400000} satisfies Session);
-   return json({token,user:{id:account.id,username:account.username,admin:await this.isOwner(account)}});
+   const admin=await this.isOwner(account);
+   if(admin&&path==="/login"){
+    try{await this.transferOwner(account)}catch{console.warn("Owner transition pending")}
+   }
+   return json({token,user:{id:account.id,username:account.username,admin}});
   }
-  if(path==="/verify"){const s=await this.state.storage.get<Session>("session:"+await hash(String(body.token||"")));if(!s||s.expiresAt<Date.now())return fail("세션이 만료되었습니다.",401);let a=await this.state.storage.get<Account>("account-id:"+s.userId);if(!a){const accounts=await this.state.storage.list<Account>({prefix:"account:"});a=[...accounts.values()].find(x=>x.id===s.userId);if(a)await this.state.storage.put("account-id:"+a.id,a);}if(a)await this.activity(a);return a?json({userId:a.id,username:a.username,admin:await this.isOwner(a)}):fail("계정을 찾을 수 없습니다.",401);}
+  if(path==="/verify"){const s=await this.state.storage.get<Session>("session:"+await hash(String(body.token||"")));if(!s||s.expiresAt<Date.now()||s.userId===await this.state.storage.get("legacy-revoked"))return fail("세션이 만료되었습니다.",401);let a=await this.state.storage.get<Account>("account-id:"+s.userId);if(!a){const accounts=await this.state.storage.list<Account>({prefix:"account:"});a=[...accounts.values()].find(x=>x.id===s.userId);if(a)await this.state.storage.put("account-id:"+a.id,a);}if(a)await this.activity(a);return a?json({userId:a.id,username:a.username,admin:await this.isOwner(a)}):fail("계정을 찾을 수 없습니다.",401);}
   if(path==="/logout"){await this.state.storage.delete("session:"+await hash(String(body.token||"")));return json({ok:true});}
   if(path==="/room-history/forget"||path==="/room-history/remember"||path==="/room-history/list"){
    const identity=body.identity as Identity;if(!identity?.userId)return fail("인증 오류",401);
