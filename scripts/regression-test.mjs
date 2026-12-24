@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
-import { GameRoom, exchangeEvents } from "../src/index.ts";
+import { GameRoom, exchangeEvents, simulateTraders } from "../src/index.ts";
 
 class Storage {
   data=new Map();
@@ -146,3 +146,20 @@ stepTo(32);assert.equal(listing.players.host.cash,nova.price*2);
 assert.deepEqual(listing.orders,[{symbol:"BTC"}]);assert.equal(listing.coins.length,0);
 stepTo(37);assert.equal(listing.coins[0].symbol,"NOVA2");
 console.log("PASS: listings, rumors, reversal, delisting settlement and rotation");
+
+const sim={tick:3,coins:structuredClone(created.coins),events:[],fills:[],orders:[],players:{}};
+simulateTraders(sim,Date.now(),"bull");
+assert.equal(Object.keys(sim.bots).length,5);
+assert.equal(Object.keys(sim.players).length,0);
+assert.equal(sim.fills.length,5);
+assert.ok(sim.coins.some((c,i)=>c.volume>0&&c.price!==created.coins[i].price));
+const ask=sim.quotes.find(x=>x.side==="sell");
+sim.players.host={...host,cash:1e8,holdings:{},trades:0};
+const amount=ask.remaining*ask.price, cash=sim.bots[ask.userId].cash;
+sim.orders.push({...ask,id:"human",userId:"host",side:"buy",createdAt:Date.now()+1,price:ask.price*1.02,remaining:ask.remaining/2});
+await game.matchOrders(sim,false);
+assert.equal(sim.orders.length,0);assert.ok(sim.players.host.holdings[ask.symbol]>0);
+assert.ok(Object.values(sim.bots).some(b=>b.trades>1));
+for(let i=0;i<50;i++){sim.tick++;simulateTraders(sim,Date.now(),i%2?"bear":"sideways")}
+assert.ok(Object.values(sim.bots).every(b=>b.cash>=-1e-6&&Object.values(b.holdings).every(q=>q>=0)));
+console.log("PASS: AI ledgers, quotes, real player execution, bounded cash and inventory");
