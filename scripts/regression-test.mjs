@@ -158,7 +158,11 @@ const ask=sim.quotes.find(x=>x.side==="sell");
 sim.players.host={...host,cash:1e8,holdings:{},trades:0};
 const amount=ask.remaining*ask.price, cash=sim.bots[ask.userId].cash;
 sim.orders.push({...ask,id:"human",userId:"host",side:"buy",createdAt:Date.now()+1,price:ask.price*1.02,remaining:ask.remaining/2});
+const previousTape=sim.fills.length;
 await game.matchOrders(sim,false);
+const executions=sim.playerFills.host;
+assert.equal(sim.fills.length-previousTape,executions.length);
+assert.equal(sim.coins.find(c=>c.symbol===ask.symbol).price,executions[0].price);
 assert.equal(sim.orders.length,0);assert.ok(sim.players.host.holdings[ask.symbol]>0);
 assert.ok(Object.values(sim.bots).some(b=>b.trades>=1));
 for(let i=0;i<50;i++){sim.tick++;simulateTraders(sim,Date.now()+i*1000,i%2?"bear":"sideways")}

@@ -122,14 +122,14 @@ export function settlePositions(room:Room,reason="",symbol=""){
 const equity=(p:Player,coins:Coin[])=>p.cash+marked(p,coins).reduce((sum,m)=>sum+m.margin+m.pnl,0)+Object.entries(p.holdings).reduce((sum,[sym,q])=>sum+q*(coins.find(c=>c.symbol===sym)?.price||0),0);
 const MARKET_LIQUIDITY:Record<string,number>={BTC:65000000,ETH:35000000,SOL:22000000,XRP:18000000,ADA:9000000,DOGE:12000000,SHIB:8000000,PEPE:7000000};
 
-function recordFill(room:Room,fill:Fill){const owner=room.players[fill.userId]||room.bots?.[fill.userId];if(owner){
+function recordFill(room:Room,fill:Fill,publish=true){const owner=room.players[fill.userId]||room.bots?.[fill.userId];if(owner){
   charge(owner,fill.total*rate(room));
   owner.lastBuys??={};
   if(fill.side==="buy")owner.lastBuys[fill.symbol]=fill.at;
   else if(fill.at-(owner.lastBuys[fill.symbol]||0)<=60000){
    owner.quick=(owner.quick||0)+1;delete owner.lastBuys[fill.symbol];
   }
- }room.fills.unshift(fill);room.fills=room.fills.slice(0,100);if(room.bots?.[fill.userId])return;room.playerFills??={};const personal=room.playerFills[fill.userId]??[];personal.unshift(fill);if(personal.length>500)personal.length=500;room.playerFills[fill.userId]=personal;}
+ }if(publish){room.fills.unshift(fill);room.fills=room.fills.slice(0,100);}if(room.bots?.[fill.userId])return;room.playerFills??={};const personal=room.playerFills[fill.userId]??[];personal.unshift(fill);if(personal.length>500)personal.length=500;room.playerFills[fill.userId]=personal;}
 const rand=(n=16)=>Array.from(crypto.getRandomValues(new Uint8Array(n))).map(x=>x.toString(16).padStart(2,"0")).join("");
 const hash=async(value:string)=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value)))).map(x=>x.toString(16).padStart(2,"0")).join("");
 async function passwordHash(password:string,salt:string){const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:new TextEncoder().encode(salt),iterations:100000,hash:"SHA-256"},key,256);return Array.from(new Uint8Array(bits)).map(x=>x.toString(16).padStart(2,"0")).join("");}
@@ -537,7 +537,7 @@ export class GameRoom {
    const anchor=c.open||c.price;
    const vol=(room.settings.volatility||1)*(room.settings.mode==="chaos"?2.4:room.settings.mode==="risk"?1.7:1);
    const change=(Math.random()-.5)*.00068*vol-Math.log(c.price/anchor)*.00065;
-   c.price*=1+change;c.change=change;
+   c.price*=1+change;c.change=c.price/anchor-1;
    c.high=Math.max(c.high||c.price,c.price);c.low=Math.min(c.low||c.price,c.price);
   }
   simulateTraders(room,now,room.regime||"sideways");
@@ -864,9 +864,9 @@ export class GameRoom {
      buyer.trades++;seller.trades++;
      buy.remaining=Math.max(0,buy.remaining-qty);sell.remaining=Math.max(0,sell.remaining-qty);
      const at=Date.now();
-     recordFill(room,{id:rand(8),userId:buyer.userId,username:buyer.username,symbol:buy.symbol,side:"buy",price,quantity:qty,total:amount,at});
-     recordFill(room,{id:rand(8),userId:seller.userId,username:seller.username,symbol:sell.symbol,side:"sell",price,quantity:qty,total:amount,at});
-     const tradedCoin=room.coins.find(c=>c.symbol===buy.symbol);if(tradedCoin){tradedCoin.volume=(tradedCoin.volume||0)+amount;tradedCoin.tickTrades=(tradedCoin.tickTrades||0)+1;}matched=true;break outer;
+     recordFill(room,{id:rand(8),userId:buyer.userId,username:buyer.username,symbol:buy.symbol,side:"buy",price,quantity:qty,total:amount,at},maker===sell);
+     recordFill(room,{id:rand(8),userId:seller.userId,username:seller.username,symbol:sell.symbol,side:"sell",price,quantity:qty,total:amount,at},maker===buy);
+     const tradedCoin=room.coins.find(c=>c.symbol===buy.symbol);if(tradedCoin){tradedCoin.open??=tradedCoin.price;tradedCoin.price=price;tradedCoin.change=price/tradedCoin.open-1;tradedCoin.high=Math.max(price,tradedCoin.high??price);tradedCoin.low=Math.min(price,tradedCoin.low??price);tradedCoin.volume=(tradedCoin.volume||0)+amount;tradedCoin.tickTrades=(tradedCoin.tickTrades||0)+1;}matched=true;break outer;
     }
    }
   }
