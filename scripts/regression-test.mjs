@@ -455,3 +455,26 @@ assert.equal((await requestRetry("trade",buyOnce)).status,409);
 const denyVenueRemoval=await venue.fetch(new Request("https://do/admin-remove",{method:"POST",body:JSON.stringify({identity:{admin:true},code:"PUBLIC",revision:overview.revision})}));
 assert.equal(denyVenueRemoval.status,403);
 assert.equal((await requestRetry("admin-remove",{code:"AAFFBB"})).status,403);
+
+class RetentionStorage extends Storage {
+ async list({prefix,limit}){return new Map([...this.data.entries()].filter(([key])=>key.startsWith(prefix)).slice(0,limit))}
+ async delete(keys){if(Array.isArray(keys))return keys.map(key=>this.data.delete(key));return super.delete(keys)}
+}
+const retirement=new RetentionStorage();
+const isolatedAuth=new GameRoom({storage:retirement},{GAME:{idFromName:name=>name,get:name=>({fetch:async()=>Response.json({linked:false})})}});
+const cutoff=Date.now()-31*86400000;
+await retirement.put("retention",true);
+await retirement.put("owner-id","permanent");
+for(const [username,id,lastSeen] of [["old","expired",cutoff],["new","recent",Date.now()],["legacy","unknown",undefined],["admin1","permanent",cutoff]]){
+ const account={id,username,lastSeen,createdAt:cutoff};
+ await retirement.put("account:"+username,account);
+ await retirement.put("account-id:"+id,account);
+}
+await retirement.put("session:old",{userId:"expired",expiresAt:cutoff});
+await isolatedAuth.alarm();
+assert.equal(await retirement.get("account:old"),undefined);
+assert.equal(await retirement.get("account-id:expired"),undefined);
+assert.equal(await retirement.get("session:old"),undefined);
+assert.ok((await retirement.get("account:legacy")).observed);
+assert.ok(await retirement.get("account:admin1"));
+assert.ok(await retirement.get("account:new"));

@@ -1,5 +1,5 @@
 export interface Env { GAME: DurableObjectNamespace; ASSETS: Fetcher; }
-type Account = {lastSeen?:number; id:string; username:string; salt:string; passwordHash:string; createdAt:number };
+type Account = {observed?:number;lastSeen?:number; id:string; username:string; salt:string; passwordHash:string; createdAt:number };
 type Session = { userId:string; expiresAt:number };
 type RoomVisit = { code:string; isHost:boolean; startingCash:number; duration:number; maxPlayers:number; visitedAt:number };
 type Identity = {admin?:boolean;userId:string;username:string};
@@ -662,6 +662,12 @@ export default {
     }
     return json({items,next});
    }
+   if(url.pathname==="/api/admin/accounts/remove"){
+    if(!identity.admin||req.method!=="POST")return fail("관리자 권한이 필요합니다.",403);
+    const {username,confirmation,created}=await req.json() as any;
+    if(typeof username!=="string"||username!==confirmation)return fail("아이디를 확인하세요.");
+    return auth.fetch(internal("/retire",{identity,username,created}));
+   }
    if(url.pathname==="/api/admin/accounts"){
     if(!identity.admin||req.method!=="GET")return fail("관리자 권한이 필요합니다.",403);
     return auth.fetch(internal("/directory",{identity,query:url.searchParams.get("q"),cursor:url.searchParams.get("cursor")}));
@@ -845,9 +851,53 @@ export class GameRoom {
   await this.state.storage.put("owner-id",account.id);
   return true;
  }
+ private async retire(account:Account,now:number){
+  const store=this.state.storage;
+  const owner=await store.get<string>("owner-id");
+  if(account.id===owner||account.username==="admin1"||account.username==="admin")return false;
+  const seen=account.lastSeen||account.observed;
+  if(!seen||now-seen<30*86400000+300000)return false;
+  // Keep accounts that still own or participate in a code room until its lifecycle completes.
+  const history=this.env.GAME.get(this.env.GAME.idFromName("ROOM-HISTORY:"+account.id));
+  const response=await history.fetch(internal("/has-visits",{id:account.id}));
+  if(!response.ok||(await response.json() as {linked:boolean}).linked)return false;
+  if((await store.list({prefix:"room-visit:"+account.id+":",limit:1})).size)return false;
+  const venue=this.env.GAME.get(this.env.GAME.idFromName("ROOM:PUBLIC"));
+  const detached=await venue.fetch(internal("/detach-inactive",{id:account.id}));
+  if(!detached.ok)return false;
+  return store.transaction(async tx=>{
+   const current=await tx.get<Account>("account:"+account.username);
+   if(!current||current.id!==account.id||(current.lastSeen||current.observed)!==seen)return false;
+   await tx.delete("account:"+account.username);
+   await tx.delete("account-id:"+account.id);
+   return true;
+  });
+ }
+ private async retentionBatch(){
+  const store=this.state.storage,now=Date.now();
+  const cursor=await store.get<string>("retention-cursor");
+  const page=await store.list<Account>({prefix:"account:",limit:10,...(cursor?{startAfter:cursor}:{})});
+  for(const [key,account] of page){
+   if(!account.lastSeen&&!account.observed){
+    account.observed=now;
+    await store.put(key,account);
+   }else await this.retire(account,now);
+  }
+  const sessionCursor=await store.get<string>("session-cursor");
+  const sessions=await store.list<Session>({prefix:"session:",limit:64,...(sessionCursor?{startAfter:sessionCursor}:{})});
+  const expired=[...sessions].filter(([,session])=>session.expiresAt<=now).map(([key])=>key);
+  if(expired.length)await store.delete(expired);
+  await store.put("session-cursor",sessions.size===64?[...sessions.keys()].at(-1)!:"");
+  await store.put("retention-cursor",page.size===10?[...page.keys()].at(-1)!:"");
+  await store.setAlarm(now+(page.size===10?3600000:86400000));
+ }
  private async activity(account:Account){
   if(Date.now()-(account.lastSeen||0)<300000)return;
   account.lastSeen=Date.now();
+  if(this.env.GAME&&!await this.state.storage.getAlarm()){
+   await this.state.storage.put("retention",true);
+   await this.state.storage.setAlarm(Date.now()+3600000);
+  }
   await this.state.storage.put({["account:"+account.username]:account,["account-id:"+account.id]:account});
  }
  private async handle(req:Request):Promise<Response>{
@@ -861,6 +911,29 @@ export class GameRoom {
     return json({ok:true,service:"durable-object",storageOk,pbkdf2Ok:true,at:Date.now()});
    }catch(error){console.error("Health diagnostic failed",error);return json({ok:false,service:"diagnostic-failed"},500);}
   }if(req.method==="POST")try{body=await req.json();}catch{return fail("잘못된 요청입니다.");}
+  if(path==="/has-visits"){
+   const entries=await this.state.storage.list({prefix:"room-visit:"+body.id+":",limit:1});
+   return json({linked:entries.size>0});
+  }
+  if(path==="/detach-inactive"){
+   const market=this.working||await this.state.storage.get<Room>("room");
+   if(market?.players[body.id])return fail("참가 중인 계정입니다.",409);
+   if(market?.playerFills?.[body.id]){
+    delete market.playerFills[body.id];
+    for(const point of market.playerHistory||[])delete point.values[body.id];
+    await this.state.storage.put("room",market);
+   }
+   await this.state.storage.delete("inactive:"+body.id);
+   return json({ok:true});
+  }
+  if(path==="/retire"){
+   const owner=await this.state.storage.get<string>("owner-id");
+   if(!owner||body.identity?.userId!==owner)return fail("관리자 전용",403);
+   const account=await this.state.storage.get<Account>("account:"+body.username);
+   if(!account)return json({ok:true});
+   if(account.createdAt!==body.created||!await this.retire(account,Date.now()))return fail("보호 계정, 참가 중이거나 미접속 30일 미만입니다.",409);
+   return json({ok:true});
+  }
   if(path==="/index-room"){
    if(!/^(PUBLIC|[A-F0-9]{6})$/.test(body.code))return fail("잘못된 코드");
    const key="listed:"+body.code;
@@ -883,7 +956,7 @@ export class GameRoom {
    const rows=await this.state.storage.list<Account>({prefix:"account:",limit:100,...(cursor?{startAfter:"account:"+cursor}:{})});
    const accounts=[...rows.values()];
    return json({items:accounts.filter(a=>a.username.includes(query)).map(a=>({username:a.username,created:a.createdAt,seen:a.lastSeen||null,
-    due:a.id===pinned||!a.lastSeen?null:a.lastSeen+30*86400000})),cursor:accounts.length===100?accounts.at(-1)?.username:null});
+    due:a.id===pinned||["admin","admin1"].includes(a.username)||!(a.lastSeen||a.observed)?null:(a.lastSeen||a.observed||0)+30*86400000+300000})),cursor:accounts.length===100?accounts.at(-1)?.username:null});
   }
   if(path==="/register"||path==="/login"){
    const username=String(body.username||"").trim().toLowerCase(),password=String(body.password||"");
@@ -1187,6 +1260,7 @@ export class GameRoom {
  private async runAlarm():Promise<void>{
   const room=this.working??await this.state.storage.get<Room>("room");
   if(!room){
+   if(await this.state.storage.get("retention"))return this.retentionBatch();
    const pending=await this.state.storage.get<{code:string;users:string[]}>("cleanup");
    if(pending)await this.cleanup(pending);
    return;

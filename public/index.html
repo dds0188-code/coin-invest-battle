@@ -173,7 +173,7 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <p>최대 30명 · 시간 제한 없음 · 실제 돈을 사용하지 않는 모의 투자 게임</p>
 <details><summary>처음 이용하는 방법과 운영 안내</summary>
 <p>마켓에서 종목을 고른 뒤 수량을 입력하세요. 시장가는 가능한 호가만큼 체결되고 지정가는 잔량이 대기합니다. 선물은 증거금을 모두 잃을 수 있습니다.</p>
-<p>모든 화면을 닫으면 약 18초 후 시세가 멈춥니다. 7일간 체결이 없으면 참가 명단에서 제외되고 미체결 주문이 취소됩니다. 재참가 시 자산은 이어집니다. 순자산 10% 미만은 파산 신청이 가능하며 전액 손실 시 거래가 종료됩니다. 30일 미접속 계정 정리는 적용 예정입니다.</p></details>
+<p>모든 화면을 닫으면 약 18초 후 시세가 멈춥니다. 7일간 체결이 없으면 참가 명단에서 제외되고 미체결 주문이 취소됩니다. 재참가 시 자산은 이어집니다. 순자산 10% 미만은 파산 신청이 가능하며 전액 손실 시 거래가 종료됩니다. 30일 미접속 계정은 정리 대상이며 참가 중인 계정은 보호합니다.</p></details>
 <label class="checkline"><input type="checkbox" id="publicConsent"> 운영 안내와 모의 투자 위험을 확인했습니다.</label>
 <button id="publicJoin" class="primary" disabled>공개 거래소 입장</button></section></section>
 <section data-view="trade" id="game" class="hidden"><div class="top"><div><div class="row"><span class="pill" id="roomtag"></span><span class="pill" id="status"></span><span class="pill" id="countdown">-</span></div><h2 id="markettitle">실시간 가상 시장</h2></div><details open><summary>방 관리</summary><div class="row actions"><button id="copy">초대 링크 복사</button><button id="refresh">새로고침</button><button id="backlobby">대기실</button><button id="start" class="primary hidden">경기 시작</button><button id="finish" class="sell">경기 종료</button><button id="reset">새 경기</button></div></details></div>
@@ -344,6 +344,20 @@ async function directory(cursor=""){
  if(user?.id!==id||!user.admin)return;
  const date=t=>t?new Date(t).toLocaleString("ko-KR"):"—";
  $("accountList").innerHTML=data.items.map(a=>`<p>${esc(a.username)} · 가입 ${date(a.created)}<br>최근 활동 ${date(a.seen)} · 미접속 ${a.seen?Math.floor((Date.now()-a.seen)/86400000)+"일":"기록 없음"} · 30일 기준일 ${date(a.due)}</p>`).join("")||"이 페이지에 일치하는 계정이 없습니다.";
+ for(const account of data.items){
+  if(!account.due||account.due>Date.now())continue;
+  const remove=document.createElement("button");
+  remove.textContent=account.username+" 계정 삭제";
+  remove.onclick=async()=>{
+   const confirmation=prompt(account.username+" 계정과 로그인 정보를 삭제합니다. 복구할 수 없습니다. 아이디를 입력하세요.");
+   if(confirmation!==account.username)return;
+   try{
+    await api("/admin/accounts/remove","POST",{username:account.username,created:account.created,confirmation});
+    await directory(cursor);
+   }catch(e){msg(e.message)}
+  };
+  $("accountList").append(remove);
+ }
  $("accountNext").hidden=!data.cursor;
  $("accountNext").onclick=()=>directory(data.cursor).catch(e=>msg(e.message));
 }
