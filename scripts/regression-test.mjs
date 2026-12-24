@@ -138,9 +138,9 @@ const listing={players:{host:{...host,cash:0,holdings:{},avgCost:{}}},coins:[],o
 const stepTo=n=>{while((listing.tick||0)<n)exchangeEvents(listing,Date.now())};
 stepTo(2);assert.match(listing.events[0].text,/상장 예정/);
 stepTo(5);const nova=listing.coins[0];assert.ok(nova.symbol&&!nova.symbol.startsWith("NOVA"));listing.review=nova.symbol;
-listing.players.host.holdings[nova.symbol]=2;listing.players.host.avgCost[nova.symbol]=1000;
+listing.players.host.holdings[nova.symbol]=2;listing.players.host.avgCost[nova.symbol]=nova.open;
 listing.orders.push({symbol:nova.symbol},{symbol:"BTC"});
-stepTo(8);assert.ok(Math.abs(nova.price-1000)>70);
+stepTo(8);assert.ok(Math.abs(nova.price/nova.open-1)>.07);
 const rumored=nova.price;stepTo(11);assert.notEqual(nova.price,rumored);
 stepTo(26);assert.match(listing.events[0].text,/상폐 예고/);
 stepTo(32);assert.equal(listing.players.host.cash,nova.price*2);
@@ -294,7 +294,7 @@ let testSymbol;for(let tick=1;tick<=32;tick++){
  if(tick===5){const saved=await stressStorage.get("room");testSymbol=saved.listing;saved.review=testSymbol;await stressStorage.put("room",saved);
   await play(1,"trade",{symbol:testSymbol,quantity:3,side:"buy"});
 
-  await play(1,"order",{symbol:testSymbol,side:"sell",quantity:2,price:100000});
+  await play(1,"order",{symbol:testSymbol,side:"sell",quantity:2,price:saved.coins.find(c=>c.symbol===testSymbol).price*10});
  }
  // Open immediately before delisting so ordinary liquidation cannot preempt this scenario.
  if(tick===31)await play(1,"futures",{...open,symbol:testSymbol,leverage:2,margin:5000});
