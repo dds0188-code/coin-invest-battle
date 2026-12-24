@@ -149,7 +149,10 @@ stepTo(37);assert.notEqual(listing.coins[0].symbol,nova.symbol);
 console.log("PASS: listings, rumors, reversal, delisting settlement and rotation");
 
 const sim={tick:3,coins:structuredClone(created.coins),events:[],fills:[],orders:[],players:{}};
-simulateTraders(sim,Date.now(),"bull");
+const openingTime=Date.now()-15000;
+for(let second=0;second<=15&&!sim.fills.length;second++){
+ simulateTraders(sim,openingTime+second*1000,"bull");
+}
 assert.equal(Object.keys(sim.bots).length,42);
 assert.equal(Object.keys(sim.players).length,0);
 assert.ok(sim.fills.length>=1&&sim.fills.length<42);
