@@ -158,13 +158,16 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 
 .tools{flex-wrap:wrap}.tools select{width:auto;max-width:90px}</style></head><body><main class="wrap">
 <header class="top"><div class="brand">COIN<span>⚡</span>BATTLE <small class="muted">가상 투자 리그</small></div><div id="userbar" class="row hidden"><span id="who" class="pill"></span><button id="logout">로그아웃</button></div></header>
-<section id="auth" class="panel auth"><h1>시장에 입장하세요</h1><p class="muted">계정을 만들고 친구들과 가상 투자 실력을 겨뤄보세요.</p><div class="field"><label for="username">아이디</label><input id="username" autocomplete="username" placeholder="영문/숫자/_ 3~20자"></div><div class="field"><label for="password">비밀번호</label><input id="password" type="password" autocomplete="current-password" placeholder="8자 이상"></div><div class="row"><button class="primary" id="login">로그인</button><button id="register">회원가입</button></div><p id="authmsg" class="muted" role="status"></p></section>
+<section id="auth" class="panel auth"><h1>시장에 입장하세요</h1><p class="muted">계정을 만들고 친구들과 가상 투자 실력을 겨뤄보세요.</p><div class="field"><label for="username">아이디</label><input id="username" autocomplete="username" placeholder="영문/숫자/_ 3~20자"></div><div class="field"><label for="password">비밀번호</label><input id="password" type="password" autocomplete="current-password" placeholder="8자 이상"></div><div class="row"><button class="primary" id="login">로그인</button><button id="register">회원가입</button></div><details><summary>비밀번호 재설정</summary><p>위에 아이디를 입력하고 관리자에게 받은 10분 유효 코드를 사용하세요. 변경하면 모든 기존 로그인 세션이 만료됩니다.</p>
+<label>일회용 코드<input id="resetCode" autocomplete="one-time-code"></label>
+<label>새 비밀번호<input type="password" id="newPassword" autocomplete="new-password" minlength="8" maxlength="128"></label>
+<button id="redeem">새 비밀번호 저장</button></details><p id="authmsg" class="muted" role="status"></p></section>
 <section id="lobby" class="hidden"><h2>방 선택</h2><div class="panel"><h2>새 배틀 만들기</h2><div class="lobby-form"><label>경기 모드<select id="mode"><option value="normal">일반</option><option value="risk">하이리스크</option><option value="chaos">혼돈</option><option value="spot">현물 전용</option><option value="speed">스피드 · 최대 3분</option></select></label>
 <label>AI 거래 강도<select id="difficulty"><option value="0.65">쉬움</option><option selected value="1">보통</option><option value="1.6">어려움</option></select></label>
 <label>시세 변동성<select id="volatility"><option value="0.6">낮음</option><option value="1" selected>기본</option><option value="1.6">높음</option></select></label>
 <label class="checkline"><input type="checkbox" id="aiRace"> AI 순위 경쟁</label>
-<label>시작 자금 <select id="cash"><option value="10000000">1,000만원</option><option value="50000000">5,000만원</option><option value="100000000">1억원</option></select></label><label>거래 시간 (분)<input id="duration" type="number" min="30" max="720" step="1" value="30"></label>
-<label id="unlimitedBox" hidden><input id="unlimited" type="checkbox"> 무제한</label><label>정원 <select id="maxplayers"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select><small class="muted">코드방 최대 10명</small></label><label class="checkline"><input type="checkbox" id="late" checked> 중도 참가 허용</label><label class="checkline"><input type="checkbox" id="allowFutures"> 선물 허용</label><label>체결 수수료 <select id="feeBps"><option value="0">없음</option><option value="5">0.05%</option><option value="10">0.1%</option><option value="25">0.25%</option><option value="50">0.5%</option></select></label><small id="lobbyhint" class="muted" style="grid-column:1/-1">방을 만들면 즉시 시작합니다. 중도 참가를 끄면 방장이 시작하기 전까지 대기합니다.</small><button class="primary" id="create">새 거래소 만들기</button></div></div><div class="panel" style="margin-top:14px"><h2>초대 코드로 참가</h2><div class="row"><input id="roomcode" placeholder="방 코드" maxlength="6" autocomplete="off" style="padding:11px;background:#0b1322;border:1px solid var(--line);border-radius:8px;color:white;text-transform:uppercase"><button id="join">참가하기</button></div><p class="muted">방장이 공유한 6자리 코드를 입력하세요.</p></div><section class="panel" style="margin-top:14px" aria-labelledby="savedroomtitle"><div class="room-list-head"><div><h2 id="savedroomtitle">내 방 목록 <span id="savedroomcount" class="pill">0</span></h2><div class="muted">참가한 방을 선택하면 코드 없이 다시 입장할 수 있습니다.</div></div><button id="refreshrooms">목록 새로고침</button></div><div class="row" style="margin-top:12px"><input id="roomsearch" type="search" class="room-search" placeholder="방 코드 검색" aria-label="내 방 검색"></div><p id="roomliststatus" class="muted" role="status"></p><div id="savedrooms" class="room-list"></div></section>
+<label>시작 자금 <select id="cash"><option value="10000000">1,000만원</option><option value="50000000">5,000만원</option><option value="100000000">1억원</option></select></label><label>거래 시간 (분) · 최대 12시간<input id="duration" type="number" min="30" max="720" step="1" value="30"></label>
+<small id="unlimitedBox" hidden>0=무제한</small><label>정원 <select id="maxplayers"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select><small class="muted">코드방 최대 10명</small></label><label class="checkline"><input type="checkbox" id="late" checked> 중도 참가 허용</label><label class="checkline"><input type="checkbox" id="allowFutures"> 선물 허용</label><label>체결 수수료 <select id="feeBps"><option value="0">없음</option><option value="5">0.05%</option><option value="10">0.1%</option><option value="25">0.25%</option><option value="50">0.5%</option></select></label><small id="lobbyhint" class="muted" style="grid-column:1/-1">방을 만들면 즉시 시작합니다. 중도 참가를 끄면 방장이 시작하기 전까지 대기합니다.</small><button class="primary" id="create">새 거래소 만들기</button></div></div><div class="panel" style="margin-top:14px"><h2>초대 코드로 참가</h2><div class="row"><input id="roomcode" placeholder="방 코드" maxlength="6" autocomplete="off" style="padding:11px;background:#0b1322;border:1px solid var(--line);border-radius:8px;color:white;text-transform:uppercase"><button id="join">참가하기</button></div><p class="muted">방장이 공유한 6자리 코드를 입력하세요.</p></div><section class="panel" style="margin-top:14px" aria-labelledby="savedroomtitle"><div class="room-list-head"><div><h2 id="savedroomtitle">내 방 목록 <span id="savedroomcount" class="pill">0</span></h2><div class="muted">참가한 방을 선택하면 코드 없이 다시 입장할 수 있습니다.</div></div><button id="refreshrooms">목록 새로고침</button></div><div class="row" style="margin-top:12px"><input id="roomsearch" type="search" class="room-search" placeholder="방 코드 검색" aria-label="내 방 검색"></div><p id="roomliststatus" class="muted" role="status"></p><div id="savedrooms" class="room-list"></div></section>
 <details class="panel" hidden id="adminPanel"><summary>관리자 · 계정과 거래소</summary>
 <p id="transition"></p><input id="accountQuery" placeholder="아이디 검색"><button id="accountReload">검색·새로고침</button><div id="accountList"></div><button id="accountNext" hidden>다음 페이지</button>
 <h3>거래소 현황</h3><input id="venueSearch" placeholder="코드 또는 방장"><select id="venueStatus"><option value="">모든 상태</option><option value="running">진행</option><option value="idle">유휴</option><option value="waiting">대기</option><option value="finished">종료</option></select>
@@ -230,14 +233,27 @@ async function openLobby({invite="",legacy=""}={}){
  clearRoom();savedRooms=[];$("roomsearch").value="";$("roomcode").value=validRoomCode(invite)?String(invite).toUpperCase():"";$("roomliststatus").textContent="";
  $("unlimitedBox").hidden=$("adminPanel").hidden=!user?.admin;
  $("publicConsent").checked=false;$("publicJoin").disabled=true;
- $("accountList").textContent="";$("unlimited").checked=false;
+ $("accountList").textContent="";$("duration").min=user?.admin?"0":"30";$("duration").value="30";
  show("lobby");if(validRoomCode(legacy))writePending([...readPending(),String(legacy).toUpperCase()]);
  await loadRoomHistory([invite,legacy].filter(validRoomCode));
 }
 function clearRoom(){stopFeed();epoch++;roomCode=null;room=null;clearInterval(timer);timer=null;localStorage.removeItem("cb_room");const u=new URL(location.href);u.searchParams.delete("room");u.hash="";history.replaceState(null,"",u);}
 async function auth(kind){if(busy)return;busy=true;["login","register"].forEach(id=>$(id).disabled=true);$("authmsg").textContent="처리 중…";try{const d=await api("/auth/"+kind,"POST",{username:$("username").value,password:$("password").value});token=d.token;user=d.user;localStorage.setItem("cb_token",token);$("password").value="";$("authmsg").textContent="";const invite=new URL(location.href).searchParams.get("room")||"",legacy=localStorage.getItem("cb_room")||"";await openLobby({invite,legacy});}catch(e){$("authmsg").textContent=e.message;}finally{busy=false;["login","register"].forEach(id=>$(id).disabled=false);if(room)render();else if(user)renderRoomHistory();}}
+$("redeem").onclick=async()=>{
+ $("redeem").disabled=true;
+ try{
+  await api("/auth/redeem","POST",{username:$("username").value,code:$("resetCode").value.trim(),password:$("newPassword").value});
+  $("password").value="";
+  $("authmsg").textContent="새 비밀번호로 로그인하세요.";
+ }catch(e){$("authmsg").textContent=e.message}
+ finally{$("resetCode").value="";$("newPassword").value="";$("redeem").disabled=false}
+};
 $("login").onclick=()=>auth("login");$("register").onclick=()=>auth("register");$("password").onkeydown=e=>{if(e.key==="Enter")auth("login")};$("logout").onclick=async()=>{if(busy)return;busy=true;try{if(token)await api("/auth/logout","POST",{});}catch{}finally{localStorage.removeItem("cb_token");token=null;user=null;roomListGeneration++;savedRooms=[];roomListLoading=false;clearRoom();busy=false;show("auth");msg("안전하게 로그아웃했습니다.");}};
-async function create(){const d=await api("/rooms","POST",{startingCash:+$("cash").value,duration:user.admin&&$("unlimited").checked?0:60*Number($("duration").value),maxPlayers:+$("maxplayers").value,allowLateJoin:$("late").checked,allowFutures:$("allowFutures").checked,mode:$("mode").value,difficulty:+$("difficulty").value,volatility:+$("volatility").value,aiRace:$("aiRace").checked,feeBps:+$("feeBps").value});enter(d.room);}
+$("duration").onclick=()=> $("duration").select();
+async function create(){
+ const minutes=$("duration").valueAsNumber;
+ if(!(user.admin&&minutes===0)&&(!Number.isInteger(minutes)||minutes<30||minutes>720))throw Error("거래 시간은 30~720분으로 입력하세요.");
+ const d=await api("/rooms","POST",{startingCash:+$("cash").value,duration:60*minutes,maxPlayers:+$("maxplayers").value,allowLateJoin:$("late").checked,allowFutures:$("allowFutures").checked,mode:$("mode").value,difficulty:+$("difficulty").value,volatility:+$("volatility").value,aiRace:$("aiRace").checked,feeBps:+$("feeBps").value});enter(d.room);}
 async function join(code){code=String(code).trim().toUpperCase();if(!/^[A-F0-9]{6}$/.test(code))throw Error("6자리 초대 코드를 입력하세요.");const d=await api("/rooms/"+code+"/join","POST",{});enter(d.room);}
 let wire=null,nextTry=0,lastPulse=0;
 let heartbeat;
@@ -320,13 +336,13 @@ async function listVenues(cursor=""){
  const query=$("venueSearch").value.trim().toLowerCase(),filter=$("venueStatus").value;
  const rows=page.items.filter(x=>(!filter||filter===x.state)&&(x.code+" "+x.host).toLowerCase().includes(query));
  const time=t=>new Date(t).toLocaleString("ko-KR");
- $("venueList").innerHTML=rows.map(x=>`<p>${esc(x.code)} · 생성자/방장 ${esc(x.host)} · ${status[x.state]} · 참가 ${x.count}명 / 실시간 연결 ${x.active}명<br>마지막 활동 ${time(x.activity)} · ${Math.max(0,Math.floor((Date.now()-x.activity)/60000))}분 전 · 자동 삭제 ${x.removal?time(x.removal):"—"}</p>`).join("")||"이 페이지에 일치하는 거래소가 없습니다.";
+ $("venueList").innerHTML=rows.map(x=>`<details><summary>${esc(x.code)} · ${status[x.state]} · ${x.count}명</summary><p>생성 ${time(x.created)}<br>${esc(x.code)} · 생성자/방장 ${esc(x.host)} · ${status[x.state]} · 참가 ${x.count}명 / 실시간 연결 ${x.active}명<br>마지막 활동 ${time(x.activity)} · ${Math.max(0,Math.floor((Date.now()-x.activity)/60000))}분 전 · 자동 삭제 ${x.removal?time(x.removal):"—"}</p></details>`).join("")||"이 페이지에 일치하는 거래소가 없습니다.";
  for(const x of rows){
-  if(x.state!=="finished"||x.code==="PUBLIC")continue;
+  if(!x.removable||x.code==="PUBLIC")continue;
   const button=document.createElement("button");
   button.textContent=x.code+" 삭제";
   button.onclick=async()=>{
-   const confirmation=prompt(x.code+" 종료 결과와 참가자 "+x.count+"명의 방 목록 기록을 삭제합니다. 확인하려면 거래소 코드를 입력하세요.");
+   const confirmation=prompt(x.code+" 거래소와 참가자 "+x.count+"명의 방 목록 기록을 삭제합니다. 확인하려면 거래소 코드를 입력하세요.");
    if(confirmation!==x.code)return;
    try{
     await api("/admin/rooms/remove","POST",{code:x.code,confirmation,revision:x.revision});
@@ -345,20 +361,46 @@ async function directory(cursor=""){
  if(user?.id!==id||!user.admin)return;
  const date=t=>t?new Date(t).toLocaleString("ko-KR"):"—";
  $("transition").textContent=data.transition;
- $("accountList").innerHTML=data.items.map(a=>`<p>${esc(a.username)} · 가입 ${date(a.created)}<br>최근 활동 ${date(a.seen)} · 미접속 ${a.seen?Math.floor((Date.now()-a.seen)/86400000)+"일":"기록 없음"} · 30일 기준일 ${date(a.due)}</p>`).join("")||"이 페이지에 일치하는 계정이 없습니다.";
+ $("accountList").replaceChildren();
  for(const account of data.items){
-  if(!account.due||account.due>Date.now())continue;
+  const row=document.createElement("details"),title=document.createElement("summary"),info=document.createElement("p");
+  const days=account.seen?Math.max(0,Math.floor((Date.now()-account.seen)/86400000))+"일":"기록 없음";
+  title.textContent=account.username+" · 미접속 "+days;
+  row.append(title,info);$("accountList").append(row);
+  const target={username:account.username,created:account.created};
+  row.ontoggle=async()=>{
+   if(!row.open)return;
+   info.textContent="연결된 거래소 조회 중…";
+   try{
+    const detail=await api("/admin/accounts/detail","POST",target);
+    const states={idle:"유휴",running:"진행",waiting:"대기",finished:"종료"};
+    const links=detail.linked.map(x=>x.code+" ("+states[x.state]+")").join(", ");
+    info.textContent="가입 "+date(account.created)+" · 최근 활동 "+date(account.seen)+" · 정리 예정 "+date(account.due)+" · 연결 거래소 "+(links||"없음")+(detail.truncated?" · 첫 30개만 표시":"");
+   }catch(e){info.textContent=e.message}
+  };
+  if(account.username==="admin1"||account.username===user.username)continue;
+  const issue=document.createElement("button");
+  issue.textContent="일회용 재설정 코드 발급";
+  issue.onclick=async()=>{
+   if(!confirm(account.username+" 계정에 10분간 유효한 코드를 발급할까요? 이전 코드는 만료됩니다."))return;
+   try{
+    const result=await api("/admin/accounts/issue","POST",target);
+    prompt("본인 확인 후 계정 소유자에게만 전달하세요. 이 창을 닫으면 다시 볼 수 없습니다.",result.code);
+   }catch(e){msg(e.message)}
+  };
+  row.append(issue);
+  if(account.username==="admin")continue;
   const remove=document.createElement("button");
   remove.textContent=account.username+" 계정 삭제";
   remove.onclick=async()=>{
-   const confirmation=prompt(account.username+" 계정과 로그인 정보를 삭제합니다. 복구할 수 없습니다. 아이디를 입력하세요.");
+   const confirmation=prompt(account.username+" 계정과 로그인 정보, 보관된 공개 거래소 자산을 삭제합니다. 복구할 수 없습니다. 아이디를 입력하세요.");
    if(confirmation!==account.username)return;
    try{
     await api("/admin/accounts/remove","POST",{username:account.username,created:account.created,confirmation});
     await directory(cursor);
    }catch(e){msg(e.message)}
   };
-  $("accountList").append(remove);
+  row.append(remove);
  }
  $("accountNext").hidden=!data.cursor;
  $("accountNext").onclick=()=>directory(data.cursor).catch(e=>msg(e.message));
