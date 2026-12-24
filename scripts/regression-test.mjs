@@ -383,3 +383,23 @@ const closingFuture=await futuresRequest("futures",{action:"close",fraction:1,id
 assert.equal(closingFuture.remaining,.0005);
 assert.equal(closingFuture.room.me.positions[0].margin,9500);
 assert.equal(closingFuture.room.me.contracts.length,2);
+
+const publicStore=new Storage(),venue=new GameRoom({storage:publicStore},{});
+const enterVenue=(n,policy=1,path="public")=>venue.fetch(new Request("https://do/"+path,{method:"POST",body:JSON.stringify({identity:{userId:"u"+n,username:"public"+n},policy})}));
+assert.equal((await enterVenue(0,0)).status,403);
+for(let n=0;n<30;n++)assert.equal((await enterVenue(n)).status,200);
+assert.equal((await enterVenue(30)).status,409);
+const venueView=(await (await enterVenue(1)).json()).room;
+assert.equal(venueView.players.length,30);
+assert.equal(venueView.settings.maxPlayers,30);
+assert.equal(venueView.endsAt,null);
+for(const path of ["finish","reset","delete"])assert.equal((await enterVenue(0,1,path)).status,403);
+const venueState=await publicStore.get("room");
+venueState.players.u0.cash=123456;
+venueState.players.u0.joinedAt-=7*86400000;
+await publicStore.put("room",venueState);
+assert.equal((await enterVenue(0,1,"state")).status,403);
+const restoredVenue=await (await enterVenue(0)).json();
+assert.equal(restoredVenue.room.me.cash,123456);
+assert.equal(restoredVenue.room.players.length,30);
+console.log("PASS: public admission, 30/31 cap, lifecycle, inactivity and balance restoration");
