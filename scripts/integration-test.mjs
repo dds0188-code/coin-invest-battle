@@ -8,7 +8,7 @@ import { setTimeout as delay } from "node:timers/promises";
 const port = 8787;
 const base = `http://127.0.0.1:${port}`;
 const stateDir = await mkdtemp(join(tmpdir(), "coin-battle-do-"));
-const child = spawn(process.execPath, ["node_modules/wrangler/bin/wrangler.js", "dev", "--local", "--ip", "127.0.0.1", "--port", String(port), "--persist-to", stateDir, "--log-level", "error"], { stdio: ["ignore", "pipe", "pipe"] });
+const child = spawn(process.execPath, ["node_modules/wrangler/bin/wrangler.js", "dev", "--local","--inspector-port","9231", "--ip", "127.0.0.1", "--port", String(port), "--persist-to", stateDir, "--log-level", "error"], { stdio: ["ignore", "pipe", "pipe"] });
 let logs = "";
 child.stdout.on("data", chunk => { logs += chunk.toString(); });
 child.stderr.on("data", chunk => { logs += chunk.toString(); });
@@ -162,6 +162,19 @@ try {
   assert.equal((await call(`/rooms/${waitingCode}/start`,{token:accounts[0].token,method:"POST",body:{}})).status,409);
   assert.equal((await call(`/rooms/${waitingCode}/join`,{token:accounts[2].token,method:"POST",body:{}})).status,409);
   assert.equal((await call(`/rooms/${waitingCode}/finish`,{token:accounts[0].token})).status,405);
+  const action=(name,index)=>call(`/rooms/${waitingCode}/${name}`,{token:accounts[index].token,method:"POST",body:{}});
+  assert.equal((await action("delete",0)).status,409);
+  assert.equal(ok(await action("finish",0),"manual stop").room.stopped,true);
+  assert.equal((await action("delete",1)).status,403);
+  ok(await action("delete",0),"host delete");
+  for(const index of [0,1]){
+    for(const path of ["/rooms","/room-history"]){
+      const list=ok(await call(path,{token:accounts[index].token}),"after delete").rooms;
+      assert.ok(list.some(item=>item.code===code));
+      assert.ok(!list.some(item=>item.code===waitingCode));
+    }
+    for(const name of ["join","remember","reset"])assert.equal((await action(name,index)).status,404);
+  }
   const short=ok(await call("/rooms",{token:accounts[0].token,method:"POST",body:{startingCash,duration:1,maxPlayers:1}}),"deadline room").room;
   await delay(1200);
   assert.equal((await call(`/rooms/${short.code}/trade`,{token:accounts[0].token,method:"POST",body:{symbol:"BTC",side:"buy",quantity:0.001}})).status,409,"no trading after deadline even before alarm");

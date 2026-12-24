@@ -5,6 +5,8 @@ import { GameRoom } from "../src/index.ts";
 
 class Storage {
   data=new Map();
+  async transaction(fn){return fn(this)}
+  async delete(key){return this.data.delete(key)}
   async get(key){return this.data.has(key)?structuredClone(this.data.get(key)):undefined}
   async put(key,value){this.data.set(key,structuredClone(value))}
   async setAlarm(time){this.alarm=time}
@@ -80,3 +82,33 @@ assert.match(lobbyGet("savedrooms").innerHTML,/ROOM AABBCC/);
 assert.equal(callsToApi.some(([path])=>path.endsWith("/join")),false);
 assert.equal(uiStore.has("cb_room"),false);
 console.log("PASS: lobby-first login, membership-checked legacy recovery, invite prefill, no automatic join");
+
+const clock=Date.now;
+try{
+ let now=created.endsAt;
+ Date.now=()=>now;
+ await game.alarm();
+ const final=await result("state",host);
+ assert.equal(final.deleteAt,now+600000);
+ assert.equal(storage.alarm,final.deleteAt);
+ assert.equal((await request("delete",host)).status,409);
+ assert.equal((await request("finish",host)).status,409);
+ now=final.deleteAt-1;
+ assert.deepEqual((await result("state",host)).history,final.history);
+ const restarted=await result("reset",host);
+ now++;
+ await game.alarm();
+ assert.equal((await result("state",peer)).status,"running");
+ now=restarted.endsAt;
+ const next=await result("state",host);
+ assert.equal(next.deleteAt,now+600000);
+ now=next.deleteAt;
+ await game.alarm();
+ assert.equal((await request("join",peer)).status,404);
+ assert.equal((await request("create",host,{code:"AABBCC",settings:{}})).status,409);
+ const registry=new GameRoom({storage:new Storage()},{});
+ const history=(path,data)=>registry.fetch(new Request("https://do/room-history/"+path,{method:"POST",body:JSON.stringify({identity:host,...data})}));
+ await history("forget",{code:"AABBCC",mark:true});
+ assert.equal((await history("remember",{visit:{code:"AABBCC",visitedAt:now}})).status,404);
+ console.log("PASS: expiry boundary, restart, stale alarm, deleted code and legacy replay");
+}finally{Date.now=clock}
