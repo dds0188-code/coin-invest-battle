@@ -178,7 +178,7 @@ await denied("create",{code:"DCBA98",settings:{}});
 assert.equal((await denied("futures",open)).status,409);
 await operate("create",{code:"123ABC",settings:{allowFutures:true,maxLeverage:10,startingCash:1e6}});
 await operate("join",{},peer);
-for(const leverage of [0,4,20])await operate("futures",{...open,leverage},host,400);
+for(const leverage of [0,4.5,20])await operate("futures",{...open,leverage},host,400);
 await operate("order",{side:"buy",symbol:"BTC",price:50000000,quantity:.01});
 await operate("futures",{...open,margin:600000},host,400);
 const long=await operate("futures",open);
@@ -289,7 +289,7 @@ let testSymbol;for(let tick=1;tick<=32;tick++){
  await arena.alarm();
  if(tick===5){const saved=await stressStorage.get("room");testSymbol=saved.listing;saved.review=testSymbol;await stressStorage.put("room",saved);
   await play(1,"trade",{symbol:testSymbol,quantity:3,side:"buy"});
-  await play(1,"futures",{...open,symbol:testSymbol,leverage:1,margin:5000});
+  await play(1,"futures",{...open,symbol:testSymbol,leverage:2,margin:5000});
   await play(1,"order",{symbol:testSymbol,side:"sell",quantity:2,price:100000});
  }
 }
@@ -328,3 +328,14 @@ const {sample}=await import("../src/index.ts");
 const barsRoom={history:[],coins:[{symbol:"X",price:1,volume:0}]};
 for(const [ms,p,v] of [[53999000,1,0],[53999500,3,5],[54000000,2,9]]){Object.assign(barsRoom.coins[0],{price:p,volume:v});sample(barsRoom,ms)}
 assert.deepEqual(barsRoom.bars["X/1440"],[[-32400000,1,3,1,3,5],[54000000,2,2,2,2,4]]);
+
+const bundle=new Storage(), desk=new GameRoom({storage:bundle},{});
+const post=async(path,args={})=>{const res=await desk.fetch(new Request("https://do/"+path,{method:"POST",body:JSON.stringify({identity:host,...args})}));assert.equal(res.status,200);return (await res.json()).room};
+await post("create",{code:"A12345",settings:{allowFutures:true,maxLeverage:100}});
+await post("futures",{...open,leverage:7});
+const raised=await bundle.get("room");raised.coins[0].price*=1.1;await bundle.put("room",raised);
+const grouped=await post("futures",{...open,leverage:100});
+assert.equal(grouped.me.positions.length,1);
+const lot=grouped.me.positions[0];
+assert.equal(lot.leverage,53.5);assert.ok(Math.abs(lot.quantity-(700000/95000000+10000000/104500000))<1e-10);
+assert.equal((await post("futures",{action:"close",id:lot.id,fraction:.5})).me.positions[0].margin,100000);
