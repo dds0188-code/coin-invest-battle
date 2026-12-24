@@ -44,8 +44,9 @@ try {
   const suffix = Math.random().toString(36).slice(2, 9);
   const accounts = await Promise.all(Array.from({ length: 6 }, async (_, index) => {
     const username = `qa${suffix}${index}`;
-    const result = ok(await call("/auth/register", { method: "POST", body: { username, password: "TestOnly-" + Math.random().toString(36) + "-A9!" } }), "register " + index);
-    return { username, token: result.token, user: result.user };
+    const password = "TestOnly-" + Math.random().toString(36) + "-A9!";
+    const result = ok(await call("/auth/register", { method: "POST", body: { username, password } }), "register " + index);
+    return { username, password, token: result.token, user: result.user };
   }));
   const startingCash = 10_000_000;
   const created = ok(await call("/rooms", { token: accounts[0].token, method: "POST", body: { maxPlayers: 5, startingCash, duration: 1800, allowLateJoin: true } }), "create room");
@@ -64,6 +65,22 @@ try {
   assert.equal((await call(`/rooms/${code}`, {token:accounts[5].token})).status, 403, "non-member must not read room state");
   assert.equal(fullRoom.room.playerFills, undefined, "raw private execution history must not be exposed");
   assert.equal(fullRoom.room.playerHistory, undefined, "raw private equity history must not be exposed");
+
+  const hostVisits = ok(await call("/rooms",{token:accounts[0].token}),"host room history").rooms;
+  assert.ok(hostVisits.some(v=>v.code===code&&v.isHost===true),"created rooms must be stored");
+  const memberVisits = ok(await call("/rooms",{token:accounts[1].token}),"member room history").rooms;
+  assert.ok(memberVisits.some(v=>v.code===code&&v.isHost===false),"joined rooms must be stored");
+  assert.equal(ok(await call("/rooms",{token:accounts[5].token}),"outsider room history").rooms.length,0);
+  assert.equal((await call(`/rooms/${code}/remember`,{token:accounts[5].token,method:"POST",body:{}})).status,403,"legacy restore cannot bypass membership");
+  assert.equal((await call("/auth/room-history/remember",{method:"POST",body:{identity:accounts[5].user,visit:{code}}})).status,404,"internal history writes cannot be exposed through auth");
+  assert.equal((await call("/rooms")).status,401,"room history requires authentication");
+  const otherRoom = ok(await call("/rooms",{token:accounts[1].token,method:"POST",body:{startingCash,maxPlayers:1,duration:60}}),"second room").room;
+  const secondLogin = ok(await call("/auth/login",{method:"POST",body:{username:accounts[1].username,password:accounts[1].password}}),"another session").token;
+  const acrossSessions=ok(await call("/rooms",{token:secondLogin}),"same account other session").rooms;
+  assert.deepEqual(new Set(acrossSessions.map(v=>v.code)),new Set([code,otherRoom.code]),"account should keep multiple room entries across sessions");
+  await call(`/rooms/${code}/join`,{token:secondLogin,method:"POST",body:{}});
+  assert.equal(ok(await call("/rooms",{token:secondLogin}),"reopen room history").rooms.length,2,"reentry must not duplicate entries");
+  assert.equal(ok(await call(`/rooms/${code}/remember`,{token:secondLogin,method:"POST",body:{}}),"restore prior member").ok,true);
 
   const buys = await Promise.all(accounts.slice(0, 5).map(account => call(`/rooms/${code}/trade`, { token: account.token, method: "POST", body: { symbol: "BTC", side: "buy", quantity: 0.001 } })));
   buys.forEach((result, index) => ok(result, "simultaneous market buy " + index));

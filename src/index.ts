@@ -1,6 +1,8 @@
 export interface Env { GAME: DurableObjectNamespace; ASSETS: Fetcher; }
 type Account = { id:string; username:string; salt:string; passwordHash:string; createdAt:number };
 type Session = { userId:string; expiresAt:number };
+type RoomVisit = { code:string; isHost:boolean; startingCash:number; duration:number; maxPlayers:number; visitedAt:number };
+type Identity = {userId:string;username:string};
 type Coin = { symbol:string; name:string; price:number; change:number; open?:number; high?:number; low?:number; volume?:number; tickTrades?:number };
 type Player = { userId:string; username:string; cash:number; holdings:Record<string,number>; avgCost?:Record<string,number>; realizedPnl?:number; joinedAt:number; trades:number };
 type LimitOrder = { id:string; userId:string; symbol:string; side:"buy"|"sell"; price:number; quantity:number; remaining:number; createdAt:number };
@@ -30,6 +32,19 @@ const rand=(n=16)=>Array.from(crypto.getRandomValues(new Uint8Array(n))).map(x=>
 const hash=async(value:string)=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value)))).map(x=>x.toString(16).padStart(2,"0")).join("");
 async function passwordHash(password:string,salt:string){const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:new TextEncoder().encode(salt),iterations:100000,hash:"SHA-256"},key,256);return Array.from(new Uint8Array(bits)).map(x=>x.toString(16).padStart(2,"0")).join("");}
 function userToken(req:Request){return (req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");}
+function internal(path:string,data:unknown){return new Request("https://do"+path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(data)});}
+async function rememberRoom(auth:DurableObjectStub,identity:Identity,response:Response):Promise<boolean>{
+ // Only record a room after its Durable Object has verified membership.
+ if(!response.ok)return false;
+ try{
+  const {room}=await response.clone().json() as {room:{code:string;hostId:string;settings:Room["settings"];me:unknown}};
+  if(!room?.me||!room.code||!room.settings)throw Error("Invalid participant response");
+  const visit:RoomVisit={code:room.code,isHost:room.hostId===identity.userId,startingCash:room.settings.startingCash,duration:room.settings.duration,maxPlayers:capacity(room.settings.maxPlayers),visitedAt:Date.now()};
+  const saved=await auth.fetch(internal("/room-history/remember",{identity,visit}));
+  if(!saved.ok)throw Error("Room history save failed: "+saved.status);
+  return true;
+ }catch(error){console.error("Room history save failed",error);return false;}
+}
 export default {
  async fetch(req:Request,env:Env):Promise<Response>{
   if(req.method==="OPTIONS")return new Response(null,{status:204,headers:{"access-control-allow-origin":"*","access-control-allow-headers":"content-type,authorization","access-control-allow-methods":"GET,POST,OPTIONS"}});
@@ -42,6 +57,8 @@ export default {
    }
    if(url.pathname.startsWith("/api/auth/")){
     const authPath=url.pathname.replace("/api/auth","")||"/";
+    if(!["/register","/login","/verify","/logout"].includes(authPath))return fail("요청 경로를 찾을 수 없습니다.",404);
+    if(req.method!=="POST")return fail("허용되지 않는 요청 방식입니다.",405);
     const payload=authPath==="/verify"||authPath==="/logout"?{token:userToken(req)}:{...((await req.json().catch(()=>({}))) as Record<string,unknown>),clientIp:req.headers.get("CF-Connecting-IP")||"unknown"};
     try{
      const response=await auth.fetch(new Request("https://do"+authPath,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)}));
@@ -52,15 +69,19 @@ export default {
    }
    const token=userToken(req);const verified=await auth.fetch(new Request("https://do/verify",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token})}));
    if(!verified.ok)return fail("로그인이 필요합니다.",401);
-   const identity=await verified.json() as {userId:string;username:string};
-   if(url.pathname==="/api/rooms"&&req.method==="POST"){const body=await req.json() as any;for(let attempt=0;attempt<5;attempt++){const code=rand(3).toUpperCase().slice(0,6);const id=env.GAME.idFromName("ROOM:"+code);const response=await env.GAME.get(id).fetch(new Request("https://do/create",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({identity,settings:body,code})}));if(response.status!==409)return response;}return fail("방 코드 생성에 실패했습니다. 다시 시도해 주세요.",503);}
-   const match=url.pathname.match(/^\/api\/rooms\/([A-Fa-f0-9]{6})(?:\/(join|trade|order|cancel|reset|start|finish))?$/);
+   const identity=await verified.json() as Identity;
+   if(url.pathname==="/api/rooms"&&req.method==="GET")return auth.fetch(internal("/room-history/list",{identity}));
+   if(url.pathname==="/api/rooms"&&req.method==="POST"){const body=await req.json() as any;for(let attempt=0;attempt<5;attempt++){const code=rand(3).toUpperCase().slice(0,6);const id=env.GAME.idFromName("ROOM:"+code);const response=await env.GAME.get(id).fetch(new Request("https://do/create",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({identity,settings:body,code})}));if(response.status!==409){await rememberRoom(auth,identity,response);return response;}}return fail("방 코드 생성에 실패했습니다. 다시 시도해 주세요.",503);}
+   const match=url.pathname.match(/^\/api\/rooms\/([A-Fa-f0-9]{6})(?:\/(join|trade|order|cancel|reset|start|finish|remember))?$/);
    if(match){
     const action=match[2]||"state";
     if(req.method!==(action==="state"?"GET":"POST"))return fail("허용되지 않는 요청 방식입니다.",405);
     const input:Record<string,unknown>=req.method==="POST"?(await req.json().catch(()=>({}))) as Record<string,unknown>:{};
     const id=env.GAME.idFromName("ROOM:"+match[1].toUpperCase());
-    return env.GAME.get(id).fetch(new Request("https://do/"+action,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...input,identity})}));
+    const response=await env.GAME.get(id).fetch(internal("/"+(action==="remember"?"state":action),{...input,identity}));
+    if(action==="join"){await rememberRoom(auth,identity,response);return response;}
+    if(action==="remember"){if(!response.ok)return response;return await rememberRoom(auth,identity,response)?json({ok:true}):fail("방 기록을 저장하지 못했습니다.",503);}
+    return response;
    }
    return fail("요청 경로를 찾을 수 없습니다.",404);
   }
@@ -97,6 +118,24 @@ export class GameRoom {
   }
   if(path==="/verify"){const s=await this.state.storage.get<Session>("session:"+await hash(String(body.token||"")));if(!s||s.expiresAt<Date.now())return fail("세션이 만료되었습니다.",401);let a=await this.state.storage.get<Account>("account-id:"+s.userId);if(!a){const accounts=await this.state.storage.list<Account>({prefix:"account:"});a=[...accounts.values()].find(x=>x.id===s.userId);if(a)await this.state.storage.put("account-id:"+a.id,a);}return a?json({userId:a.id,username:a.username}):fail("계정을 찾을 수 없습니다.",401);}
   if(path==="/logout"){await this.state.storage.delete("session:"+await hash(String(body.token||"")));return json({ok:true});}
+  if(path==="/room-history/remember"||path==="/room-history/list"){
+   const identity=body.identity as Identity;if(!identity?.userId)return fail("인증 오류",401);
+   const prefix="room-visit:"+identity.userId+":";
+   if(path==="/room-history/remember"){
+    const visit=body.visit as RoomVisit;
+    if(!visit||!/^[A-F0-9]{6}$/.test(visit.code)||!Number.isFinite(visit.visitedAt))return fail("방 기록이 올바르지 않습니다.");
+    await this.state.storage.put(prefix+visit.code,visit);
+    return json({ok:true});
+   }
+   const rooms:RoomVisit[]=[];let startAfter:string|undefined;
+   // Page through individual entries instead of overwriting a single last-room slot.
+   for(;;){
+    const page=await this.state.storage.list<RoomVisit>({prefix,limit:250,...(startAfter?{startAfter}:{})});
+    rooms.push(...page.values());if(page.size<250)break;
+    startAfter=Array.from(page.keys()).at(-1);if(!startAfter)break;
+   }
+   return json({rooms:rooms.sort((a,b)=>b.visitedAt-a.visitedAt||a.code.localeCompare(b.code))});
+  }
   if(path==="/create"){
    if(await this.state.storage.get<Room>("room"))return fail("방 코드가 이미 사용 중입니다.",409);
    const {identity,settings}=body;if(!identity?.userId)return fail("인증 오류",401);

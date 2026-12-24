@@ -57,3 +57,26 @@ get("quantity").value="100";
 vm.runInContext("updateOrder()",context);
 assert.equal(get("submittrade").disabled,true);
 console.log("PASS: market volume, negative news spill, private state access, reservation, limit estimate, order book, oversized order lock");
+
+// A saved session and an invite must open the lobby, not silently join.
+// An older last-room value is only restored through membership validation.
+const uiStore=new Map([["cb_token","synthetic-session"],["cb_room","AABBCC"]]);
+const lobbyElements=new Map();const lobbyGet=id=>{if(!lobbyElements.has(id))lobbyElements.set(id,mk(id));return lobbyElements.get(id)};
+const callsToApi=[];let lobbyHref="https://game.test/?room=DDEEFF";
+const membership={code:"AABBCC",isHost:true,startingCash:10000000,duration:1800,maxPlayers:5,visitedAt:Date.now()};
+let visits=[];
+const lobbyContext=vm.createContext({
+ document:{getElementById:lobbyGet,querySelectorAll:()=>[],addEventListener(){},hidden:false},
+ window:{addEventListener(){}},
+ localStorage:{getItem:key=>uiStore.get(key)||null,setItem:(k,v)=>uiStore.set(k,v),removeItem:k=>uiStore.delete(k)},
+ location:{get href(){return lobbyHref}},history:{replaceState(_a,_b,u){lobbyHref=String(u)}},
+ fetch:async(path,options)=>{callsToApi.push([path,options.method]);if(path==="/api/auth/verify")return Response.json({userId:"lobby-user",username:"lobby-test"});if(path==="/api/rooms")return Response.json({rooms:visits});if(path==="/api/rooms/AABBCC/remember"){visits=[membership];return Response.json({ok:true})}if(path==="/api/rooms/DDEEFF/remember")return Response.json({error:"not a member"},{status:403});throw Error("Unexpected API "+path)},
+ URL,Intl,setInterval(){},setTimeout(){},clearInterval(){},devicePixelRatio:1,console
+});
+await vm.runInContext(script,lobbyContext);
+assert.equal(vm.runInContext("roomCode",lobbyContext),null,"saved login must not enter a room");
+assert.equal(lobbyGet("roomcode").value,"DDEEFF","invite should be prefilled but not joined");
+assert.match(lobbyGet("savedrooms").innerHTML,/ROOM AABBCC/);
+assert.equal(callsToApi.some(([path])=>path.endsWith("/join")),false);
+assert.equal(uiStore.has("cb_room"),false);
+console.log("PASS: lobby-first login, membership-checked legacy recovery, invite prefill, no automatic join");
