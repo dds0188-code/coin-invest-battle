@@ -140,7 +140,8 @@ stepTo(2);assert.match(listing.events[0].text,/상장 예정/);
 stepTo(5);const nova=listing.coins[0];assert.equal(nova.symbol,"NOVA1");
 listing.players.host.holdings.NOVA1=2;listing.players.host.avgCost.NOVA1=1000;
 listing.orders.push({symbol:"NOVA1"},{symbol:"BTC"});
-stepTo(8);assert.ok(nova.price>1000);stepTo(11);assert.ok(nova.price<1080);
+stepTo(8);assert.ok(Math.abs(nova.price-1000)>70);
+const rumored=nova.price;stepTo(11);assert.notEqual(nova.price,rumored);
 stepTo(26);assert.match(listing.events[0].text,/상폐 예고/);
 stepTo(32);assert.equal(listing.players.host.cash,nova.price*2);
 assert.deepEqual(listing.orders,[{symbol:"BTC"}]);assert.equal(listing.coins.length,0);
@@ -265,3 +266,41 @@ for(const mode of ["normal","risk","chaos","spot","speed","invalid"]){
 net.quick=2;net.floor=100;net.cash=1000000;
 assert.deepEqual(awards(table(moved)).map(x=>x.title),["수익률왕","단타왕","역전왕","청산왕"]);
 console.log("PASS: 5 modes, invalid-mode fallback, speed timer, AI rankings, awards, reset");
+
+// Five concurrent clients across a full listing cycle plus the sixth player gate.
+const stressStorage=new Storage(), arena=new GameRoom({storage:stressStorage},{});
+const clients=Array.from({length:6},(_,i)=>({userId:"stress"+i,username:"qa"+i}));
+async function play(index,action,data={},status=200){
+ const response=await arena.fetch(new Request("https://do/"+action,{method:"POST",body:JSON.stringify({identity:clients[index],...data})}));
+ assert.equal(response.status,status,action);
+ return response.json();
+}
+await play(0,"create",{settings:{duration:0,mode:"speed",allowFutures:true,aiRace:true,maxLeverage:20,feeBps:10},code:"123456"});
+await Promise.all([1,2,3,4].map(i=>play(i,"join")));await play(5,"join",{},409);
+const before=(await play(0,"state")).room;
+assert.equal(before.players.length,5);
+const cursor={since:String(before.revision),started:before.startedAt,after:before.history.at(-1).t};
+assert.deepEqual(await play(0,"state",cursor),{unchanged:true});
+await play(5,"state",cursor,403);
+await Promise.all([0,1,2,3,4].map(i=>play(i,"trade",{...buyOnce,round:before.startedAt})));
+const delta=await play(0,"state",cursor);
+assert.equal(delta.append,true);assert.deepEqual(delta.room.history,[]);
+for(let tick=1;tick<=32;tick++){
+ await arena.alarm();
+ if(tick===5){
+  await play(1,"trade",{symbol:"NOVA1",quantity:3,side:"buy"});
+  await play(1,"futures",{...open,symbol:"NOVA1",leverage:1,margin:5000});
+  await play(1,"order",{symbol:"NOVA1",side:"sell",quantity:2,price:100000});
+ }
+}
+const after=(await play(1,"state")).room;
+assert.equal(after.leaderboard.length,10);assert.equal(after.me.positions.length,0);
+assert.equal(after.me.holdings.NOVA1,undefined);assert.equal(after.me.orders.length,0);
+assert.equal(after.me.settlements.filter(x=>x.reason==="상장 폐지").length,1);
+const last=await play(1,"state",cursor);
+assert.equal(last.append,true);assert.equal(last.room.history.length,32);
+assert.ok(Math.abs(after.me.total-after.settings.startingCash-after.me.realizedPnl-after.me.unrealizedPnl)<.001);
+await play(0,"finish");await play(0,"reset");
+assert.equal((await play(0,"state",cursor)).append,undefined);
+await play(0,"trade",{...buyOnce,requestId:"stale",round:before.startedAt},409);
+console.log("PASS: 5-client cycle, protected deltas, sixth blocked, spot and futures delisting, old-round rejection");
