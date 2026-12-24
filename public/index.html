@@ -320,6 +320,20 @@ async function listVenues(cursor=""){
  const rows=page.items.filter(x=>(!filter||filter===x.state)&&(x.code+" "+x.host).toLowerCase().includes(query));
  const time=t=>new Date(t).toLocaleString("ko-KR");
  $("venueList").innerHTML=rows.map(x=>`<p>${esc(x.code)} · 생성자/방장 ${esc(x.host)} · ${status[x.state]} · 참가 ${x.count}명 / 실시간 연결 ${x.active}명<br>마지막 활동 ${time(x.activity)} · ${Math.max(0,Math.floor((Date.now()-x.activity)/60000))}분 전 · 자동 삭제 ${x.removal?time(x.removal):"—"}</p>`).join("")||"이 페이지에 일치하는 거래소가 없습니다.";
+ for(const x of rows){
+  if(x.state!=="finished"||x.code==="PUBLIC")continue;
+  const button=document.createElement("button");
+  button.textContent=x.code+" 삭제";
+  button.onclick=async()=>{
+   const confirmation=prompt(x.code+" 종료 결과와 참가자 "+x.count+"명의 방 목록 기록을 삭제합니다. 확인하려면 거래소 코드를 입력하세요.");
+   if(confirmation!==x.code)return;
+   try{
+    await api("/admin/rooms/remove","POST",{code:x.code,confirmation,revision:x.revision});
+    await listVenues(cursor);
+   }catch(e){msg(e.message)}
+  };
+  $("venueList").append(button);
+ }
  $("venueMore").hidden=!page.next;
  $("venueMore").onclick=()=>listVenues(page.next).catch(e=>msg(e.message));
 }

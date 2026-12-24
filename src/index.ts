@@ -642,6 +642,12 @@ export default {
    const token=streaming?req.headers.get("Sec-WebSocket-Protocol")?.split(",")[1]?.trim()||"":userToken(req);const verified=await auth.fetch(new Request("https://do/verify",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token})}));
    if(!verified.ok)return fail("로그인이 필요합니다.",401);
    const identity=await verified.json() as Identity;
+   if(url.pathname==="/api/admin/rooms/remove"){
+    if(!identity.admin||req.method!=="POST")return fail("관리자 권한이 필요합니다.",403);
+    const {code,confirmation,revision}=await req.json() as any;
+    if(!/^[A-F0-9]{6}$/.test(code)||confirmation!==code)return fail("거래소 코드를 확인하세요.");
+    return env.GAME.get(env.GAME.idFromName("ROOM:"+code)).fetch(internal("/admin-remove",{identity,code,revision}));
+   }
    if(url.pathname==="/api/admin/rooms"){
     if(!identity.admin||req.method!=="GET")return fail("관리자 권한이 필요합니다.",403);
     const cursor=url.searchParams.get("cursor")||"";
@@ -738,11 +744,16 @@ export class GameRoom {
  }
  private async wake(room:Room){
   if(room.status!=="running")return;
-  this.activeUntil=Date.now()+18000;
-  if(!this.awake||this.env.GAME&&(!await this.state.storage.getAlarm()||Date.now()-(room.history.at(-1)?.t||0)>interval(room)*2)){
+  const now=Date.now(),until=now+18000;
+  const alarm=this.env.GAME?await this.state.storage.getAlarm():null;
+  if(!this.awake||this.env.GAME&&(!alarm||alarm>now+interval(room))){
    this.awake=true;
-   await this.state.storage.setAlarm(Math.min(room.endsAt??Infinity,Date.now()+interval(room)));
+   await this.state.storage.setAlarm(Math.min(room.endsAt??Infinity,now+interval(room)));
   }
+  if(this.env.GAME&&!this.watchers.size&&this.activeUntil<now){
+   await this.state.storage.put("active-until",until);
+  }
+  this.activeUntil=until;
  }
  private disconnect(){
   if(this.pulseTimer)clearTimeout(this.pulseTimer);
@@ -932,12 +943,20 @@ export class GameRoom {
    const room:Room={publicMarket:admission,code:String(body.code||"").toUpperCase(),hostId:admission?"":identity.userId,settings:{startingCash,duration,allowLateJoin,maxPlayers,mode,difficulty,volatility,aiRace:settings?.aiRace===true,feeBps:[0,5,10,25,50].includes(settings?.feeBps)?settings.feeBps:0,allowFutures:mode!=="spot"&&settings?.allowFutures===true,maxLeverage:100},status:waiting?"waiting":"running",createdAt:now,startedAt:waiting?0:now,endsAt:!waiting&&duration?now+duration*1000:null,coins:initialCoins(),players:{},history:[],events:[],orders:[],fills:[],playerHistory:[]};
    room.players[identity.userId]={userId:identity.userId,username:identity.username,cash:startingCash,holdings:{},avgCost:{},realizedPnl:0,joinedAt:Date.now(),trades:0};if(waiting)await this.persist(room);else await this.saveTick(room);return json({room:await this.publicRoom(room,identity.userId)});
   }
-  let room=this.working?structuredClone(this.working):await this.state.storage.get<Room>("room");if(!room)return fail("방을 찾을 수 없습니다.",404);let migrated=false;for(const player of Object.values(room.players)){if(!player.avgCost){player.avgCost=Object.fromEntries(Object.entries(player.holdings).map(([sym])=>[sym,room!.coins.find(c=>c.symbol===sym)?.price||0]));migrated=true;}if(player.realizedPnl===undefined){player.realizedPnl=0;migrated=true;}}if(migrated)await this.persist(room);
+  let room=this.working?structuredClone(this.working):await this.state.storage.get<Room>("room");
+  if(!room&&path==="/admin-remove"&&body.identity?.admin&&await this.state.storage.get("deleted"))return json({ok:true});
+  if(!room)return fail("방을 찾을 수 없습니다.",404);let migrated=false;for(const player of Object.values(room.players)){if(!player.avgCost){player.avgCost=Object.fromEntries(Object.entries(player.holdings).map(([sym])=>[sym,room!.coins.find(c=>c.symbol===sym)?.price||0]));migrated=true;}if(player.realizedPnl===undefined){player.realizedPnl=0;migrated=true;}}if(migrated)await this.persist(room);
+  if(path==="/admin-remove"){
+   if(!body.identity?.admin||room.code!==body.code||room.publicMarket)return fail("보호되는 거래소입니다.",403);
+   if(room.status!=="finished"||room.revision!==body.revision||this.watchers.size)return fail("종료 상태를 새로 확인하세요.",409);
+   await this.removeRoom(room);
+   return json({ok:true});
+  }
   if(path==="/summary"){
    if(!body.identity?.admin)return fail("관리자 전용",403);
    const now=Date.now();
    const active=new Set([...this.leases.values()].filter(l=>l.until>now).map(l=>l.id));
-   return json({code:room.code,host:room.players[room.hostId]?.username||"공개",created:room.createdAt,
+   return json({code:room.code,revision:room.revision,host:room.players[room.hostId]?.username||"공개",created:room.createdAt,
     count:Object.keys(room.players).length,active:active.size,activity:room.activityAt||room.createdAt,
     state:room.status==="running"&&!active.size&&this.activeUntil<now?"idle":room.status,
     removal:room.deleteAt||(room.endsAt&&!room.stopped?room.endsAt+600000:null)});
@@ -1175,6 +1194,9 @@ export class GameRoom {
   const now=Date.now();
   if(await this.expire(room,now)||room.status!=="running")return;
 
+  if(this.env.GAME&&!this.watchers.size&&!this.activeUntil){
+   this.activeUntil=(await this.state.storage.get<number>("active-until"))||0;
+  }
   if(this.env.GAME&&!this.watchers.size&&now>this.activeUntil){
    this.awake=false;
    if(room.endsAt)await this.state.storage.setAlarm(room.endsAt);

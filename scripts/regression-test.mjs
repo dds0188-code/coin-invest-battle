@@ -451,3 +451,7 @@ const again=(await replays[0].json()).room;
 assert.equal(again.me.cash,1e6);
 assert.equal(again.leaderboard[0].net,0);
 assert.equal((await requestRetry("trade",buyOnce)).status,409);
+
+const denyVenueRemoval=await venue.fetch(new Request("https://do/admin-remove",{method:"POST",body:JSON.stringify({identity:{admin:true},code:"PUBLIC",revision:overview.revision})}));
+assert.equal(denyVenueRemoval.status,403);
+assert.equal((await requestRetry("admin-remove",{code:"AAFFBB"})).status,403);
