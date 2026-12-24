@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
-import { GameRoom } from "../src/index.ts";
+import { GameRoom, exchangeEvents } from "../src/index.ts";
 
 class Storage {
   data=new Map();
@@ -133,3 +133,16 @@ assert.equal(vm.runInContext('selected+side',context),"ETHsell");
 vm.runInContext('focusOrder("ETH","buy")',context);
 assert.equal(vm.runInContext('side',context),"buy");
 console.log("PASS: portfolio order shortcuts respect reserves");
+
+const listing={players:{host:{...host,cash:0,holdings:{},avgCost:{}}},coins:[],orders:[],events:[],fills:[]};
+const stepTo=n=>{while((listing.tick||0)<n)exchangeEvents(listing,Date.now())};
+stepTo(2);assert.match(listing.events[0].text,/상장 예정/);
+stepTo(5);const nova=listing.coins[0];assert.equal(nova.symbol,"NOVA1");
+listing.players.host.holdings.NOVA1=2;listing.players.host.avgCost.NOVA1=1000;
+listing.orders.push({symbol:"NOVA1"},{symbol:"BTC"});
+stepTo(8);assert.ok(nova.price>1000);stepTo(11);assert.ok(nova.price<1080);
+stepTo(26);assert.match(listing.events[0].text,/상폐 예고/);
+stepTo(32);assert.equal(listing.players.host.cash,nova.price*2);
+assert.deepEqual(listing.orders,[{symbol:"BTC"}]);assert.equal(listing.coins.length,0);
+stepTo(37);assert.equal(listing.coins[0].symbol,"NOVA2");
+console.log("PASS: listings, rumors, reversal, delisting settlement and rotation");
