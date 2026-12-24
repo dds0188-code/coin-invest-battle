@@ -137,15 +137,15 @@ console.log("PASS: portfolio order shortcuts respect reserves");
 const listing={players:{host:{...host,cash:0,holdings:{},avgCost:{}}},coins:[],orders:[],events:[],fills:[]};
 const stepTo=n=>{while((listing.tick||0)<n)exchangeEvents(listing,Date.now())};
 stepTo(2);assert.match(listing.events[0].text,/상장 예정/);
-stepTo(5);const nova=listing.coins[0];assert.equal(nova.symbol,"NOVA1");
-listing.players.host.holdings.NOVA1=2;listing.players.host.avgCost.NOVA1=1000;
-listing.orders.push({symbol:"NOVA1"},{symbol:"BTC"});
+stepTo(5);const nova=listing.coins[0];assert.ok(nova.symbol&&!nova.symbol.startsWith("NOVA"));listing.review=nova.symbol;
+listing.players.host.holdings[nova.symbol]=2;listing.players.host.avgCost[nova.symbol]=1000;
+listing.orders.push({symbol:nova.symbol},{symbol:"BTC"});
 stepTo(8);assert.ok(Math.abs(nova.price-1000)>70);
 const rumored=nova.price;stepTo(11);assert.notEqual(nova.price,rumored);
 stepTo(26);assert.match(listing.events[0].text,/상폐 예고/);
 stepTo(32);assert.equal(listing.players.host.cash,nova.price*2);
 assert.deepEqual(listing.orders,[{symbol:"BTC"}]);assert.equal(listing.coins.length,0);
-stepTo(37);assert.equal(listing.coins[0].symbol,"NOVA2");
+stepTo(37);assert.notEqual(listing.coins[0].symbol,nova.symbol);
 console.log("PASS: listings, rumors, reversal, delisting settlement and rotation");
 
 const sim={tick:3,coins:structuredClone(created.coins),events:[],fills:[],orders:[],players:{}};
@@ -285,17 +285,17 @@ await play(5,"state",cursor,403);
 await Promise.all([0,1,2,3,4].map(i=>play(i,"trade",{...buyOnce,round:before.startedAt})));
 const delta=await play(0,"state",cursor);
 assert.equal(delta.append,true);assert.deepEqual(delta.room.history,[]);
-for(let tick=1;tick<=32;tick++){
+let testSymbol;for(let tick=1;tick<=32;tick++){
  await arena.alarm();
- if(tick===5){
-  await play(1,"trade",{symbol:"NOVA1",quantity:3,side:"buy"});
-  await play(1,"futures",{...open,symbol:"NOVA1",leverage:1,margin:5000});
-  await play(1,"order",{symbol:"NOVA1",side:"sell",quantity:2,price:100000});
+ if(tick===5){const saved=await stressStorage.get("room");testSymbol=saved.listing;saved.review=testSymbol;await stressStorage.put("room",saved);
+  await play(1,"trade",{symbol:testSymbol,quantity:3,side:"buy"});
+  await play(1,"futures",{...open,symbol:testSymbol,leverage:1,margin:5000});
+  await play(1,"order",{symbol:testSymbol,side:"sell",quantity:2,price:100000});
  }
 }
 const after=(await play(1,"state")).room;
 assert.equal(after.leaderboard.length,47);assert.equal(after.me.positions.length,0);
-assert.equal(after.me.holdings.NOVA1,undefined);assert.equal(after.me.orders.length,0);
+assert.equal(after.me.holdings[testSymbol],undefined);assert.equal(after.me.orders.length,0);
 assert.equal(after.me.settlements.filter(x=>x.reason==="상장 폐지").length,1);
 const last=await play(1,"state",cursor);
 assert.equal(last.append,true);assert.equal(last.room.history.length,32);
