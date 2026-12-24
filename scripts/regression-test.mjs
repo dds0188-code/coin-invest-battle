@@ -41,7 +41,7 @@ assert.equal((await request("trade",host,{symbol:"BTC",side:"invalid",quantity:0
 
 const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8"),script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const elements=new Map();
-const mk=id=>({id,value:({quantity:"0.01",ordertype:"limit",limitprice:"50000000",coinsort:"default",coinsearch:""})[id]||"",innerHTML:"",textContent:"",classList:{toggle(){},add(){},remove(){}},getContext:()=>({setTransform(){},clearRect(){},fillText(){},beginPath(){},stroke(){},moveTo(){},lineTo(){},fillRect(){}}),clientWidth:350,clientHeight:160});
+const mk=id=>({id,dataset:{},value:({quantity:"0.01",ordertype:"limit",limitprice:"50000000",coinsort:"default",coinsearch:""})[id]||"",innerHTML:"",textContent:"",classList:{toggle(){},add(){},remove(){}},getContext:()=>({setTransform(){},clearRect(){},fillText(){},beginPath(){},stroke(){},moveTo(){},lineTo(){},fillRect(){}}),clientWidth:350,clientHeight:160});
 const get=id=>{if(!elements.has(id))elements.set(id,mk(id));return elements.get(id)};
 const context=vm.createContext({document:{getElementById:get,querySelectorAll:()=>[],addEventListener(){},hidden:false},window:{addEventListener(){}},localStorage:{getItem:()=>null},setInterval(){},setTimeout(){},clearInterval(){},devicePixelRatio:1,console,Intl,URL});
 vm.runInContext(script,context);
@@ -150,9 +150,9 @@ console.log("PASS: listings, rumors, reversal, delisting settlement and rotation
 
 const sim={tick:3,coins:structuredClone(created.coins),events:[],fills:[],orders:[],players:{}};
 simulateTraders(sim,Date.now(),"bull");
-assert.equal(Object.keys(sim.bots).length,5);
+assert.equal(Object.keys(sim.bots).length,42);
 assert.equal(Object.keys(sim.players).length,0);
-assert.equal(sim.fills.length,5);
+assert.ok(sim.fills.length>=1&&sim.fills.length<42);
 assert.ok(sim.coins.some((c,i)=>c.volume>0&&c.price!==created.coins[i].price));
 const ask=sim.quotes.find(x=>x.side==="sell");
 sim.players.host={...host,cash:1e8,holdings:{},trades:0};
@@ -160,8 +160,8 @@ const amount=ask.remaining*ask.price, cash=sim.bots[ask.userId].cash;
 sim.orders.push({...ask,id:"human",userId:"host",side:"buy",createdAt:Date.now()+1,price:ask.price*1.02,remaining:ask.remaining/2});
 await game.matchOrders(sim,false);
 assert.equal(sim.orders.length,0);assert.ok(sim.players.host.holdings[ask.symbol]>0);
-assert.ok(Object.values(sim.bots).some(b=>b.trades>1));
-for(let i=0;i<50;i++){sim.tick++;simulateTraders(sim,Date.now(),i%2?"bear":"sideways")}
+assert.ok(Object.values(sim.bots).some(b=>b.trades>=1));
+for(let i=0;i<50;i++){sim.tick++;simulateTraders(sim,Date.now()+i*1000,i%2?"bear":"sideways")}
 assert.ok(Object.values(sim.bots).every(b=>b.cash>=-1e-6&&Object.values(b.holdings).every(q=>q>=0)));
 console.log("PASS: AI ledgers, quotes, real player execution, bounded cash and inventory");
 
@@ -256,7 +256,7 @@ for(const mode of ["normal","risk","chaos","spot","speed","invalid"]){
  assert.ok(Math.abs(mem.alarm-created.startedAt-(mode==="speed"?5000:15000))<1000);
  await match.alarm();
  const active=await run("state");
- assert.equal(active.leaderboard.length,6);assert.equal(active.players.length,1);
+ assert.equal(active.leaderboard.length,43);assert.equal(active.players.length,1);
  assert.ok(active.leaderboard.every(x=>x.trend.length===2&&Number.isFinite(x.total)));
  const finished=await run("finish");
  assert.equal(finished.awards[0].winners[0],host.username);
@@ -294,7 +294,7 @@ for(let tick=1;tick<=32;tick++){
  }
 }
 const after=(await play(1,"state")).room;
-assert.equal(after.leaderboard.length,10);assert.equal(after.me.positions.length,0);
+assert.equal(after.leaderboard.length,47);assert.equal(after.me.positions.length,0);
 assert.equal(after.me.holdings.NOVA1,undefined);assert.equal(after.me.orders.length,0);
 assert.equal(after.me.settlements.filter(x=>x.reason==="상장 폐지").length,1);
 const last=await play(1,"state",cursor);
@@ -304,3 +304,22 @@ await play(0,"finish");await play(0,"reset");
 assert.equal((await play(0,"state",cursor)).append,undefined);
 await play(0,"trade",{...buyOnce,requestId:"stale",round:before.startedAt},409);
 console.log("PASS: 5-client cycle, protected deltas, sixth blocked, spot and futures delisting, old-round rejection");
+
+// Deterministic 15-minute market sample. Compare funded executions across desks.
+const sampleRoom={tick:1,coins:structuredClone(created.coins),events:[],fills:[],orders:[],players:{}};
+let seed=7907;const counts={},gaps={},seen={},start=performance.now();let impact=0;
+try{
+ Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+ for(let second=1;second<=900;second++){
+  const t=second*1000;simulateTraders(sampleRoom,t,second<300?"bull":second<600?"sideways":"bear");
+  for(const fill of sampleRoom.fills.filter(f=>f.at===t)){
+   counts[fill.style]=(counts[fill.style]||0)+1;impact=Math.max(impact,Math.abs(fill.impact));
+   if(seen[fill.username])(gaps[fill.style]??=[]).push(second-seen[fill.username]);
+   seen[fill.username]=second;
+  }
+ }
+}finally{Math.random=rng}
+assert.equal(Object.keys(seen).length,42);assert.ok(counts["단타"]>counts["고래"]*4&&impact>.018);
+console.log("AI sample",JSON.stringify({counts,meanSeconds:Object.fromEntries(Object.entries(gaps).map(([k,v])=>[k,+(v.reduce((a,b)=>a+b)/v.length).toFixed(1)])),peakImpact:impact,msPerStep:(performance.now()-start)/900}));
+const barsTest=vm.runInContext('candles([{t:1000,prices:{BTC:10},volumes:{BTC:0}},{t:2000,prices:{BTC:15},volumes:{BTC:20}},{t:3000,prices:{BTC:9},volumes:{BTC:30}}],"BTC",5)',context);
+assert.deepEqual(JSON.parse(JSON.stringify(barsTest)),[{t:0,open:10,close:9,high:15,low:9,amount:30}]);
