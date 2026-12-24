@@ -70,7 +70,7 @@ const lobbyContext=vm.createContext({
  window:{addEventListener(){}},
  localStorage:{getItem:key=>uiStore.get(key)||null,setItem:(k,v)=>uiStore.set(k,v),removeItem:k=>uiStore.delete(k)},
  location:{get href(){return lobbyHref}},history:{replaceState(_a,_b,u){lobbyHref=String(u)}},
- fetch:async(path,options)=>{callsToApi.push([path,options.method]);if(path==="/api/auth/verify")return Response.json({userId:"lobby-user",username:"lobby-test"});if(path==="/api/rooms")return Response.json({rooms:visits});if(path==="/api/rooms/AABBCC/remember"){visits=[membership];return Response.json({ok:true})}if(path==="/api/rooms/DDEEFF/remember")return Response.json({error:"not a member"},{status:403});throw Error("Unexpected API "+path)},
+ fetch:async(path,options)=>{callsToApi.push([path,options.method]);if(path==="/api/auth/verify")return Response.json({userId:"lobby-user",username:"lobby-test"});if(path==="/api/room-history")return Response.json({rooms:visits});if(path==="/api/rooms/AABBCC/remember"){visits=[membership];return Response.json({ok:true})}if(path==="/api/rooms/DDEEFF/remember")return Response.json({error:"not a member"},{status:403});throw Error("Unexpected API "+path)},
  URL,Intl,setInterval(){},setTimeout(){},clearInterval(){},devicePixelRatio:1,console
 });
 await vm.runInContext(script,lobbyContext);

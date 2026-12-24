@@ -66,17 +66,17 @@ try {
   assert.equal(fullRoom.room.playerFills, undefined, "raw private execution history must not be exposed");
   assert.equal(fullRoom.room.playerHistory, undefined, "raw private equity history must not be exposed");
 
-  const hostVisits = ok(await call("/rooms",{token:accounts[0].token}),"host room history").rooms;
+  const hostVisits = ok(await call("/room-history",{token:accounts[0].token}),"host room history").rooms;
   assert.ok(hostVisits.some(v=>v.code===code&&v.isHost===true),"created rooms must be stored");
-  const memberVisits = ok(await call("/rooms",{token:accounts[1].token}),"member room history").rooms;
+  const memberVisits = ok(await call("/room-history",{token:accounts[1].token}),"member room history").rooms;
   assert.ok(memberVisits.some(v=>v.code===code&&v.isHost===false),"joined rooms must be stored");
-  assert.equal(ok(await call("/rooms",{token:accounts[5].token}),"outsider room history").rooms.length,0);
+  assert.equal(ok(await call("/room-history",{token:accounts[5].token}),"outsider room history").rooms.length,0);
   assert.equal((await call(`/rooms/${code}/remember`,{token:accounts[5].token,method:"POST",body:{}})).status,403,"legacy restore cannot bypass membership");
   assert.equal((await call("/auth/room-history/remember",{method:"POST",body:{identity:accounts[5].user,visit:{code}}})).status,404,"internal history writes cannot be exposed through auth");
-  assert.equal((await call("/rooms")).status,401,"room history requires authentication");
+  assert.equal((await call("/room-history")).status,401,"room history requires authentication");
   const otherRoom = ok(await call("/rooms",{token:accounts[1].token,method:"POST",body:{startingCash,maxPlayers:1,duration:60}}),"second room").room;
   const secondLogin = ok(await call("/auth/login",{method:"POST",body:{username:accounts[1].username,password:accounts[1].password}}),"another session").token;
-  const acrossSessions=ok(await call("/rooms",{token:secondLogin}),"same account other session").rooms;
+  const acrossSessions=ok(await call("/room-history",{token:secondLogin}),"same account other session").rooms;
   assert.deepEqual(new Set(acrossSessions.map(v=>v.code)),new Set([code,otherRoom.code]),"account should keep multiple room entries across sessions");
   await call(`/rooms/${code}/join`,{token:secondLogin,method:"POST",body:{}});
   assert.equal(ok(await call("/rooms",{token:secondLogin}),"reopen room history").rooms.length,2,"reentry must not duplicate entries");

@@ -39,14 +39,14 @@ function renderRoomHistory(){
 async function loadRoomHistory(legacy=[]){
  if(!user)return;const account=user.id,generation=++roomListGeneration;roomListLoading=true;$("roomliststatus").textContent="방 목록을 불러오는 중…";renderRoomHistory();
  try{
-  let d=await api("/rooms");if(user?.id!==account||generation!==roomListGeneration)return;
+  let d=await api("/room-history");if(user?.id!==account||generation!==roomListGeneration)return;
   const known=new Set((d.rooms||[]).map(x=>x.code));const pending=[...new Set([...readPending(),...legacy].filter(validRoomCode).map(x=>String(x).toUpperCase()))];let changed=false,failed=[];
   for(const code of pending){if(user?.id!==account||generation!==roomListGeneration)return;if(known.has(code))continue;try{await api("/rooms/"+code+"/remember","POST",{});changed=true;}catch(e){if(e.status!==403&&e.status!==404)failed.push(code);}}
   if(user?.id!==account||generation!==roomListGeneration)return;
-  writePending(failed);if(changed)d=await api("/rooms");
+  writePending(failed);if(changed)d=await api("/room-history");
   if(user?.id!==account||generation!==roomListGeneration)return;
   savedRooms=(d.rooms||[]).filter(x=>validRoomCode(x.code));$("roomliststatus").textContent=failed.length?"일부 이전 방을 저장하지 못했습니다. 목록 새로고침으로 다시 시도하세요.":"";
- }catch(e){if(user?.id===account&&generation===roomListGeneration)$("roomliststatus").textContent="방 목록을 불러오지 못했습니다. 목록 새로고침을 눌러주세요.";}
+ }catch(e){if(user?.id===account&&generation===roomListGeneration)$("roomliststatus").textContent="방 목록을 불러오지 못했습니다"+(e.status?" ("+e.status+")":"")+". 목록 새로고침을 눌러주세요.";}
  finally{if(user?.id===account&&generation===roomListGeneration){roomListLoading=false;renderRoomHistory();}}
 }
 async function openLobby({invite="",legacy=""}={}){

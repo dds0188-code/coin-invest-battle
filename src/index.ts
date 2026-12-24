@@ -33,14 +33,14 @@ const hash=async(value:string)=>Array.from(new Uint8Array(await crypto.subtle.di
 async function passwordHash(password:string,salt:string){const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:new TextEncoder().encode(salt),iterations:100000,hash:"SHA-256"},key,256);return Array.from(new Uint8Array(bits)).map(x=>x.toString(16).padStart(2,"0")).join("");}
 function userToken(req:Request){return (req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");}
 function internal(path:string,data:unknown){return new Request("https://do"+path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(data)});}
-async function rememberRoom(auth:DurableObjectStub,identity:Identity,response:Response):Promise<boolean>{
+async function rememberRoom(registry:DurableObjectStub,identity:Identity,response:Response):Promise<boolean>{
  // Only record a room after its Durable Object has verified membership.
  if(!response.ok)return false;
  try{
   const {room}=await response.clone().json() as {room:{code:string;hostId:string;settings:Room["settings"];me:unknown}};
   if(!room?.me||!room.code||!room.settings)throw Error("Invalid participant response");
   const visit:RoomVisit={code:room.code,isHost:room.hostId===identity.userId,startingCash:room.settings.startingCash,duration:room.settings.duration,maxPlayers:capacity(room.settings.maxPlayers),visitedAt:Date.now()};
-  const saved=await auth.fetch(internal("/room-history/remember",{identity,visit}));
+  const saved=await registry.fetch(internal("/room-history/remember",{identity,visit}));
   if(!saved.ok)throw Error("Room history save failed: "+saved.status);
   return true;
  }catch(error){console.error("Room history save failed",error);return false;}
@@ -70,8 +70,25 @@ export default {
    const token=userToken(req);const verified=await auth.fetch(new Request("https://do/verify",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token})}));
    if(!verified.ok)return fail("로그인이 필요합니다.",401);
    const identity=await verified.json() as Identity;
-   if(url.pathname==="/api/rooms"&&req.method==="GET")return auth.fetch(internal("/room-history/list",{identity}));
-   if(url.pathname==="/api/rooms"&&req.method==="POST"){const body=await req.json() as any;for(let attempt=0;attempt<5;attempt++){const code=rand(3).toUpperCase().slice(0,6);const id=env.GAME.idFromName("ROOM:"+code);const response=await env.GAME.get(id).fetch(new Request("https://do/create",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({identity,settings:body,code})}));if(response.status!==409){await rememberRoom(auth,identity,response);return response;}}return fail("방 코드 생성에 실패했습니다. 다시 시도해 주세요.",503);}
+   // Use a per-account registry, keeping the auth Durable Object free of room-list traffic.
+   const registry=env.GAME.get(env.GAME.idFromName("ROOM-HISTORY:"+identity.userId));
+   if((url.pathname==="/api/room-history"||url.pathname==="/api/rooms")&&req.method==="GET"){
+    const current=await registry.fetch(internal("/room-history/list",{identity}));
+    if(!current.ok)return current;
+    const data=await current.json() as {rooms:RoomVisit[]};
+    // Preserve visits recorded by the first room-history deployment, if any.
+    try{
+     const previous=await auth.fetch(internal("/room-history/list",{identity}));
+     if(previous.ok){
+      const old=await previous.json() as {rooms:RoomVisit[]};
+      const known=new Map(data.rooms.map(v=>[v.code,v]));
+      for(const visit of old.rooms){if(!known.has(visit.code)){known.set(visit.code,visit);await registry.fetch(internal("/room-history/remember",{identity,visit}));}}
+      data.rooms=[...known.values()].sort((a,b)=>b.visitedAt-a.visitedAt||a.code.localeCompare(b.code));
+     }
+    }catch(error){console.warn("Legacy room list unavailable",error);}
+    return json(data);
+   }
+   if(url.pathname==="/api/rooms"&&req.method==="POST"){const body=await req.json() as any;for(let attempt=0;attempt<5;attempt++){const code=rand(3).toUpperCase().slice(0,6);const id=env.GAME.idFromName("ROOM:"+code);const response=await env.GAME.get(id).fetch(new Request("https://do/create",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({identity,settings:body,code})}));if(response.status!==409){await rememberRoom(registry,identity,response);return response;}}return fail("방 코드 생성에 실패했습니다. 다시 시도해 주세요.",503);}
    const match=url.pathname.match(/^\/api\/rooms\/([A-Fa-f0-9]{6})(?:\/(join|trade|order|cancel|reset|start|finish|remember))?$/);
    if(match){
     const action=match[2]||"state";
@@ -79,8 +96,8 @@ export default {
     const input:Record<string,unknown>=req.method==="POST"?(await req.json().catch(()=>({}))) as Record<string,unknown>:{};
     const id=env.GAME.idFromName("ROOM:"+match[1].toUpperCase());
     const response=await env.GAME.get(id).fetch(internal("/"+(action==="remember"?"state":action),{...input,identity}));
-    if(action==="join"){await rememberRoom(auth,identity,response);return response;}
-    if(action==="remember"){if(!response.ok)return response;return await rememberRoom(auth,identity,response)?json({ok:true}):fail("방 기록을 저장하지 못했습니다.",503);}
+    if(action==="join"){await rememberRoom(registry,identity,response);return response;}
+    if(action==="remember"){if(!response.ok)return response;return await rememberRoom(registry,identity,response)?json({ok:true}):fail("방 기록을 저장하지 못했습니다.",503);}
     return response;
    }
    return fail("요청 경로를 찾을 수 없습니다.",404);
