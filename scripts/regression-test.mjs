@@ -361,3 +361,25 @@ assert.ok(depthFill.executed.remaining>0);
 assert.ok(Math.abs(depthFill.executed.total-10000000)<.001);
 assert.equal(depthFill.room.me.orders.length,0);
 assert.equal((await sendDepth("trade",{side:"buy",symbol:"BTC",quantity:.001})).status,409);
+
+const futStore=new Storage(),futRoom=new GameRoom({storage:futStore},{});
+const futuresRequest=async(path,body={})=>{
+ const response=await futRoom.fetch(new Request("https://do/"+path,{method:"POST",body:JSON.stringify({...body,identity:host})}));
+ assert.equal(response.status,200);
+ return response.json();
+};
+await futuresRequest("create",{code:"FFC001",settings:{allowFutures:true,startingCash:10000000}});
+const restingFuture=await futuresRequest("futures",{...open,limit:90000000});
+assert.equal(restingFuture.room.me.availableCash,9900000);
+assert.equal(restingFuture.room.me.positions.length,0);
+await futuresRequest("futures",{action:"cancel",id:restingFuture.room.me.contracts[0].id});
+const contractState=await futStore.get("room");
+contractState.coins[0].futuresDepth=[{side:"sell",price:95000000,remaining:.001},{side:"buy",price:95000000,remaining:.0005}];
+await futStore.put("room",contractState);
+const partialFuture=await futuresRequest("futures",{...open,limit:95000000});
+assert.equal(partialFuture.remaining,405000);
+assert.equal(partialFuture.room.me.positions[0].maintenance,95);
+const closingFuture=await futuresRequest("futures",{action:"close",fraction:1,id:"BTC/long",limit:95000000});
+assert.equal(closingFuture.remaining,.0005);
+assert.equal(closingFuture.room.me.positions[0].margin,9500);
+assert.equal(closingFuture.room.me.contracts.length,2);

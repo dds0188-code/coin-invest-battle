@@ -171,6 +171,7 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <aside class="list"><div class="panel tradebox" id="tradepanel"><div class="row hidden" id="modeTabs"><button id="spotMode">현물</button><button id="futureMode">선물</button></div><div id="spotBox" class="tradebox"><h3>주문하기 <span class="pill" id="orderbadge">시장가</span></h3><div id="tradeasset" class="muted">BTC · 비트코인</div><div class="row"><button id="buy" class="primary" style="flex:1">매수</button><button id="sell" class="sell" style="flex:1">매도</button></div><label for="ordertype">주문 유형</label><select id="ordertype"><option value="market">시장가</option><option value="limit">지정가</option></select><div id="limitwrap" class="hidden"><label for="limitprice">지정 가격</label><input id="limitprice" type="number" min="0" step="any" placeholder="가격 입력"></div><label for="quantity">수량</label><input id="quantity" type="number" min="0.00000001" step="any" value="0.01"><div class="quick" aria-label="주문 가능 수량 비율"><button data-portion="0.1">10%</button><button data-portion="0.25">25%</button><button data-portion="0.5">50%</button><button data-portion="1">100%</button></div><div class="quote"><div><span class="muted">주문 가능</span><b id="available">-</b></div><div><span class="muted">예약금</span><b id="reserved">-</b></div><div><span id="estimate">예상 금액 -</span></div></div><div id="orderhint" class="muted" aria-live="polite"></div><div id="spotStops" class="tradebox"><small>손절·익절 가격 (원) · 선택 입력<br>먼저 도달한 조건으로 시세 갱신 시 시장가 정산 · 수수료 차감 후 손실 가능</small><input type="number" step="any" id="spotStop" aria-label="손절가" placeholder="손절가"><input type="number" step="any" id="spotTake" aria-label="익절가" placeholder="익절가"></div><button id="submittrade" class="primary">주문 실행</button></div><div id="futureBox" class="tradebox hidden">
 <h3>선물 · 격리 증거금</h3>
 <label for="leverage">레버리지</label><input id="leverage" type="number" min="2" max="100" step="1" value="2"><div class="row" id="leverButtons"></div><small>고위험 모의 거래 · 100배에서는 약 1% 역방향 변동으로 청산될 수 있습니다.</small>
+<label for="futureLimit">진입·종료 지정가 (원)</label><input type="number" id="futureLimit" placeholder="비우면 시장가" min="0" step="any"><div id="pendingFutures"></div>
 <label for="margin">증거금 (원)</label><input type="number" id="margin" min="1" value="100000">
 <div id="futureStops" class="tradebox"><small>손절·익절 가격 (원) · 선택 입력<br>먼저 도달한 조건으로 시세 갱신 시 시장가 정산 · 수수료 차감 후 손실 가능</small><input type="number" step="any" id="futureStop" aria-label="손절가" placeholder="손절가"><input type="number" step="any" id="futureTake" aria-label="익절가" placeholder="익절가"></div><div class="quote" id="futureQuote"></div>
 <div class="row"><button class="primary" id="openLong">롱 진입</button><button class="sell" id="openShort">숏 진입</button></div>
@@ -379,27 +380,35 @@ function renderDerivatives(){
   const quantity=(current?.quantity||0)+margin*leverage/coin.price;
   if(!(total>0&&quantity>0))return "";
   const entry=total/quantity, effective=total/((current?.margin||0)+margin);
-  const threshold=entry*(1+(side==="long"?-1:1)/effective);
+  const threshold=entry*(1+(side==="long"?-1:1)/effective)/(side==="long"?.999:1.001);
   return (side==="long"?"롱":"숏")+" 평단 "+money(entry)+" / 예상 청산 "+money(threshold);
  }
  $("futureQuote").textContent=selected+" · "+money(coin.price)+" · 주문 가능 "+money(room.me.availableCash)+" · 계약 규모 "+money(margin*leverage)+" · 진입 수수료 "+money(margin*leverage*(room.settings.feeBps||0)/10000)+" · "+preview("long")+" · "+preview("short");
  $("openLong").disabled=$("openShort").disabled=locked||!Number.isInteger(leverage)||leverage<Number($("leverage").min)||leverage>ceiling||margin<1||margin*(1+leverage*(room.settings.feeBps||0)/10000)>room.me.availableCash;
+ $("pendingFutures").innerHTML=(room.me.contracts||[]).map(o=>`<div>${esc(o.symbol)} ${o.side==="long"?"롱":"숏"} ${o.close?"종료":"진입"} · ${money(o.limit)} · 잔여 ${o.close?o.remaining.toFixed(8):money(o.remaining)} <button data-cancel-contract="${esc(o.id)}">취소</button></div>`).join("");
+ document.querySelectorAll("[data-cancel-contract]").forEach(b=>b.onclick=()=>mutate("futures",{action:"cancel",id:b.dataset.cancelContract},"선물 주문 취소"));
  $("positions").innerHTML=(room.me.positions||[]).map(p=>`<div class="positionRow">
  <div class="listrow"><strong>${p.symbol} · ${p.side==="long"?"롱":"숏"} ${+p.leverage.toFixed(2)}×</strong><b class="${pnlClass(p.pnl)}">${signedMoney(p.pnl)} (${(100*p.pnl/p.margin).toFixed(2)}%)</b></div>
- <small>증거금 ${money(p.margin)} · 진입 ${money(p.entry)}<br>현재 ${money(p.price)} · 청산 ${money(p.liquidation)}<br>수량 ${Number(p.quantity?.toPrecision(6))} · 명목 ${money(p.notional)}<br>${(p.levels||[]).map(l=>"손절 "+(l.stop||"—")+" · 익절 "+(l.take||"—")+" · 청산 "+money(l.liquidation)).join("<br>")}</small>
+ <small>증거금 ${money(p.margin)} · 진입 ${money(p.entry)}<br>기준가 ${money(p.price)} · 유지증거금 ${money(p.maintenance)} · 청산 ${money(p.liquidation)}<br>수량 ${Number(p.quantity?.toPrecision(6))} · 명목 ${money(p.notional)}<br>${(p.levels||[]).map(l=>"손절 "+(l.stop||"—")+" · 익절 "+(l.take||"—")+" · 청산 "+money(l.liquidation)).join("<br>")}</small>
  <button data-add="${p.symbol}" data-dir="${p.side}">추가 진입</button><div class="row">${[25,50,100].map(n=>`<button data-close="${p.id}" data-percent="${n}" ${locked?"disabled":""}>${n===100?"전체":n+"%"} 종료</button>`).join("")}</div>
  </div>`).join("")||"열린 포지션이 없습니다.";
  document.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>{selected=b.dataset.add;futuresMode=true;view("trade");render();$("margin").focus()});
- document.querySelectorAll("[data-close]").forEach(btn=>btn.onclick=()=>mutate("futures",{action:"close",id:btn.dataset.close,fraction:Number(btn.dataset.percent)/100},"포지션 정산 완료"));
+ document.querySelectorAll("[data-close]").forEach(btn=>btn.onclick=()=>mutate("futures",{action:"close",...contractLimit(),id:btn.dataset.close,fraction:Number(btn.dataset.percent)/100},contractMessage));
  $("settlements").innerHTML=(room.me.settlements||[]).slice(0,8).map(x=>`<div class="listrow"><span>${x.symbol} ${x.side==="long"?"롱":"숏"} · ${x.reason}</span><b class="${pnlClass(x.profit)}">${signedMoney(x.profit)}</b></div>`).join("");
 }
 $("margin").oninput=$("leverage").oninput=renderDerivatives;
+function contractLimit(){
+ return $("futureLimit").value?{limit:Number($("futureLimit").value)}:{};
+}
+function contractMessage(d){
+ return d.remaining>1e-10?($("futureLimit").value?"미체결 잔량 대기":"일부 체결 · 잔량 취소"):"선물 체결 완료";
+}
 function openPosition(side){
- return mutate("futures",{action:"open",...stops("future"),symbol:selected,side,margin:Number($("margin").value),leverage:Number($("leverage").value)},"선물 진입 완료");
+ return mutate("futures",{action:"open",...contractLimit(),...stops("future"),symbol:selected,side,margin:Number($("margin").value),leverage:Number($("leverage").value)},contractMessage);
 }
 $("openLong").onclick=()=>openPosition("long");
 $("openShort").onclick=()=>openPosition("short");
-function focusOrder(symbol,action){
+function focusOrder(symbol,action){$("futureLimit").value="";
  if(busy||!room)return;
  view("trade");resetStops();futuresMode=false;selected=symbol;
  side=action==="buy"?"buy":"sell";
