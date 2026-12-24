@@ -112,3 +112,13 @@ try{
  assert.equal((await history("remember",{visit:{code:"AABBCC",visitedAt:now}})).status,404);
  console.log("PASS: expiry boundary, restart, stale alarm, deleted code and legacy replay");
 }finally{Date.now=clock}
+
+lobbyContext.fetch=async path=>{
+ if(path==="/api/rooms/AABBCC/delete")return Response.json({ok:true});
+ if(path==="/api/room-history")return Response.json({rooms:[]});
+ throw Error(path);
+};
+await vm.runInContext('roomCode="AABBCC";updateOrder=()=>{};mutate("delete")',lobbyContext);
+for(const id of ["create","join","refreshrooms"])assert.equal(lobbyGet(id).disabled,false,id+" enabled after deletion");
+assert.equal(lobbyGet("savedroomcount").textContent,"0");
+console.log("PASS: delete returns to an interactive lobby");
