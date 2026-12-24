@@ -7,7 +7,7 @@ type Coin = { futuresDepth?:{price:number;side:string;remaining:number}[]; depth
 type Player = { lastFill?:number; admitted?:number; nextAt?:number;lastAt?:number;newsId?:string;target?:string;holdUntil?:number; lastBuys?:Record<string,number>;quick?:number; seed?:number;floor?:number;futuresCount?:number; fees?:number;liquidations?:number;requests?:string[]; positions?:Position[];settlements?:{symbol:string;side:string;profit:number;reason:string;at:number}[]; userId:string; username:string; cash:number; holdings:Record<string,number>; avgCost?:Record<string,number>; realizedPnl?:number; joinedAt:number; trades:number };
 type LimitOrder = Stops & { id:string; userId:string; symbol:string; side:"buy"|"sell"; price:number; quantity:number; remaining:number; createdAt:number };
 type Fill = { style?:string;impact?:number; id:string; userId:string; username:string; symbol:string; side:"buy"|"sell"; price:number; quantity:number; total:number; at:number };
-type Room = { publicMarket?:boolean; contracts?:Contract[]; listing?:string; listingStep?:number; used?:string[]; review?:string; echo?:{symbol:string;move:number;tick:number}[]; flows?:Room["events"]; bars?:Record<string,number[][]>; revision?:number; bots?:Record<string,Player>; quotes?:LimitOrder[]; regime?:string; tick?:number; deleteAt?:number; stopped?:boolean; code:string; hostId:string; settings:{mode?:string;difficulty?:number;volatility?:number;aiRace?:boolean;feeBps?:number;allowFutures?:boolean;maxLeverage?:number;startingCash:number; duration:number; allowLateJoin:boolean; maxPlayers:number}; status:"waiting"|"running"|"finished"; createdAt:number; startedAt:number; endsAt:number|null; coins:Coin[]; players:Record<string,Player>; history:{t:number;volumes?:Record<string,number>;prices:Record<string,number>}[]; events:{id:string;text:string;t:number;sentiment?:"positive"|"negative";impact?:number}[]; orders:LimitOrder[]; fills:Fill[]; playerHistory?:{t:number;values:Record<string,number>}[]; playerFills?:Record<string,Fill[]> };
+type Room = { indexed?:boolean; activityAt?:number; publicMarket?:boolean; contracts?:Contract[]; listing?:string; listingStep?:number; used?:string[]; review?:string; echo?:{symbol:string;move:number;tick:number}[]; flows?:Room["events"]; bars?:Record<string,number[][]>; revision?:number; bots?:Record<string,Player>; quotes?:LimitOrder[]; regime?:string; tick?:number; deleteAt?:number; stopped?:boolean; code:string; hostId:string; settings:{mode?:string;difficulty?:number;volatility?:number;aiRace?:boolean;feeBps?:number;allowFutures?:boolean;maxLeverage?:number;startingCash:number; duration:number; allowLateJoin:boolean; maxPlayers:number}; status:"waiting"|"running"|"finished"; createdAt:number; startedAt:number; endsAt:number|null; coins:Coin[]; players:Record<string,Player>; history:{t:number;volumes?:Record<string,number>;prices:Record<string,number>}[]; events:{id:string;text:string;t:number;sentiment?:"positive"|"negative";impact?:number}[]; orders:LimitOrder[]; fills:Fill[]; playerHistory?:{t:number;values:Record<string,number>}[]; playerFills?:Record<string,Fill[]> };
 const START_COINS:Coin[] = [
  {symbol:"BTC",name:"비트코인",price:95000000,change:0},{symbol:"ETH",name:"이더리움",price:3500000,change:0},
  {symbol:"SOL",name:"솔라나",price:215000,change:0},{symbol:"XRP",name:"리플",price:3200,change:0},
@@ -623,6 +623,20 @@ export default {
    const token=streaming?req.headers.get("Sec-WebSocket-Protocol")?.split(",")[1]?.trim()||"":userToken(req);const verified=await auth.fetch(new Request("https://do/verify",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token})}));
    if(!verified.ok)return fail("로그인이 필요합니다.",401);
    const identity=await verified.json() as Identity;
+   if(url.pathname==="/api/admin/rooms"){
+    if(!identity.admin||req.method!=="GET")return fail("관리자 권한이 필요합니다.",403);
+    const cursor=url.searchParams.get("cursor")||"";
+    const response=await auth.fetch(internal("/room-index",{identity,cursor}));
+    if(!response.ok)return response;
+    const {codes,next}=await response.json() as {codes:string[];next:string};
+    const items=[];
+    for(const code of codes){
+     const target=env.GAME.get(env.GAME.idFromName("ROOM:"+code));
+     const summary=await target.fetch(internal("/summary",{identity}));
+     if(summary.ok)items.push(await summary.json());
+    }
+    return json({items,next});
+   }
    if(url.pathname==="/api/admin/accounts"){
     if(!identity.admin||req.method!=="GET")return fail("관리자 권한이 필요합니다.",403);
     return auth.fetch(internal("/directory",{identity,query:url.searchParams.get("q"),cursor:url.searchParams.get("cursor")}));
@@ -816,6 +830,20 @@ export class GameRoom {
     return json({ok:true,service:"durable-object",storageOk,pbkdf2Ok:true,at:Date.now()});
    }catch(error){console.error("Health diagnostic failed",error);return json({ok:false,service:"diagnostic-failed"},500);}
   }if(req.method==="POST")try{body=await req.json();}catch{return fail("잘못된 요청입니다.");}
+  if(path==="/index-room"){
+   if(!/^(PUBLIC|[A-F0-9]{6})$/.test(body.code))return fail("잘못된 코드");
+   const key="listed:"+body.code;
+   if(body.deleted)await this.state.storage.delete(key);
+   else await this.state.storage.put(key,true);
+   return json({ok:true});
+  }
+  if(path==="/room-index"){
+   const owner=await this.state.storage.get<string>("owner-id");
+   if(!owner||body.identity?.userId!==owner)return fail("관리자 전용",403);
+   const page=await this.state.storage.list({prefix:"listed:",limit:12,...(body.cursor?{startAfter:"listed:"+body.cursor}:{})});
+   const codes=Array.from(page.keys()).map(k=>k.slice(7));
+   return json({codes,next:codes.length===12?codes.at(-1):null});
+  }
   if(path==="/directory"){
    const pinned=await this.state.storage.get<string>("owner-id");
    if(!pinned||body.identity?.userId!==pinned)return fail("관리자 전용",403);
@@ -885,6 +913,15 @@ export class GameRoom {
    room.players[identity.userId]={userId:identity.userId,username:identity.username,cash:startingCash,holdings:{},avgCost:{},realizedPnl:0,joinedAt:Date.now(),trades:0};if(waiting)await this.persist(room);else await this.saveTick(room);return json({room:await this.publicRoom(room,identity.userId)});
   }
   let room=this.working?structuredClone(this.working):await this.state.storage.get<Room>("room");if(!room)return fail("방을 찾을 수 없습니다.",404);let migrated=false;for(const player of Object.values(room.players)){if(!player.avgCost){player.avgCost=Object.fromEntries(Object.entries(player.holdings).map(([sym])=>[sym,room!.coins.find(c=>c.symbol===sym)?.price||0]));migrated=true;}if(player.realizedPnl===undefined){player.realizedPnl=0;migrated=true;}}if(migrated)await this.persist(room);
+  if(path==="/summary"){
+   if(!body.identity?.admin)return fail("관리자 전용",403);
+   const now=Date.now();
+   const active=new Set([...this.leases.values()].filter(l=>l.until>now).map(l=>l.id));
+   return json({code:room.code,host:room.players[room.hostId]?.username||"공개",created:room.createdAt,
+    count:Object.keys(room.players).length,active:active.size,activity:room.activityAt||room.createdAt,
+    state:room.status==="running"&&!active.size&&this.activeUntil<now?"idle":room.status,
+    removal:room.deleteAt||(room.endsAt&&!room.stopped?room.endsAt+600000:null)});
+  }
   if(await this.expire(room,Date.now()))return fail("삭제된 방입니다.",404);
   if(room.publicMarket){
    if(["/reset","/finish","/start","/delete"].includes(path)||path==="/join"&&!admission)return fail("공개 거래소 보호",403);
@@ -1018,6 +1055,11 @@ export class GameRoom {
   return fail("요청 경로를 찾을 수 없습니다.",404);
  }
  private async persist(room:Room){
+  if(this.env.GAME&&!room.indexed){
+   const auth=this.env.GAME.get(this.env.GAME.idFromName("AUTH"));
+   try{room.indexed=(await auth.fetch(internal("/index-room",{code:room.code}))).ok}catch{room.indexed=false}
+  }
+  if(this.watchers.size||this.activeUntil>Date.now())room.activityAt=Date.now();
   room.revision=(room.revision||0)+1;
   await this.state.storage.put("room",room);
   this.checkpoint=Date.now();
@@ -1038,6 +1080,10 @@ export class GameRoom {
   await this.cleanup(pending);
  }
  private async cleanup(pending:{code:string;users:string[]}){
+  if(this.env.GAME){
+   const auth=this.env.GAME.get(this.env.GAME.idFromName("AUTH"));
+   await auth.fetch(internal("/index-room",{code:pending.code,deleted:true}));
+  }
   // A durable retry survives partial registry failures. Late writes cannot restore a visit.
   try{
    for(const userId of pending.users){
