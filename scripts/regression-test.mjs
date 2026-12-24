@@ -21,8 +21,8 @@ await result("join",peer);
 assert.equal((await request("state",{userId:"outsider"})).status,403);
 const rng=Math.random;let calls=0;
 try{
-  // Neutral 80 per-coin draws, followed by a deliberately negative news event.
-  Math.random=()=>{calls++;return calls<=80?0.5:calls===81?0.01:calls===82?0.01:calls===83?0.1:0.5};
+  // Neutral 40 per-coin draws, followed by a deliberately negative news event.
+  Math.random=()=>{calls++;return calls<=40?0.5:calls===41?0.01:calls===42?0.01:calls===43?0.1:0.5};
   await game.alarm();
 }finally{Math.random=rng}
 const market=await result("state",host);
@@ -323,3 +323,8 @@ assert.equal(Object.keys(seen).length,42);assert.ok(counts["단타"]>counts["고
 console.log("AI sample",JSON.stringify({counts,meanSeconds:Object.fromEntries(Object.entries(gaps).map(([k,v])=>[k,+(v.reduce((a,b)=>a+b)/v.length).toFixed(1)])),peakImpact:impact,msPerStep:(performance.now()-start)/900}));
 const barsTest=vm.runInContext('candles([{t:1000,prices:{BTC:10},volumes:{BTC:0}},{t:2000,prices:{BTC:15},volumes:{BTC:20}},{t:3000,prices:{BTC:9},volumes:{BTC:30}}],"BTC",5)',context);
 assert.deepEqual(JSON.parse(JSON.stringify(barsTest)),[{t:0,open:10,close:9,high:15,low:9,amount:30}]);
+
+const {sample}=await import("../src/index.ts");
+const barsRoom={history:[],coins:[{symbol:"X",price:1,volume:0}]};
+for(const [ms,p,v] of [[53999000,1,0],[53999500,3,5],[54000000,2,9]]){Object.assign(barsRoom.coins[0],{price:p,volume:v});sample(barsRoom,ms)}
+assert.deepEqual(barsRoom.bars["X/1440"],[[-32400000,1,3,1,3,5],[54000000,2,2,2,2,4]]);
