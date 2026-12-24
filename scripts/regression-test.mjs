@@ -352,3 +352,12 @@ assert.equal((await enterLarge("create",host,{code:"TENMAX",settings:{maxPlayers
 for(let n=1;n<10;n++)assert.equal((await enterLarge("join",{userId:"tester"+n,username:"tester"+n})).status,200);
 assert.equal((await enterLarge("join",{userId:"eleventh",username:"eleventh"})).status,409);
 assert.equal((await enterLarge("join",host)).status,200);
+
+const depthStorage=new Storage(),depthRoom=new GameRoom({storage:depthStorage},{});
+const sendDepth=async(action,body)=>depthRoom.fetch(new Request("https://do/"+action,{method:"POST",body:JSON.stringify({identity:host,...body})}));
+await sendDepth("create",{code:"AABBFF",settings:{startingCash:50000000}});
+const depthFill=await (await sendDepth("trade",{side:"buy",symbol:"BTC",quantity:.2})).json();
+assert.ok(depthFill.executed.remaining>0);
+assert.ok(Math.abs(depthFill.executed.total-10000000)<.001);
+assert.equal(depthFill.room.me.orders.length,0);
+assert.equal((await sendDepth("trade",{side:"buy",symbol:"BTC",quantity:.001})).status,409);

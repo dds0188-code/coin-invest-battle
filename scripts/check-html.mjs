@@ -59,10 +59,10 @@ for (const [label, fragment] of [
   if (!source.includes(fragment)) throw new Error("Missing UI regression guard: " + label);
 }
 for (const [label, fragment] of [
-  ["average cost basis", "avgCost[symbol]=(oldQty*oldCost+amount)/(oldQty+qty)"],
-  ["realized profit and loss", "realizedPnl=(p.realizedPnl||0)+(coin.price-(p.avgCost?.[symbol]||coin.price))*qty"],
+  ["average cost basis", "avgCost[buy.symbol]=(buyerQty*buyerCost+amount)/(buyerQty+qty)"],
+  ["realized profit and loss", "realizedPnl=(seller.realizedPnl||0)+(price-(seller.avgCost?.[sell.symbol]||price))*qty"],
   ["player equity history", "room.playerHistory.push({t:now,values:"],
-  ["market volume accounting", "coin.volume=(coin.volume||0)+amount"],
+  ["market volume accounting", "tradedCoin.volume=(tradedCoin.volume||0)+amount"],
   ["public portfolio analytics", "unrealizedPnl:Object.entries(p.holdings)"],
   ["per-player performance series", "performanceHistory:[{t:Math.max(p.joinedAt,room.startedAt),value:room.settings.startingCash}"],
   ["personal execution ledger", "recentFills:(room.playerFills?.[userId]||room.fills.filter(f=>f.userId===userId))"],
