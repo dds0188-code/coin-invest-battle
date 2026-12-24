@@ -22,7 +22,7 @@ const START_COINS:Coin[] = [
 ];
 const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","access-control-allow-origin":"*","access-control-allow-headers":"content-type,authorization","access-control-allow-methods":"GET,POST,OPTIONS"}});
 const fail=(message:string,status=400)=>json({error:message},status);
-const capacity=(value:unknown)=>{const n=Number(value);return Math.min(5,Math.max(1,Number.isFinite(n)?Math.floor(n):5));};
+const capacity=(value:unknown)=>{const n=Number(value);return Math.min(10,Math.max(1,Number.isFinite(n)?Math.floor(n):5));};
 const initialCoins=()=>START_COINS.map(c=>({...c,open:c.price,high:c.price,low:c.price,volume:0,tickTrades:0}));
 type Stops={stop?:number;take?:number};
 function validStops(b:Stops,price:number,long:boolean){
@@ -625,7 +625,7 @@ export class GameRoom {
   }
   if(path==="/join"){
    const i=body.identity;if(!i?.userId)return fail("인증 오류",401);
-   if(!room.players[i.userId]){if(room.status==="finished"||(!room.settings.allowLateJoin&&room.status==="running"))return fail("현재 중도 참가가 불가능합니다.",409);if(Object.keys(room.players).length>=capacity(room.settings.maxPlayers))return fail("방 정원이 가득 찼습니다. (최대 5명)",409);room.players[i.userId]={userId:i.userId,username:i.username,cash:room.settings.startingCash,holdings:{},avgCost:{},realizedPnl:0,joinedAt:Date.now(),trades:0};await this.persist(room);}
+   if(!room.players[i.userId]){if(room.status==="finished"||(!room.settings.allowLateJoin&&room.status==="running"))return fail("현재 중도 참가가 불가능합니다.",409);if(Object.keys(room.players).length>=capacity(room.settings.maxPlayers))return fail("방 정원이 가득 찼습니다.",409);room.players[i.userId]={userId:i.userId,username:i.username,cash:room.settings.startingCash,holdings:{},avgCost:{},realizedPnl:0,joinedAt:Date.now(),trades:0};await this.persist(room);}
    return json({room:await this.publicRoom(room,i.userId)});
   }
   const identity=body.identity;if(!identity?.userId)return fail("인증 오류",401);

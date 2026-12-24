@@ -293,9 +293,11 @@ let testSymbol;for(let tick=1;tick<=32;tick++){
  await arena.alarm();
  if(tick===5){const saved=await stressStorage.get("room");testSymbol=saved.listing;saved.review=testSymbol;await stressStorage.put("room",saved);
   await play(1,"trade",{symbol:testSymbol,quantity:3,side:"buy"});
-  await play(1,"futures",{...open,symbol:testSymbol,leverage:2,margin:5000});
+
   await play(1,"order",{symbol:testSymbol,side:"sell",quantity:2,price:100000});
  }
+ // Open immediately before delisting so ordinary liquidation cannot preempt this scenario.
+ if(tick===31)await play(1,"futures",{...open,symbol:testSymbol,leverage:2,margin:5000});
 }
 const after=(await play(1,"state")).room;
 assert.equal(after.leaderboard.length,47);assert.equal(after.me.positions.length,0);
@@ -343,3 +345,10 @@ assert.equal(grouped.me.positions.length,1);
 const lot=grouped.me.positions[0];
 assert.equal(lot.leverage,53.5);assert.ok(Math.abs(lot.quantity-(700000/95000000+10000000/104500000))<1e-10);
 assert.equal((await post("futures",{action:"close",id:lot.id,fraction:.5})).me.positions[0].margin,100000);
+
+const largeRoom=new GameRoom({storage:new Storage()},{});
+const enterLarge=(path,identity,data={})=>largeRoom.fetch(new Request("https://do/"+path,{method:"POST",body:JSON.stringify({identity,...data})}));
+assert.equal((await enterLarge("create",host,{code:"TENMAX",settings:{maxPlayers:31,allowLateJoin:true}})).status,200);
+for(let n=1;n<10;n++)assert.equal((await enterLarge("join",{userId:"tester"+n,username:"tester"+n})).status,200);
+assert.equal((await enterLarge("join",{userId:"eleventh",username:"eleventh"})).status,409);
+assert.equal((await enterLarge("join",host)).status,200);
