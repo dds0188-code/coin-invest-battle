@@ -694,7 +694,7 @@ export default {
     const duration=body?.duration??1800;
     if(!(duration===0&&identity.admin)&&(!Number.isInteger(duration)||duration<1800||duration>43200))return fail("거래 시간은 30분에서 12시간 사이로 설정하세요.");
     for(let attempt=0;attempt<5;attempt++){const code=rand(3).toUpperCase().slice(0,6);const id=env.GAME.idFromName("ROOM:"+code);const response=await env.GAME.get(id).fetch(new Request("https://do/create",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({identity,settings:body,code,customDuration:true})}));if(response.status!==409){await rememberRoom(registry,identity,response);return response;}}return fail("방 코드 생성에 실패했습니다. 다시 시도해 주세요.",503);}
-   const match=url.pathname.match(/^\/api\/rooms\/(PUBLIC|[A-Fa-f0-9]{6})(?:\/(join|trade|order|cancel|reset|start|finish|delete|futures|remember|bankrupt|retry))?$/);
+   const match=url.pathname.match(/^\/api\/rooms\/(PUBLIC|[A-Fa-f0-9]{6})(?:\/(join|trade|order|cancel|reset|start|finish|delete|futures|remember|bankrupt|retry|leave))?$/);
    if(match){
     if(streaming){
      if(match[2]||req.headers.get("Origin")!==url.origin)return fail("잘못된 연결",403);
@@ -1078,6 +1078,18 @@ export class GameRoom {
   }
   const identity=body.identity;if(!identity?.userId)return fail("인증 오류",401);
   if(!room.players[identity.userId])return fail("먼저 방에 참가해 주세요.",403);
+  if(path==="/leave"){
+   const id=identity.userId,player=room.players[id];
+   if(!room.publicMarket||body.confirm!==true||body.round!==room.startedAt)return fail("공개 거래소에서만 나갈 수 있습니다.",409);
+   if(player.positions?.length||room.orders.some(o=>o.userId===id)||room.contracts?.some(o=>o.owner===id)||Object.values(player.holdings).some(q=>q>1e-10)){
+    return fail("미체결 주문을 취소하고 보유 자산과 포지션을 정리하세요.",409);
+   }
+   await this.state.storage.put("inactive:"+id,player);
+   delete room.players[id];
+   await this.persist(room);
+   for(const [ws,lease] of this.leases)if(lease.id===id)ws.close(1000,"left");
+   return json({ok:true});
+  }
   if(path==="/state"){
    await this.wake(room);
    if(typeof body.chart==="string")return json({bars:room.bars?.[body.chart]||[],round:room.startedAt});

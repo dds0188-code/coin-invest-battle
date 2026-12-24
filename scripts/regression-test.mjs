@@ -507,3 +507,9 @@ assert.equal(depthFill.room.coins.find(c=>c.symbol==="BTC").spotUnits,depthFill.
 const risks=readFileSync(new URL("../public/index.html",import.meta.url),"utf8").split("function marketRisks(c){")[1].split("function marketInfo()")[0];
 const riskTest=vm.runInNewContext("(function(c){"+risks+")",{room:{quotes:[],orders:[]}});
 assert.equal(riskTest({symbol:"BTC",change:.26,warning:true,price:100}),"상폐 주의 · 과열 · 저유동성");
+
+const leaveRequest=()=>venue.fetch(new Request("https://do/leave",{method:"POST",body:JSON.stringify({identity:{userId:"u0"},confirm:true,round:venueView.startedAt})}));
+assert.equal((await leaveRequest()).status,200);
+assert.equal((await leaveRequest()).status,403);
+assert.equal((await publicStore.get("room")).players.u0,undefined);
+assert.equal((await (await enterVenue(0)).json()).room.me.cash,123456);
