@@ -122,3 +122,14 @@ await vm.runInContext('roomCode="AABBCC";updateOrder=()=>{};mutate("delete")',lo
 for(const id of ["create","join","refreshrooms"])assert.equal(lobbyGet(id).disabled,false,id+" enabled after deletion");
 assert.equal(lobbyGet("savedroomcount").textContent,"0");
 console.log("PASS: delete returns to an interactive lobby");
+
+context.snapshot.me.holdings.ETH=2;
+context.snapshot.me.availableHoldings.ETH=1.4;
+vm.runInContext('focusOrder("ETH","half")',context);
+assert.equal(get("quantity").value,"0.7");
+vm.runInContext('focusOrder("ETH","all")',context);
+assert.equal(get("quantity").value,"1.4");
+assert.equal(vm.runInContext('selected+side',context),"ETHsell");
+vm.runInContext('focusOrder("ETH","buy")',context);
+assert.equal(vm.runInContext('side',context),"buy");
+console.log("PASS: portfolio order shortcuts respect reserves");
