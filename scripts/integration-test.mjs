@@ -61,6 +61,10 @@ try {
   assert.equal(sixthJoin.status, 409, "sixth player must be rejected");
   assert.match(sixthJoin.data.error || "", /정원|5명/, "sixth-player rejection should explain room capacity");
 
+  assert.equal((await call(`/rooms/${code}`, {token:accounts[5].token})).status, 403, "non-member must not read room state");
+  assert.equal(fullRoom.room.playerFills, undefined, "raw private execution history must not be exposed");
+  assert.equal(fullRoom.room.playerHistory, undefined, "raw private equity history must not be exposed");
+
   const buys = await Promise.all(accounts.slice(0, 5).map(account => call(`/rooms/${code}/trade`, { token: account.token, method: "POST", body: { symbol: "BTC", side: "buy", quantity: 0.001 } })));
   buys.forEach((result, index) => ok(result, "simultaneous market buy " + index));
   const afterBuys = await Promise.all(accounts.slice(0, 5).map(account => call(`/rooms/${code}`, { token: account.token })));
@@ -129,6 +133,23 @@ try {
     assert.equal(room.fills.length, 0);
   });
 
+  const waiting = ok(await call("/rooms", {token:accounts[0].token, method:"POST", body:{startingCash,maxPlayers:2.9,duration:120,allowLateJoin:false}}), "closed room waiting").room;
+  assert.equal(waiting.settings.maxPlayers,2);
+  assert.equal(waiting.status,"waiting"); assert.equal(waiting.endsAt,null);
+  const waitingCode=waiting.code;
+  assert.equal((await call(`/rooms/${waitingCode}/trade`,{token:accounts[0].token,method:"POST",body:{symbol:"BTC",side:"buy",quantity:0.001}})).status,409);
+  ok(await call(`/rooms/${waitingCode}/join`,{token:accounts[1].token,method:"POST",body:{}}),"join before start");
+  assert.equal((await call(`/rooms/${waitingCode}/start`,{token:accounts[1].token,method:"POST",body:{}})).status,403);
+  const started=ok(await call(`/rooms/${waitingCode}/start`,{token:accounts[0].token,method:"POST",body:{}}),"host start").room;
+  assert.equal(started.status,"running");assert.ok(started.endsAt>Date.now());
+  assert.equal((await call(`/rooms/${waitingCode}/start`,{token:accounts[0].token,method:"POST",body:{}})).status,409);
+  assert.equal((await call(`/rooms/${waitingCode}/join`,{token:accounts[2].token,method:"POST",body:{}})).status,409);
+  assert.equal((await call(`/rooms/${waitingCode}/finish`,{token:accounts[0].token})).status,405);
+  const short=ok(await call("/rooms",{token:accounts[0].token,method:"POST",body:{startingCash,duration:1,maxPlayers:1}}),"deadline room").room;
+  await delay(1200);
+  assert.equal((await call(`/rooms/${short.code}/trade`,{token:accounts[0].token,method:"POST",body:{symbol:"BTC",side:"buy",quantity:0.001}})).status,409,"no trading after deadline even before alarm");
+  assert.equal(ok(await call(`/rooms/${short.code}`,{token:accounts[0].token}),"deadline state").room.status,"finished");
+
   console.log(JSON.stringify({
     result: "PASS",
     mode: "local Wrangler + Durable Objects (isolated test storage; production untouched)",
@@ -154,3 +175,4 @@ try {
   await delay(300);
   await rm(stateDir, { recursive: true, force: true });
 }
+

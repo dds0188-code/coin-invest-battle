@@ -11,10 +11,10 @@ const capacityOptions = [...capacitySelect[1].matchAll(/<option(?:\s+selected)?>
 if (capacityOptions.length !== 5 || capacityOptions.some((value, index) => value !== index + 1) || !/<option selected>5<\/option>/.test(capacitySelect[1])) {
   throw new Error("Room capacity selector must offer 1–5 players and default to 5.");
 }
-if (!server.includes("Math.min(5,Math.max(1,Number(settings?.maxPlayers)||5))")) {
+if (!server.includes("capacity(settings?.maxPlayers??5)")) {
   throw new Error("Server room creation must clamp capacity to five players.");
 }
-if (!server.includes("Object.keys(room.players).length>=Math.min(5,Math.max(1,Number(room.settings.maxPlayers)||5))")) {
+if (!server.includes("Object.keys(room.players).length>=capacity(room.settings.maxPlayers)")) {
   throw new Error("Server room joining must enforce the five-player hard limit.");
 }
 
@@ -64,7 +64,7 @@ for (const [label, fragment] of [
   ["player equity history", "room.playerHistory.push({t:now,values:"],
   ["market volume accounting", "coin.volume=(coin.volume||0)+amount"],
   ["public portfolio analytics", "unrealizedPnl:Object.entries(p.holdings)"],
-  ["per-player performance series", "performanceHistory:[{t:p.joinedAt,value:room.settings.startingCash}"],
+  ["per-player performance series", "performanceHistory:[{t:Math.max(p.joinedAt,room.startedAt),value:room.settings.startingCash}"],
   ["personal execution ledger", "recentFills:(room.playerFills?.[userId]||room.fills.filter(f=>f.userId===userId))"],
   ["market breadth summary", "marketChange:room.coins.reduce"],
   ["news sentiment metadata", "sentiment:positive?\"positive\":\"negative\""],
@@ -89,3 +89,4 @@ for (const [label, fragment] of [
   if (!html.includes(fragment)) throw new Error("Missing UI feature: " + label);
 }
 console.log("UI syntax OK: " + scripts.length + " script block(s), " + ids.length + " unique element IDs; multiplayer/auth regression guards OK.");
+
