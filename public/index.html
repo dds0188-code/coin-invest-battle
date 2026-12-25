@@ -443,19 +443,21 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 .presence{font-size:12px;color:#b2bdcc;white-space:nowrap}
 .presence.live,#playercount b{color:#52e7a5}
 #chatTitle{font-size:14px;overflow-wrap:anywhere}
+#userbar button.fresh::after,#noticeBoard summary.fresh::after,#versionList button.fresh span::after{display:inline-block;vertical-align:middle;background:#cc2841;color:white;border-radius:9px;margin-left:5px;font:700 11px/17px system-ui;min-width:17px;text-align:center;content:"N"}
+#noticeBoard summary.fresh::after,#versionList button.fresh span::after{content:"NEW";padding:0 5px}
 </style></head><body><main class="wrap">
 <header class="top"><div class="brand">COIN<span>⚡</span>BATTLE <small class="muted">가상 투자 리그</small></div><div id="userbar" class="row hidden"><span id="who" class="pill"></span><button id="noticeOpen" aria-haspopup="dialog" aria-controls="noticeBoard">공지사항</button><button id="patchOpen" aria-haspopup="dialog" aria-controls="releaseNotes">패치노트</button><button id="logout">로그아웃</button></div></header>
 <dialog class="bulletins" id="noticeBoard" aria-labelledby="noticeTitle">
 <div class="boardHead"><h2 id="noticeTitle">공지사항</h2><form method="dialog"><button autofocus>닫기</button></form></div>
 <div class="boardBody">
-<details open><summary><span>필독</span>모의 투자 서비스 이용 안내</summary>
+<details data-notice="simulation-1"><summary><span>필독</span>모의 투자 서비스 이용 안내</summary>
 <p>시세, 주문, 거래소 뉴스와 공시는 모두 게임 안에서 생성됩니다. 실제 자금을 입금하거나 출금할 수 없으며, 표시된 금액은 가상의 원화입니다.</p>
 <p>특정 코인의 상장 일정과 시장 소식은 거래 화면의 <b>뉴스</b>에서 확인하세요. 예정 시각은 한국 시간(KST)으로 표시됩니다.</p></details>
-<details><summary><span>이용 안내</span>공개 거래소 접속과 자산 보관</summary>
+<details data-notice="public-1" data-archive><summary><span>이용 안내</span>공개 거래소 접속과 자산 보관</summary>
 <p>공개 거래소는 초대 코드 없이 최대 30명이 참여합니다. 처음 입장할 때 이용 안내를 확인하면 같은 계정으로 다시 접속할 때는 바로 입장할 수 있습니다.</p>
 <p>모든 참가자가 거래 화면을 닫으면 약 18초 뒤 시장이 멈춥니다. 다시 접속하면 이어서 진행되며 상장·상폐 예정 시각이 늦춰질 수 있습니다.</p>
 <p>가입 또는 마지막 실제 체결 후 7일간 거래가 없으면 참가 명단에서 제외되고 대기 주문이 취소됩니다. 재입장하면 기존 자산으로 계속할 수 있습니다. 로그인이나 미체결 주문만으로는 거래 기간이 갱신되지 않습니다.</p></details>
-<details><summary><span>이용 안내</span>코드방 종료와 계정 관리</summary>
+<details data-notice="rooms-1" data-archive><summary><span>이용 안내</span>코드방 종료와 계정 관리</summary>
 <p>코드방은 최대 10명까지 참여합니다. 시간이 정해진 경기가 정상 종료되면 10분 동안 결과를 볼 수 있습니다. 이후 방과 해당 경기 기록이 삭제됩니다.</p>
 <p>30일 이상 접속하지 않은 계정은 정리 대상입니다. 비밀번호나 재설정 코드를 채팅에 공유하지 마세요.</p></details>
 </div></dialog>
@@ -463,18 +465,21 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <div class="boardHead"><button id="versionBack" hidden>‹ 목록으로</button><h2 id="patchTitle">패치노트</h2><form method="dialog"><button autofocus>닫기</button></form></div>
 <div class="boardBody">
 <div id="versionList"></div>
+<article hidden><h3><span>v2.1.4</span>새 공지와 패치노트 알림<time>2026.12.25 KST</time></h3>
+<p>읽지 않은 공지사항과 패치노트가 있으면 상단 메뉴에 빨간 N이 표시됩니다. 목록에서 NEW 표시로 새 글을 찾을 수 있습니다.</p>
+<p>공지 내용을 펼치거나 버전 상세를 열면 해당 글만 읽음 처리됩니다. 같은 브라우저에서 계정별로 읽음 상태를 기억합니다. 처음에는 각 메뉴의 최신 글만 알립니다.</p></article>
 <!-- Prepend one hidden article per release. The first heading contains version, title and KST date. Keep earlier articles. -->
 <!-- Add new releases above the previous entry. Preserve earlier entries and KST dates. -->
-<article hidden><h3><span>v2.1.3</span>거래소 실시간 접속 현황<time>2026.12.25 KST</time></h3>
+<article hidden data-archive><h3><span>v2.1.3</span>거래소 실시간 접속 현황<time>2026.12.25 KST</time></h3>
 <h3>순위와 채팅에서 접속 인원 확인</h3><p>공개 거래소와 코드방의 순위에서 온라인 인원과 참가 인원·정원을 따로 표시합니다. 참가자 이름 옆의 초록색은 온라인, 회색은 오프라인입니다. AI는 별도로 표시하고 같은 계정의 여러 탭은 한 명으로 셉니다.</p>
 <p>채팅 상단에서도 현재 온라인 인원을 확인할 수 있습니다. 화면을 닫거나 다른 앱으로 전환하면 마지막 활동 신호로부터 약 18초 후 다음 갱신 때 오프라인으로 바뀝니다.</p></article>
-<article hidden><h3><span>v2.1.2</span>종목별 손익과 거래 내역 검색<time>2026.12.25 KST</time></h3>
+<article hidden data-archive><h3><span>v2.1.2</span>종목별 손익과 거래 내역 검색<time>2026.12.25 KST</time></h3>
 <h3>자산에서 종목과 거래 유형으로 찾기</h3><p>현물 내역은 매수·매도별로, 선물 정산은 롱·숏과 진입·종료·강제 청산·펀딩별로 조회할 수 있습니다. 두 탭의 검색 조건은 독립적으로 유지됩니다. 기록이 남아 있는 상장 폐지 종목도 기호로 찾을 수 있습니다.</p>
 <h3>종목별 순손익</h3><p>기록된 실현 손익과 보유분 평가손익을 합산하고 수수료와 선물 펀딩을 따로 표시합니다. 수익률은 현물의 누적 매수원가 또는 선물의 누적 투입 증거금 기준입니다. 과거 원가나 비용 기록이 부족한 거래는 계산에서 제외합니다. 선물 진입 내역은 이번 버전부터 기록합니다.</p>
 <h3>원화 단위와 화면 정리</h3><p>자산·정산 금액과 큰손 동향의 큰 금액을 만·억·조 단위로 나눠 표시합니다. 가격과 수량은 기존 단위를 유지합니다. 좁은 화면에서 수수료 안내와 거래 내역이 줄바꿈되고 탭을 누르기 쉽도록 조정했습니다.</p></article>
-<article hidden><h3><span>v2.1.1</span>공지사항과 패치노트 분리<time>2026.12.25 KST</time></h3>
+<article hidden data-archive><h3><span>v2.1.1</span>공지사항과 패치노트 분리<time>2026.12.25 KST</time></h3>
 <p>로그아웃 옆에 두 메뉴를 만들었습니다. 공지사항에서는 서비스 이용 안내를, 패치노트에서는 날짜와 버전별 변경 내용을 확인할 수 있습니다.</p></article>
-<article hidden><h3><span>v2.1</span>시장 확대와 거래 정산 개편<time>2026.12.25 KST</time></h3>
+<article hidden data-archive><h3><span>v2.1</span>시장 확대와 거래 정산 개편<time>2026.12.25 KST</time></h3>
 <h3>시장 참여자 42명 → 84명</h3>
 <p>단타, 시장조성, 개인, 장기, 고래, 세력, 기관 등 7개 유형의 AI가 서로 다른 종목과 매매 간격을 선택합니다. 가상 자금과 보유 물량, 주문 규모를 늘렸습니다. 뉴스에 빠르게 반응하는 투자자와 반대로 움직이는 투자자도 있습니다.</p>
 <p>종목 규모와 최근 거래대금, 참가 인원, 시장 상황에 따라 매수·매도 호가가 달라집니다. 호가에 대기하는 물량은 체결될 때만 거래량에 포함됩니다. 큰 주문은 여러 가격에 나뉘어 체결될 수 있습니다.</p>
@@ -502,13 +507,13 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <h3>코드방 재도전은 경기당 한 번</h3>
 <p>순자산이 시작 자금의 10% 미만이면 파산을 신청할 수 있습니다. 코드방에서는 같은 계정으로 한 경기에서 한 번만 시작 자금을 다시 받을 수 있습니다. 남은 횟수가 표시되고 재접속해도 횟수가 늘어나지 않습니다. 공개 거래소의 재도전 방식은 그대로입니다.</p>
 </article>
-<article hidden><h3><span>484b290</span>PC 주문창과 상폐 안내<time>2026.12.25 KST</time></h3><p>스크롤할 때 주문창이 보유 포지션이나 체결 내역의 금액을 가리던 문제를 수정했습니다. 상폐 사유가 사전 공시, 예정 팝업과 완료 공시에 표시됩니다. BTC·ETH·SOL에 이어 DOGE도 상폐 보호 종목에 포함했습니다.</p></article>
-<article hidden><h3><span>7157549</span>주문 단위와 금액 표시<time>2026.12.25 KST</time></h3><p>현물 수량 옆에 선택한 종목 기호를 표시하고 지정가·손절가·익절가에 원 단위를 붙였습니다. 큰 금액은 천 단위 쉼표와 만·억 단위로 읽을 수 있습니다. 레버리지, 정원과 수수료의 단위도 보완했습니다.</p></article>
-<article hidden><h3><span>2ea1a59</span>모의 뉴스 표시 통일<time>2026.12.25 KST</time></h3><p>뉴스 목록과 중요 알림에 공통 [모의] 라벨을 적용했습니다. 이전 뉴스의 본문은 그대로 유지했습니다.</p></article>
-<article hidden><h3><span>74f486b</span>보유 카드 실시간 갱신<time>2026.12.25 KST</time></h3><p>상단 시세와 현물 카드의 현재가가 다르게 보이던 문제를 수정했습니다. 평가손익·수익률을 크게 표시하고 선물의 진입 평단과 기준가, 증거금, 청산가를 분리했습니다.</p></article>
-<article hidden><h3><span>ff8fa25</span>거래 일정과 공개 거래소 입장<time>2026.12.25 KST</time></h3><p>상장·상폐 전에 한국 시간 기준 예정 시각과 남은 시간을 알립니다. 공개 거래소를 로비 상단으로 옮기고 최초 안내 확인 기록을 계정에 저장하도록 했습니다.</p></article>
-<article hidden><h3><span>b372473</span>과거 차트 조회<time>2026.12.25 KST</time></h3><p>과거 봉을 묶어서 저장하고, 이전 버튼이나 차트 드래그로 더 오래된 구간을 불러올 수 있게 했습니다. 과거를 보는 동안에는 실시간 시세가 들어와도 조회 위치를 유지합니다.</p></article>
-<article hidden><h3><span>10b13d0</span>거래 화면과 거래량 구분<time>2026.12.25 KST</time></h3><p>PC 거래 화면의 종목·차트·호가·주문 배치를 정리하고 모바일 전환 탭을 추가했습니다. 전체 현물 거래량에서 유저 참여 체결과 AI만의 체결을 구분하고 선물 거래량을 따로 표시합니다.</p></article>
+<article hidden data-archive><h3><span>484b290</span>PC 주문창과 상폐 안내<time>2026.12.25 KST</time></h3><p>스크롤할 때 주문창이 보유 포지션이나 체결 내역의 금액을 가리던 문제를 수정했습니다. 상폐 사유가 사전 공시, 예정 팝업과 완료 공시에 표시됩니다. BTC·ETH·SOL에 이어 DOGE도 상폐 보호 종목에 포함했습니다.</p></article>
+<article hidden data-archive><h3><span>7157549</span>주문 단위와 금액 표시<time>2026.12.25 KST</time></h3><p>현물 수량 옆에 선택한 종목 기호를 표시하고 지정가·손절가·익절가에 원 단위를 붙였습니다. 큰 금액은 천 단위 쉼표와 만·억 단위로 읽을 수 있습니다. 레버리지, 정원과 수수료의 단위도 보완했습니다.</p></article>
+<article hidden data-archive><h3><span>2ea1a59</span>모의 뉴스 표시 통일<time>2026.12.25 KST</time></h3><p>뉴스 목록과 중요 알림에 공통 [모의] 라벨을 적용했습니다. 이전 뉴스의 본문은 그대로 유지했습니다.</p></article>
+<article hidden data-archive><h3><span>74f486b</span>보유 카드 실시간 갱신<time>2026.12.25 KST</time></h3><p>상단 시세와 현물 카드의 현재가가 다르게 보이던 문제를 수정했습니다. 평가손익·수익률을 크게 표시하고 선물의 진입 평단과 기준가, 증거금, 청산가를 분리했습니다.</p></article>
+<article hidden data-archive><h3><span>ff8fa25</span>거래 일정과 공개 거래소 입장<time>2026.12.25 KST</time></h3><p>상장·상폐 전에 한국 시간 기준 예정 시각과 남은 시간을 알립니다. 공개 거래소를 로비 상단으로 옮기고 최초 안내 확인 기록을 계정에 저장하도록 했습니다.</p></article>
+<article hidden data-archive><h3><span>b372473</span>과거 차트 조회<time>2026.12.25 KST</time></h3><p>과거 봉을 묶어서 저장하고, 이전 버튼이나 차트 드래그로 더 오래된 구간을 불러올 수 있게 했습니다. 과거를 보는 동안에는 실시간 시세가 들어와도 조회 위치를 유지합니다.</p></article>
+<article hidden data-archive><h3><span>10b13d0</span>거래 화면과 거래량 구분<time>2026.12.25 KST</time></h3><p>PC 거래 화면의 종목·차트·호가·주문 배치를 정리하고 모바일 전환 탭을 추가했습니다. 전체 현물 거래량에서 유저 참여 체결과 AI만의 체결을 구분하고 선물 거래량을 따로 표시합니다.</p></article>
 </div></dialog>
 
 <section id="auth" class="panel auth"><h1>시장에 입장하세요</h1><p class="muted">계정을 만들고 친구들과 가상 투자 실력을 겨뤄보세요.</p><div class="field"><label for="username">아이디</label><input id="username" autocomplete="username" placeholder="영문/숫자/_ 3~20자"></div><div class="field"><label for="password">비밀번호</label><input id="password" type="password" autocomplete="current-password" placeholder="8자 이상"></div><div class="row"><button class="primary" id="login">로그인</button><button id="register">회원가입</button></div><details><summary>비밀번호 재설정</summary><p>위에 아이디를 입력하고 관리자에게 받은 10분 유효 코드를 사용하세요. 변경하면 모든 기존 로그인 세션이 만료됩니다.</p>
@@ -589,7 +594,7 @@ const esc=value=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;"
 }
 const signedMoney=n=>(n>0?"+":"")+money(n);const compact=n=>{const i=Math.max(0,Math.min(4,Math.floor(Math.log10(Math.abs(n||1))/4)));return ((n||0)/10000**i).toLocaleString("ko-KR",{maximumFractionDigits:2})+["","만","억","조","경"][i]};const pnlClass=n=>n>=0?"up":"down";const api=async(path,method="GET",data)=>{const r=await fetch("/api"+path,{method,headers:{"content-type":"application/json",...(token?{authorization:"Bearer "+token}:{})},...(data?{body:JSON.stringify(data)}:{})});const d=await r.json();if(!r.ok){const error=Error(d.error||"요청 실패");error.status=r.status;error.policyRequired=d.policyRequired;throw error;}return d;};
 function msg(s){$("toast").textContent=s;$("toast").classList.remove("hidden");setTimeout(()=>$("toast").classList.add("hidden"),2600)}
-function show(id){["auth","lobby","game"].forEach(x=>$(x).classList.toggle("hidden",x!==id));$("userbar").classList.toggle("hidden",!user);if(user)$("who").textContent=user.username;}
+function show(id){["auth","lobby","game"].forEach(x=>$(x).classList.toggle("hidden",x!==id));$("userbar").classList.toggle("hidden",!user);if(user){$("who").textContent=user.username;updateBoardBadges()}}
 const validRoomCode=value=>/^[A-F0-9]{6}$/.test(String(value||"").trim().toUpperCase());
 function pendingKey(){return "cb_pending_rooms:"+user?.id}
 function readPending(){try{const data=JSON.parse(localStorage.getItem(pendingKey())||"[]");return Array.isArray(data)?data.filter(validRoomCode).map(x=>String(x).toUpperCase()):[];}catch{return [];}}
@@ -634,7 +639,42 @@ $("redeem").onclick=async()=>{
  }catch(e){$("authmsg").textContent=e.message}
  finally{$("resetCode").value="";$("newPassword").value="";$("redeem").disabled=false}
 };
-$("noticeOpen").onclick=()=>{$("noticeBoard").showModal();$("noticeBoard").scrollTop=0};
+const boardReads=new Set();
+function boardKey(item){
+ const id=item.dataset.notice?"notice:"+item.dataset.notice:"patch:"+item.querySelector("h3 span").textContent.trim();
+ return "cb_board:"+user.id+":"+id+":"+(item.dataset.revision||"1");
+}
+function isNewPost(item){
+ if(!user?.id||item.hasAttribute("data-archive"))return false;
+ const key=boardKey(item);
+ try{if(localStorage.getItem(key)==="1")return false}catch{}
+ return !boardReads.has(key);
+}
+function readPost(item){
+ if(!isNewPost(item))return;
+ const key=boardKey(item);
+ boardReads.add(key);
+ try{localStorage.setItem(key,"1")}catch{}
+ updateBoardBadges();
+}
+function updateBoardBadges(){
+ if(!user)return;
+ const notices=[...document.querySelectorAll("#noticeBoard details[data-notice]")],patches=[...document.querySelectorAll("#releaseNotes article")];
+ for(const [button,items,name] of [["noticeOpen",notices,"공지사항"],["patchOpen",patches,"패치노트"]]){
+  const fresh=items.some(isNewPost);
+  $(button).classList.toggle("fresh",fresh);
+  $(button).setAttribute?.("aria-label",name+(fresh?" · 새 글 있음":""));
+ }
+ notices.forEach(item=>item.querySelector("summary").classList.toggle("fresh",isNewPost(item)));
+ document.querySelectorAll("#versionList button").forEach((link,i)=>link.classList.toggle("fresh",isNewPost(patches[i])));
+}
+window.addEventListener("storage",event=>{if(event.key?.startsWith("cb_board:"))updateBoardBadges()});
+$("noticeOpen").onclick=()=>{
+ for(const item of document.querySelectorAll("#noticeBoard details[data-notice]")){
+  item.open=false;
+  item.ontoggle=()=>{if(item.open&&$("noticeBoard").open)readPost(item)};
+ }
+ updateBoardBadges();$("noticeBoard").showModal();$("noticeBoard").scrollTop=0};
 $("patchOpen").onclick=()=>{
  const board=$("releaseNotes"),list=$("versionList"),back=$("versionBack");
  const entries=[...board.querySelectorAll("article")];
@@ -643,9 +683,9 @@ $("patchOpen").onclick=()=>{
  entries.forEach((entry,i)=>{
   entry.hidden=true;
   const link=document.createElement("button");
-  link.innerHTML=entry.querySelector("h3").innerHTML;
+  link.innerHTML=entry.querySelector("h3").innerHTML;link.classList.toggle("fresh",isNewPost(entry));
   link.onclick=()=>{
-   last=i;offset=board.scrollTop;list.hidden=true;entry.hidden=false;back.hidden=false;
+   last=i;offset=board.scrollTop;list.hidden=true;entry.hidden=false;back.hidden=false;readPost(entry);
    board.scrollTop=0;back.focus({preventScroll:true});
   };
   list.append(link);
