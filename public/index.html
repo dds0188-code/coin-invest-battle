@@ -1032,6 +1032,9 @@ $("ackPlan").onclick=()=>{
 $("listingDialog").oncancel=e=>e.preventDefault();
 $("openSchedule").onclick=$("marketPlans").onclick=displayPlans;
 $("importantNews").onclick=()=>{$("newsFilter").value="news";view("news");render()};
+function newsLabel(text){
+ return "[모의] "+String(text??"").replace(/^\[모의(?:\s*공시)?\]\s*/,"");
+}
 function announcements(){
  if(!room||!user)return;
  if(room.serverTime&&room.serverTime!==seenServerTime){seenServerTime=room.serverTime;clockOffset=room.serverTime-Date.now()}
@@ -1054,7 +1057,7 @@ function announcements(){
  }
  $("newsCount").textContent=unread.length?String(unread.length):"";
  $("importantNews").hidden=!unread.length;
- $("importantNews").textContent=unread.length?"주요 뉴스  ›  "+unread[0].text:"";
+ $("importantNews").textContent=unread.length?"주요 뉴스  ›  "+newsLabel(unread[0].text):"";
 }
 
 function marketRisks(c){
@@ -1195,7 +1198,7 @@ const query=($("coinsearch").value||"").trim().toLowerCase(),sort=$("coinsort").
 document.querySelectorAll("#coins tr[data-symbol]").forEach(tr=>tr.onclick=()=>{if(busy)return;view("trade");resetStops();$("futureLimit").value="";selected=tr.dataset.symbol;const chosen=room.coins.find(x=>x.symbol===selected);if(chosen)$("limitprice").value=String(chosen.price);render()});const c=room.coins.find(x=>x.symbol===selected);if(c){$("selectedname").textContent=c.symbol+" · "+c.name;$("selectedMarketStats").innerHTML=[["시가",c.open??c.price],["고가",c.high??c.price],["저가",c.low??c.price],["전체 거래대금",turnover(c)]].map(([label,value])=>'<div class="metric-card"><span class="muted">'+label+'</span><b>'+money(value)+'</b></div>').join("");}
 const holdingRows=renderSpotCards(me);
 const holdingsValue=holdingRows.reduce((sum,x)=>sum+x.value,0);$("allocation").innerHTML=holdingRows.slice().sort((a,b)=>b.value-a.value).map(x=>{const ratio=holdingsValue?x.value/holdingsValue*100:0;return '<div><div class="listrow"><span>'+x.s+'</span><b>'+ratio.toFixed(1)+'% · '+money(x.value)+'</b></div><div class="allocation-track"><div class="allocation-fill" style="width:'+ratio+'%"></div></div></div>';}).join("")||'<span class="muted">보유 자산이 없습니다.</span>';
-$("newsFilter").onchange=render;$("news").innerHTML=(($("newsFilter").value==="flow"?room.flows:room.events)||[]).slice(0,20).map(e=>'<div class="listrow"><span><b class="'+(e.sentiment==="positive"?"up":"down")+'">'+(!e.impact?"안내":e.sentiment==="positive"?"호재":"악재")+'</b> · '+esc(e.text)+' <small class="muted">'+(e.impact?((e.impact>0?"+":"")+(e.impact*100).toFixed(1)+"% 충격"):"")+'</small></span><small class="muted">'+new Date(e.t).toLocaleTimeString("ko-KR")+'</small></div>').join("")||'<span class="muted">아직 발생한 시장 뉴스가 없습니다.</span>';
+$("newsFilter").onchange=render;$("news").innerHTML=(($("newsFilter").value==="flow"?room.flows:room.events)||[]).slice(0,20).map(e=>'<div class="listrow"><span><b class="'+(e.sentiment==="positive"?"up":"down")+'">'+(!e.impact?"안내":e.sentiment==="positive"?"호재":"악재")+'</b> · '+esc($("newsFilter").value==="flow"?e.text:newsLabel(e.text))+' <small class="muted">'+(e.impact?((e.impact>0?"+":"")+(e.impact*100).toFixed(1)+"% 충격"):"")+'</small></span><small class="muted">'+new Date(e.t).toLocaleTimeString("ko-KR")+'</small></div>').join("")||'<span class="muted">아직 발생한 시장 뉴스가 없습니다.</span>';
 const participants=room.players||[];$("playercount").textContent=participants.length+"/"+room.settings.maxPlayers+"명";
 $("players").innerHTML=participants.map(x=>'<span class="pill">'+esc(x.username)+' · '+x.trades+'회</span>').join("")||'<span class="muted">아직 참가자가 없습니다.</span>';
 $("myorders").innerHTML=(me.orders||[]).map(o=>'<div class="listrow"><span>'+o.symbol+' '+(o.side==="buy"?"매수":"매도")+'<br><small class="muted">'+(o.stop||o.take?("손절 "+(o.stop||"—")+" / 익절 "+(o.take||"—")):money(o.price))+' · '+o.remaining+'</small></span><button data-cancel="'+o.id+'">취소</button></div>').join("")||'<span class="muted">미체결 주문이 없습니다.</span>';
