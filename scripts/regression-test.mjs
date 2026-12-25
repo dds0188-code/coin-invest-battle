@@ -365,6 +365,11 @@ const depthFill=await (await sendDepth("trade",{side:"buy",symbol:"BTC",quantity
 assert.ok(depthFill.executed.remaining>0);
 assert.ok(Math.abs(depthFill.executed.total-10000000)<.001);
 assert.equal(depthFill.room.me.orders.length,0);
+const tickCoin=depthFill.room.coins.find(c=>c.symbol==="BTC");
+assert.equal(tickCoin.activity[0],tickCoin.spotUnits);
+assert.equal(tickCoin.activity[1],depthFill.executed.total);
+assert.equal(depthFill.room.history.at(-1).units.BTC,tickCoin.spotUnits);
+assert.equal(depthFill.room.history.at(-1).volumes.BTC,depthFill.executed.total);
 assert.equal((await sendDepth("trade",{side:"buy",symbol:"BTC",quantity:.001})).status,409);
 
 const futStore=new Storage(),futRoom=new GameRoom({storage:futStore},{});
@@ -573,6 +578,11 @@ for(const margin of [100000,1000000])for(const leverage of [2,20,100]){
  assert.equal(done.room.me.positions.length,0);
  assert.equal(done.room.me.settlements.length,1);
  const summary=done.room.me.settlements[0];
+ const counters=done.room.coins.find(c=>c.symbol===symbol).activity;
+ assert.ok(Math.abs(counters[4]-pos.quantity-summary.quantity)<1e-5);
+ assert.ok(Math.abs(counters[5]-pos.notional-summary.quantity*summary.price)<1e-5);
+ assert.equal(counters[0],0);
+ assert.equal(done.room.fills.filter(f=>f.source==="유저"&&f.contract).length,2);
  assert.ok(summary.levels>1);
  assert.ok(Math.abs(summary.quantity-pos.quantity)<1e-6);
  assert.ok(Math.abs(done.room.me.cash-10000000-done.room.me.realizedPnl)<1e-6);
@@ -622,8 +632,15 @@ console.log("PASS: 100k/1m margin x 2/20/100, multi-level full closes, spot dept
   assert.equal((await op("shift",100,"bad")).status,400);
   assert.ok((await op("shift",10,"one")).ok);
   const saved=await mem.get("room");
-  assert.equal(saved.players[peer.userId].positions.length,0);assert.equal(saved.coins[1].price,state.coins[1].price);assert.equal(saved.fills.length,0);
+  assert.equal(saved.players[peer.userId].positions.length,0);assert.equal(saved.coins[1].price,state.coins[1].price);assert.equal(saved.fills.filter(f=>!f.contract).length,0);assert.equal(saved.fills[0].contract,"청산");assert.equal(saved.coins[0].volume,0);
   assert.equal((await op("shift",10,"one")).status,409);
+  assert.ok(saved.events[0].text.includes("[모의 공시] "+symbol));
+  const reactionTest=structuredClone(saved);
+  simulateTraders(reactionTest,saved.reaction.at+8000,"sideways");
+  const reacting=Object.values(reactionTest.bots).filter(b=>b.lastWave===saved.reaction.id);
+  assert.ok(reacting.length>0&&reacting.length<=8);
+  assert.ok(reactionTest.fills.some(f=>f.source==="AI"&&f.symbol===symbol&&f.side==="buy"));
+  assert.ok(reactionTest.coins[0].activity[2]>0);
   for(const kind of ["buy","sell"]){
    const v=await mem.get("room");v.audit[0].at-=1000;await mem.put("room",v);
    assert.ok((await op(kind,10000000,kind)).ok);
@@ -635,4 +652,30 @@ console.log("PASS: 100k/1m margin x 2/20/100, multi-level full closes, spot dept
   assert.equal(final.players[peer.userId].cash,state.players[peer.userId].cash);assert.equal(final.players[peer.userId].holdings[symbol],.001);
  }
  console.log("PASS: operator access, 30-seat public and private host, inventory isolation, real sweeps, anonymous flow, mark liquidation and audit");
+}
+
+{
+ const store=new Storage(),desk=new GameRoom({storage:store},{});
+ const send=async(action,identity,body={})=>{
+  const r=await desk.fetch(new Request("https://do/"+action,{method:"POST",body:JSON.stringify({identity,...body})}));
+  assert.ok(r.ok);return (await r.json()).room;
+ };
+ await send("create",host,{code:"A1B2C3",settings:{maxPlayers:5,allowLateJoin:true}});
+ await send("join",peer);
+ const market=await store.get("room"),price=market.coins[0].price;
+ market.players.host.holdings.BTC=.1;
+ await store.put("room",market);
+ const pending=await send("order",host,{symbol:"BTC",side:"sell",quantity:.001,price});
+ assert.equal(pending.coins[0].volume,0);
+ const cross=await send("order",peer,{symbol:"BTC",side:"buy",quantity:.001,price});
+ assert.deepEqual(cross.coins[0].activity,[.001,price*.001,0,0,0,0]);
+ assert.equal(cross.fills.length,1);
+ const state=await store.get("room");
+ state.bots={bot:{userId:"bot",username:"bot",holdings:{BTC:1},cash:1000000,trades:0}};
+ state.quotes=[{id:"q",userId:"bot",symbol:"BTC",side:"sell",price:price*.999,remaining:.001,createdAt:0}];
+ await store.put("room",state);
+ const mixed=await send("trade",peer,{symbol:"BTC",side:"buy",quantity:.001});
+ assert.equal(mixed.coins[0].activity[0],.002);assert.equal(mixed.coins[0].activity[2],0);
+ assert.equal(mixed.fills[0].source,"유저");assert.equal(mixed.fills.length,2);
+ console.log("PASS: user spot, user cross, AI counterparty and futures totals");
 }

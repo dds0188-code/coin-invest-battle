@@ -205,6 +205,10 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 #operatorPanel button{flex:1;white-space:nowrap}
 #operatorPanel output{display:block;line-height:1.6;color:#9ad9ff}
 #inventoryRows article{padding:14px 0;line-height:1.8;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#turnover{font-size:12px;line-height:1.55;font-variant-numeric:tabular-nums;margin:6px 0;color:#b7c9df}
+#turnover div{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#turnover b,#coins .userVol{color:#89caff}
+#fills .listrow{gap:4px;overflow-wrap:anywhere}
 </style></head><body><main class="wrap">
 <header class="top"><div class="brand">COIN<span>⚡</span>BATTLE <small class="muted">가상 투자 리그</small></div><div id="userbar" class="row hidden"><span id="who" class="pill"></span><button id="logout">로그아웃</button></div></header>
 <section id="auth" class="panel auth"><h1>시장에 입장하세요</h1><p class="muted">계정을 만들고 친구들과 가상 투자 실력을 겨뤄보세요.</p><div class="field"><label for="username">아이디</label><input id="username" autocomplete="username" placeholder="영문/숫자/_ 3~20자"></div><div class="field"><label for="password">비밀번호</label><input id="password" type="password" autocomplete="current-password" placeholder="8자 이상"></div><div class="row"><button class="primary" id="login">로그인</button><button id="register">회원가입</button></div><details><summary>비밀번호 재설정</summary><p>위에 아이디를 입력하고 관리자에게 받은 10분 유효 코드를 사용하세요. 변경하면 모든 기존 로그인 세션이 만료됩니다.</p>
@@ -238,7 +242,7 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <label>한 번에 변동 (%)<input id="moveAlert" type="number" min="0" step="any"></label>
 <button id="saveAlert">알림 저장</button><button id="clearAlert">알림 해제</button></details>
 <div id="marketWarning" role="status"></div><div id="notice" aria-live="polite"></div>
-<div class="market-table"><table class="coinlist"><thead><tr><th>자산</th><th>현재가</th><th>변동</th><th>거래대금</th></tr></thead><tbody id="coins"></tbody></table></div></div><div class="panel" id="pricepanel"><div class="instrument"><h3 id="selectedname">BTC · 비트코인</h3><span id="agentCount"></span><b id="feed"></b></div><b id="lastPrice"></b><span id="move"></span><div id="selectedMarketStats" class="market-range"><div class="metric-card"><span class="muted">시가</span><b>-</b></div><div class="metric-card"><span class="muted">고가</span><b>-</b></div><div class="metric-card"><span class="muted">저가</span><b>-</b></div><div class="metric-card"><span class="muted">누적 거래대금</span><b>-</b></div></div><div class="tools"><button data-period="1">1초</button><button data-period="5">5초</button><button data-period="15">15초</button><button data-period="60">60초</button><select id="minutes" aria-label="분봉"><option value="">분봉</option><option value="1">1분</option><option value="3">3분</option><option value="5">5분</option><option value="10">10분</option><option value="30">30분</option><option value="60">60분</option></select><button data-period="86400">일봉</button><button id="zoomOut" aria-label="축소">−</button><button id="zoomIn" aria-label="확대">+</button><button id="liveEdge">실시간</button></div><small id="barInfo"></small><canvas id="chart" class="chart"></canvas></div>
+<div class="market-table"><table class="coinlist"><thead><tr><th>자산</th><th>현재가</th><th>변동</th><th>전체 / 유저<br>거래대금</th></tr></thead><tbody id="coins"></tbody></table></div></div><div class="panel" id="pricepanel"><div class="instrument"><h3 id="selectedname">BTC · 비트코인</h3><span id="agentCount"></span><b id="feed"></b></div><b id="lastPrice"></b><span id="move"></span><div id="selectedMarketStats" class="market-range"><div class="metric-card"><span class="muted">시가</span><b>-</b></div><div class="metric-card"><span class="muted">고가</span><b>-</b></div><div class="metric-card"><span class="muted">저가</span><b>-</b></div><div class="metric-card"><span class="muted">누적 거래대금</span><b>-</b></div></div><div id="turnover"></div><div class="tools"><button data-period="1">1초</button><button data-period="5">5초</button><button data-period="15">15초</button><button data-period="60">60초</button><select id="minutes" aria-label="분봉"><option value="">분봉</option><option value="1">1분</option><option value="3">3분</option><option value="5">5분</option><option value="10">10분</option><option value="30">30분</option><option value="60">60분</option></select><button data-period="86400">일봉</button><button id="zoomOut" aria-label="축소">−</button><button id="zoomIn" aria-label="확대">+</button><button id="liveEdge">실시간</button></div><small id="barInfo"></small><canvas id="chart" class="chart"></canvas></div>
 <aside class="list"><div class="panel tradebox" id="tradepanel"><section id="operatorPanel"><h3>시장 운영 · 모의 전용</h3>
 <small>운영 자금·재고 무제한 · 순위 제외</small>
 <label>대상 종목<select id="whaleSymbol"></select></label>
@@ -256,7 +260,7 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <div class="row"><button class="primary" id="openLong">롱 진입</button><button class="sell" id="openShort">숏 진입</button></div>
 <small class="muted">증거금 × 배율 = 주문 명목액 · 유지증거금 미달 시 청산</small></div>
 <p id="trademsg" class="muted" role="status"></p></div>
-</aside><div id="flow"><div class="panel" id="depth"><h3>실시간 호가</h3><div id="orderbook" class="list"></div></div><div class="panel"><h3>최근 체결</h3><div id="fills" class="list"></div></div></div><div class="panel" id="owned">
+</aside><div id="flow"><div class="panel" id="depth"><h3>실시간 호가</h3><div id="orderbook" class="list"></div></div><div class="panel"><h3>최근 체결</h3><label><input type="checkbox" id="onlyUsers"> 유저 참여만</label><div id="fills" class="list"></div></div></div><div class="panel" id="owned">
 <details open><summary>보유 현물</summary><div id="holdingsDetail" class="list"></div></details>
 <details open id="positionsPanel"><summary>선물 포지션</summary><div id="closeResult" role="status"></div><div id="positions"></div></details></div>
 <div id="mine" class="panel"><details open><summary>미체결 주문</summary><div id="pendingFutures"></div><div id="myorders" class="list"></div></details>
@@ -330,6 +334,9 @@ function priceHeader(){
  const asset=room.coins.find(c=>c.symbol===selected);
  if(!asset)return;
  $("lastPrice").textContent=money(asset.price);
+ renderVolume(asset);
+ const lastMetric=$("selectedMarketStats").querySelector?.(".metric-card:last-child b");
+ if(lastMetric)lastMetric.textContent=money(turnover(asset));
  $("lastPrice").className=pnlClass(asset.change);
  $("move").textContent=(asset.change>=0?"+":"")+(asset.change*100).toFixed(3)+"%";
  $("move").className=pnlClass(asset.change);
@@ -372,8 +379,20 @@ function renderBook(){
   updateOrder();renderDerivatives();$("tradepanel").scrollIntoView({block:"start"});
  };
 }
+const turnover=c=>(c.volume||0)+(c.activity?.[5]||0);
+function volumeCell(c){
+ const a=c.activity;
+ return compact(turnover(c))+'<br><small class="userVol">'+(a?compact(a[1]+a[5]):"—")+'</small>';
+}
+function renderVolume(c){
+ const a=c.activity;
+ const row=(label,q,v)=>'<div><span>'+label+'</span><b>'+(q==null?"—":fmtUnits(q)+" "+esc(c.symbol)+" · "+money(v))+'</b></div>';
+ $("turnover").innerHTML=row("현물 전체",c.spotUnits??0,c.volume||0)+row("↳ 유저 참여",a?.[0],a?.[1])+row("↳ AI만",a?.[2],a?.[3])+row("선물 유저 · 진입·종료·청산",a?.[4],a?.[5])+"<small>구분 집계는 업데이트 이후부터 · AI만은 자율 매매 · 차트는 현물</small>";
+}
+function updateBreadth(){const breadth=room.marketSummary||{};$("marketpulse").textContent=({bull:"상승장",bear:"하락장",sideways:"횡보장"}[room.regime]||"장 시작")+" · 시장 평균 "+(breadth.marketChange>=0?"+":"")+(breadth.marketChange||0).toFixed(2)+"% · 상승 "+(breadth.advancers||0)+" / 하락 "+(breadth.decliners||0)+" · 전체 거래대금 "+money(room.coins.reduce((n,c)=>n+turnover(c),0))+" · 유저 "+money(room.coins.reduce((n,c)=>n+(c.activity?.[1]||0)+(c.activity?.[5]||0),0))+" · AI만 "+money(room.coins.reduce((n,c)=>n+(c.activity?.[3]||0),0))+(wire?.readyState===1?" · 실시간 체결":room.settings.mode==="speed"?" · 시세 5초 / 동기화 5초":" · 시세 15초 / 동기화 5초");}
+$("onlyUsers").onchange=renderTape;
 function renderTape(){
- $("fills").innerHTML=(room.fills||[]).slice(0,14).map(f=>`<div class="listrow"><span><strong class="${f.side==="buy"?"up":"down"}">${f.symbol} ${f.side==="buy"?"매수":"매도"}</strong> <small>${esc(f.style||"참가자")}</small><br><small class="muted">${esc(f.username)} · ${new Date(f.at).toTimeString().slice(0,8)}</small></span><b>${money(f.price)}<br><small class="muted">${compact(f.quantity*f.price)}원</small></b></div>`).join("")||'<span class="muted">체결 대기 중</span>';
+ $("fills").innerHTML=(room.fills||[]).filter(f=>!$("onlyUsers").checked||f.source==="유저").slice(0,14).map(f=>`<div class="listrow"><span><strong class="${f.side==="buy"?"up":"down"}">${f.symbol} ${f.side==="buy"?"매수":"매도"}</strong> <small>${esc(f.source==="AI"?f.username:f.source||f.style||"기존")} · ${f.contract?"선물 "+esc(f.contract):"현물"}</small><br><small class="muted">${new Date(f.at).toTimeString().slice(0,8)} · ${fmtUnits(f.quantity)}개</small></span><b>${money(f.price)}<br><small class="muted">${compact(f.quantity*f.price)}원</small></b></div>`).join("")||'<span class="muted">체결 대기 중</span>';
 }
 function connectFeed(){
  if(!roomCode||document.hidden||room?.status!=="running"||typeof WebSocket==="undefined"){stopFeed();return}
@@ -395,8 +414,9 @@ function connectFeed(){
    room.orders=[...(room.orders||[]).filter(o=>o.symbol!==data.book.symbol),...data.orders];
   }
   const point={t:data.t,units:data.units,prices:{},volumes:{}};
-  for(const [symbol,price,volume,change,units] of data.marks){
+  for(const [symbol,price,volume,change,units,activity] of data.marks){
    const c=room.coins.find(x=>x.symbol===symbol);if(!c){refresh();return}
+   if(activity)c.activity=activity;
    c.spotUnits=units??c.spotUnits;point.prices[symbol]=c.price=price;point.volumes[symbol]=c.volume=volume;c.change=change;c.high=Math.max(c.high,price);c.low=Math.min(c.low,price);
   }
   room.history.push(point);room.history=room.history.slice(-240);
@@ -408,13 +428,13 @@ function connectFeed(){
    pos.price=point.prices[pos.symbol];pos.maintenance=pos.price*pos.quantity*.001;pos.pnl=Math.max(-pos.margin,pos.margin*pos.leverage*(pos.side==="long"?1:-1)*(pos.price/pos.entry-1));value+=pos.margin+pos.pnl;
   }
   me.total=value;me.unrealizedPnl=value-room.settings.startingCash-me.realizedPnl;
-  priceHeader();marketInfo();drawChart();renderTape();renderBook();
+  priceHeader();updateBreadth();marketInfo();drawChart();renderTape();renderBook();
   $("total").textContent=money(value);
   const profit=(value/room.settings.startingCash-1)*100;
   $("profit").textContent=(profit>=0?"+":"")+profit.toFixed(2)+"%";$("profit").className=pnlClass(profit);
   document.querySelectorAll("#coins tr[data-symbol]").forEach(row=>{
    const c=room.coins.find(c=>c.symbol===row.dataset.symbol);
-   if(c){row.cells[1].textContent=money(c.price);row.cells[2].textContent=(c.change*100).toFixed(2)+"%";row.cells[2].className=pnlClass(c.change)}
+   if(c){row.cells[3].innerHTML=volumeCell(c);row.cells[1].textContent=money(c.price);row.cells[2].textContent=(c.change*100).toFixed(2)+"%";row.cells[2].className=pnlClass(c.change)}
   });
   updateOrder();
   if(futuresMode||me.positions?.length)renderDerivatives();
@@ -833,10 +853,11 @@ $("bankrupt").hidden=room.status!=="running"||room.me.out||room.me.total>=room.s
 $("attempts").textContent="파산 "+((room.me.retries||0)+Number(!!room.me.out))+"회";
 $("retryPanel").hidden=!room.me.out||room.status!=="running";
 const tradingEnabled=room.status==="running";$("status").textContent=tradingEnabled?"진행 중":room.status==="finished"?"종료":"대기";updateCountdown();const isHost=room.hostId===user?.id;$("finish").textContent=room.stopped?"방 삭제":"경기 종료";$("finish").classList.toggle("hidden",!isHost||(room.status!=="running"&&!room.stopped));$("reset").classList.toggle("hidden",!isHost||room.status==="waiting");$("start").classList.toggle("hidden",!isHost||room.status!=="waiting");["finish","reset","start","backlobby","logout"].forEach(id=>$(id).disabled=busy);const note=room.status==="waiting"?(isHost?"초대 링크를 공유한 뒤 경기 시작을 누르세요.":"방장이 경기를 시작할 때까지 대기하세요."):room.status==="finished"?"경기가 종료됐습니다. 최종 순위와 자산을 확인하세요. 새 경기 여부는 새로고침으로 확인하세요.":"";$("roomnotice").textContent=note;$("roomnotice").classList.toggle("hidden",!note);
-const me=room.me||{cash:0,holdings:{},total:0};$("total").textContent=money(me.total);$("cashstat").textContent=money(me.cash);const profit=(me.total/(room.settings.startingCash||1)-1)*100;$("profit").textContent=(profit>=0?"+":"")+profit.toFixed(2)+"%";$("profit").className=pnlClass(profit);const realized=me.realizedPnl||0,unrealized=me.unrealizedPnl||0,totalPnl=realized+unrealized,curve=me.performanceHistory||[];let peak=0,maxDrawdown=0;curve.forEach(point=>{peak=Math.max(peak,point.value);if(peak>0)maxDrawdown=Math.max(maxDrawdown,(peak-point.value)/peak*100);});$("portfolioMetrics").innerHTML=[["누적 수수료",money(me.fees||0)],["실현 손익",realized],["미실현 평가 손익",unrealized],["총 손익",totalPnl],["최대 낙폭",maxDrawdown.toFixed(2)+"%"],["누적 거래",(me.trades||0)+"회"]].map(([label,value])=>'<div class="metric-card"><span class="muted">'+label+'</span><b class="'+(typeof value==="number"?pnlClass(value):"")+(label==="최대 낙폭"?" down":"")+'">'+(typeof value==="number"?signedMoney(value):value)+'</b></div>').join("");const breadth=room.marketSummary||{};$("marketpulse").textContent=({bull:"상승장",bear:"하락장",sideways:"횡보장"}[room.regime]||"장 시작")+" · 시장 평균 "+(breadth.marketChange>=0?"+":"")+(breadth.marketChange||0).toFixed(2)+"% · 상승 "+(breadth.advancers||0)+" / 하락 "+(breadth.decliners||0)+" · 전체 거래대금 "+money(breadth.totalVolume||0)+(wire?.readyState===1?" · 실시간 체결":room.settings.mode==="speed"?" · 시세 5초 / 동기화 5초":" · 시세 15초 / 동기화 5초");drawPerformanceChart();
+const me=room.me||{cash:0,holdings:{},total:0};$("total").textContent=money(me.total);$("cashstat").textContent=money(me.cash);const profit=(me.total/(room.settings.startingCash||1)-1)*100;$("profit").textContent=(profit>=0?"+":"")+profit.toFixed(2)+"%";$("profit").className=pnlClass(profit);const realized=me.realizedPnl||0,unrealized=me.unrealizedPnl||0,totalPnl=realized+unrealized,curve=me.performanceHistory||[];let peak=0,maxDrawdown=0;curve.forEach(point=>{peak=Math.max(peak,point.value);if(peak>0)maxDrawdown=Math.max(maxDrawdown,(peak-point.value)/peak*100);});$("portfolioMetrics").innerHTML=[["누적 수수료",money(me.fees||0)],["실현 손익",realized],["미실현 평가 손익",unrealized],["총 손익",totalPnl],["최대 낙폭",maxDrawdown.toFixed(2)+"%"],["누적 거래",(me.trades||0)+"회"]].map(([label,value])=>'<div class="metric-card"><span class="muted">'+label+'</span><b class="'+(typeof value==="number"?pnlClass(value):"")+(label==="최대 낙폭"?" down":"")+'">'+(typeof value==="number"?signedMoney(value):value)+'</b></div>').join("");updateBreadth();drawPerformanceChart();
 marketInfo();
-const query=($("coinsearch").value||"").trim().toLowerCase(),sort=$("coinsort").value;let listed=room.coins.filter(c=>c.symbol.toLowerCase().includes(query)||c.name.toLowerCase().includes(query));if(sort==="favorites"){const saved=watches();listed=listed.filter(c=>saved[c.symbol]?.favorite)}else if(sort==="units")listed.sort((a,b)=>(b.spotUnits||0)-(a.spotUnits||0));else if(sort==="turnover")listed.sort((a,b)=>b.volume-a.volume);else if(sort==="price-desc")listed.sort((a,b)=>b.price-a.price);else if(sort==="price-asc")listed.sort((a,b)=>a.price-b.price);else if(sort==="change-desc")listed.sort((a,b)=>b.change-a.change);else if(sort==="change-asc")listed.sort((a,b)=>a.change-b.change);$("coins").innerHTML=listed.map(c=>'<tr data-symbol="'+c.symbol+'" class="'+(c.symbol===selected?"selected":"")+'"><td><b>'+c.symbol+'</b><small style="color:#f3bf62"> '+marketRisks(c)+'</small><br><small class="muted">'+c.name+'</small></td><td>'+money(c.price)+'</td><td class="'+(c.change>=0?"up":"down")+'">'+(c.change>=0?"+":"")+(c.change*100).toFixed(2)+'%</td><td>'+compact(c.volume)+'</td></tr>').join("")||'<tr><td colspan="4" class="muted">검색 결과가 없습니다.</td></tr>';
-document.querySelectorAll("#coins tr[data-symbol]").forEach(tr=>tr.onclick=()=>{if(busy)return;view("trade");resetStops();$("futureLimit").value="";selected=tr.dataset.symbol;const chosen=room.coins.find(x=>x.symbol===selected);if(chosen)$("limitprice").value=String(chosen.price);render()});const c=room.coins.find(x=>x.symbol===selected);if(c){$("selectedname").textContent=c.symbol+" · "+c.name;$("selectedMarketStats").innerHTML=[["시가",c.open??c.price],["고가",c.high??c.price],["저가",c.low??c.price],["누적 거래대금",c.volume||0]].map(([label,value])=>'<div class="metric-card"><span class="muted">'+label+'</span><b>'+money(value)+'</b></div>').join("");}
+
+const query=($("coinsearch").value||"").trim().toLowerCase(),sort=$("coinsort").value;let listed=room.coins.filter(c=>c.symbol.toLowerCase().includes(query)||c.name.toLowerCase().includes(query));if(sort==="favorites"){const saved=watches();listed=listed.filter(c=>saved[c.symbol]?.favorite)}else if(sort==="units")listed.sort((a,b)=>(b.spotUnits||0)-(a.spotUnits||0));else if(sort==="turnover")listed.sort((a,b)=>turnover(b)-turnover(a));else if(sort==="price-desc")listed.sort((a,b)=>b.price-a.price);else if(sort==="price-asc")listed.sort((a,b)=>a.price-b.price);else if(sort==="change-desc")listed.sort((a,b)=>b.change-a.change);else if(sort==="change-asc")listed.sort((a,b)=>a.change-b.change);$("coins").innerHTML=listed.map(c=>'<tr data-symbol="'+c.symbol+'" class="'+(c.symbol===selected?"selected":"")+'"><td><b>'+c.symbol+'</b><small style="color:#f3bf62"> '+marketRisks(c)+'</small><br><small class="muted">'+c.name+'</small></td><td>'+money(c.price)+'</td><td class="'+(c.change>=0?"up":"down")+'">'+(c.change>=0?"+":"")+(c.change*100).toFixed(2)+'%</td><td>'+volumeCell(c)+'</td></tr>').join("")||'<tr><td colspan="4" class="muted">검색 결과가 없습니다.</td></tr>';
+document.querySelectorAll("#coins tr[data-symbol]").forEach(tr=>tr.onclick=()=>{if(busy)return;view("trade");resetStops();$("futureLimit").value="";selected=tr.dataset.symbol;const chosen=room.coins.find(x=>x.symbol===selected);if(chosen)$("limitprice").value=String(chosen.price);render()});const c=room.coins.find(x=>x.symbol===selected);if(c){$("selectedname").textContent=c.symbol+" · "+c.name;$("selectedMarketStats").innerHTML=[["시가",c.open??c.price],["고가",c.high??c.price],["저가",c.low??c.price],["전체 거래대금",turnover(c)]].map(([label,value])=>'<div class="metric-card"><span class="muted">'+label+'</span><b>'+money(value)+'</b></div>').join("");}
 const holdingRows=Object.entries(me.holdings||{}).filter(x=>x[1]>0).map(([s,q])=>{const c=room.coins.find(x=>x.symbol===s),avg=me.avgCost?.[s]||0,current=c?.price||0,pnl=(current-avg)*q;return {s,q,avg,current,pnl,value:current*q};});const cards=holdingRows.map(x=>`<div class="positionRow">
 <div class="listrow"><button class="ticker" data-asset="${x.s}" data-action="chart">${x.s} ›</button><b>${money(x.value)}</b></div>
 <small class="muted">${fmtUnits(x.q)}개 · 평균 ${money(x.avg)} · 현재 ${money(x.current)}</small>
@@ -850,7 +871,7 @@ const participants=room.players||[];$("playercount").textContent=participants.le
 $("players").innerHTML=participants.map(x=>'<span class="pill">'+esc(x.username)+' · '+x.trades+'회</span>').join("")||'<span class="muted">아직 참가자가 없습니다.</span>';
 $("myorders").innerHTML=(me.orders||[]).map(o=>'<div class="listrow"><span>'+o.symbol+' '+(o.side==="buy"?"매수":"매도")+'<br><small class="muted">'+(o.stop||o.take?("손절 "+(o.stop||"—")+" / 익절 "+(o.take||"—")):money(o.price))+' · '+o.remaining+'</small></span><button data-cancel="'+o.id+'">취소</button></div>').join("")||'<span class="muted">미체결 주문이 없습니다.</span>';
 document.querySelectorAll("[data-cancel]").forEach(b=>{b.disabled=busy;b.onclick=()=>mutate("cancel",{orderId:b.dataset.cancel},"미체결 주문 취소 완료")});
-$("fills").innerHTML=(room.fills||[]).slice(0,8).map(f=>'<div class="listrow"><span>'+f.symbol+' '+(f.side==="buy"?"매수":"매도")+'<br><small class="muted">'+esc(f.username)+' · '+new Date(f.at).toLocaleTimeString("ko-KR")+'</small></span><b>'+money(f.price)+'</b></div>').join("")||'<span class="muted">체결 내역이 없습니다.</span>';$("myfills").innerHTML=(me.recentFills||[]).map(f=>'<div class="listrow"><span>'+f.symbol+' '+(f.side==="buy"?"매수":"매도")+'<br><small class="muted">'+f.quantity+'개 · '+new Date(f.at).toLocaleTimeString("ko-KR")+'</small></span><b>'+money(f.total)+'</b></div>').join("")||'<span class="muted">내 거래 내역이 없습니다.</span>';
+$("myfills").innerHTML=(me.recentFills||[]).map(f=>'<div class="listrow"><span>'+f.symbol+' '+(f.side==="buy"?"매수":"매도")+'<br><small class="muted">'+f.quantity+'개 · '+new Date(f.at).toLocaleTimeString("ko-KR")+'</small></span><b>'+money(f.total)+'</b></div>').join("")||'<span class="muted">내 거래 내역이 없습니다.</span>';
 renderBook();
 $("rankPeriod").hidden=room.code!=="PUBLIC";
 const rankingKey=room.code==="PUBLIC"?$("rankPeriod").value:"net";
@@ -957,7 +978,7 @@ function drawChart(){
  const c=shown.find(v=>v.t===inspected)||b;
  const info=[(c.t===inspected?"선택":pinned===null?"현재":"과거")+" · "+kstBar(c.t)+" KST",
   "시 "+priceText(c.open),"고 "+priceText(c.high),"저 "+priceText(c.low),"종 "+priceText(c.close),
-  (c.units==null?"":"현물 거래량 "+c.units.toLocaleString("ko-KR",{maximumFractionDigits:10})+" "+selected+" · ")+"거래대금 "+money(c.amount)];
+  (c.units==null?"":"현물 거래량 "+c.units.toLocaleString("ko-KR",{maximumFractionDigits:10})+" "+selected+" · ")+"현물 거래대금 "+money(c.amount)];
  $("barInfo").innerHTML=info.map(t=>"<span>"+esc(t)+"</span>").join("");
 }
 function moveBars(delta){

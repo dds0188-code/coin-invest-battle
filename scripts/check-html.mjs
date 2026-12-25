@@ -79,7 +79,7 @@ for (const [label, fragment] of [
 for (const [label, fragment] of [
   ["portfolio analytics panel", 'id="portfolioMetrics"'],
   ["equity performance chart", 'id="performanceChart"'],
-  ["market volume column", "<th>거래대금</th>"],
+  ["market volume column", "<th>전체 / 유저<br>거래대금</th>"],
   ["escaped player names", "esc(x.username)"],
   ["aggregated order book", "const groupedLevels=Object.values"],
   ["best bid and ask spread", "호가 스프레드"],
