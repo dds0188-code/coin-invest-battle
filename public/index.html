@@ -264,7 +264,7 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
  #game #owned details{border:none;min-width:0}
  #game #ledger:not([data-tab=assets]) #owned{display:none}
  #game #owned details:first-child:last-of-type,#game #owned details:first-child:has(+ .hidden){grid-column:1/-1}
- #game #tradepanel{position:sticky;top:6px;align-self:start}
+ #game #tradepanel{position:static;align-self:start;min-height:min-content}
  #game #marketpanel .market-table{max-height:clamp(475px,70vh,850px)}
 }
 @media(min-width:1360px){
@@ -761,7 +761,7 @@ function stops(key){
 function resetStops(){for(const key of ["spot","future"])for(const field of ["Stop","Take"])$(key+field).value="";}
 function wonHint(n){
  if(!Number.isFinite(n)||n<=0)return "";
- const full=n.toLocaleString("ko-KR",{maximumFractionDigits:12})+"원";
+ const full=money(n);
  if(n<10000||n>=1e16)return full;
  const words=["","만","억","조"].map((unit,i)=>{
   const part=Math.floor(n/10000**i)%10000;
@@ -1032,7 +1032,7 @@ function flag(id){
 }
 function scheduleText(p){
  const left=Math.ceil((p.at-Date.now()-clockOffset)/1000);
- return p.symbol+" · "+(p.kind==="list"?"상장 예정":"상폐 예정")+" · "+kstBar(p.at)+" KST · "+(left>0?Math.floor(left/60)+"분 "+left%60+"초 남음":"시장 갱신 대기");
+ return p.symbol+" · "+(p.kind==="list"?"상장 예정":"상폐 예정")+" · "+kstBar(p.at)+" KST · "+(left>0?Math.floor(left/60)+"분 "+left%60+"초 남음":"시장 갱신 대기")+(p.reason?" · "+p.reason:"");
 }
 function planClock(){
  const plans=pendingPlans();
@@ -1152,7 +1152,7 @@ async function inventory(){
    <input id="bulletin" maxlength="120" placeholder="모의 공시 내용"><button data-op="notice">공시 등록</button></div>
    <div class="row"><label>지금부터 <input id="delayMin" type="number" min="1" max="1440" value="5" style="width:80px">분 뒤 (유휴 시 연기)</label></div>
    <div class="row"><select id="newCoin">${options(d.candidates)}</select><button data-op="list">상장 예약</button>
-   <select id="removeCoin">${options(symbols.filter(x=>!["BTC","ETH","SOL"].includes(x)))}</select><button data-op="delist">상폐 예약</button></div>
+   <select id="removeCoin">${options(symbols.filter(x=>!["BTC","ETH","SOL","DOGE"].includes(x)))}</select><button data-op="delist">상폐 예약</button></div>
    ${d.plans.map((p,i)=>'<button data-op="cancelPlan" data-index="'+i+'">'+esc(p.symbol)+' '+labels[p.kind]+' 취소</button>').join("")}</details>
    <details><summary>최근 운영 이력</summary>${d.audit.map(a=>'<div>'+new Date(a.at).toLocaleString("ko-KR")+' · '+esc(labels[a.kind])+' '+esc(a.symbol)+' '+esc(a.detail)+' '+a.before+' → '+a.after+'</div>').join("")}</details>`;
   box.querySelectorAll("[data-subject]").forEach(btn=>btn.onclick=()=>{$("subject").value=btn.dataset.subject;panel.querySelector("details").open=true;panel.scrollIntoView({block:"center"})});

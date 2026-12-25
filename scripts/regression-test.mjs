@@ -143,8 +143,11 @@ listing.orders.push({symbol:nova.symbol},{symbol:"BTC"});
 stepTo(8);assert.ok(Math.abs(nova.price/nova.open-1)>.07);
 const rumored=nova.price;stepTo(11);assert.notEqual(nova.price,rumored);
 stepTo(26);assert.match(listing.events[0].text,/상폐 예정/);assert.equal(listing.coins.length,1);assert.equal(listing.plans.at(-1).at-listing.plans.at(-1).announced,90000);
-stepTo(32);assert.equal(listing.players.host.cash,nova.price*2);
+const reason=listing.plans.at(-1).reason;assert.ok(reason&&listing.events[0].text.includes(reason));
+stepTo(32);assert.ok(listing.events.some(e=>e.text.includes(reason)&&e.text.includes("정산 완료")));assert.equal(listing.players.host.cash,nova.price*2);
 assert.deepEqual(listing.orders,[{symbol:"BTC"}]);assert.equal(listing.coins.length,0);
+listing.plans.push({id:"old",kind:"delist",symbol:"DOGE",at:1,due:1});
+stepTo(33);assert.ok(listing.events.some(e=>e.text.includes("DOGE · 상폐 예약 취소")));assert.ok(!listing.plans.some(x=>x.id==="old"));
 stepTo(37);assert.notEqual(listing.coins[0].symbol,nova.symbol);
 console.log("PASS: listings, rumors, reversal, delisting settlement and rotation");
 
@@ -673,7 +676,8 @@ console.log("PASS: 100k/1m margin x 2/20/100, multi-level full closes, spot dept
   const plans=(await mem.get("room")).plans;
   assert.equal(plans[0].at-plans[0].announced,60000);
   assert.ok((await control("cancelPlan",3,{plan:plans[0].id})).ok);
-  assert.ok((await control("delist",4,{minutes:2,symbol:"DOGE"})).ok);
+  assert.equal((await control("delist",4,{minutes:2,symbol:"DOGE"})).status,400);
+  assert.ok((await control("delist",4,{minutes:2,symbol:"XRP"})).ok);
   const managed=await mem.get("room");
   assert.equal(managed.plans.length,1);assert.equal(managed.plans[0].kind,"delist");
   const ordinary=await (await apiCall("","peer")).json();

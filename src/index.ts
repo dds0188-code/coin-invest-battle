@@ -8,7 +8,7 @@ type Player = { adjustment?:number; publicPolicy?:number; lastWave?:string; out?
 type LimitOrder = Stops & { id:string; userId:string; symbol:string; side:"buy"|"sell"; price:number; quantity:number; remaining:number; createdAt:number };
 type Fill = { source?:string; contract?:string; style?:string;impact?:number; id:string; userId:string; username:string; symbol:string; side:"buy"|"sell"; price:number; quantity:number; total:number; at:number };
 type Operation={detail?:string;id:string;at:number;actor:string;code:string;symbol:string;kind:string;before:number;after:number;total:number;quantity:number};
-type Plan={id:string;symbol:string;kind:"list"|"delist";announced:number;due:number;at:number;done?:number};
+type Plan={reason?:string;id:string;symbol:string;kind:"list"|"delist";announced:number;due:number;at:number;done?:number};
 type Room = { controlVersion?:number; plans?:Plan[];lastStep?:number;retired?:string[];finalBars?:Record<string,Series>;signalId?:string; legacyChart?:boolean;archived?:boolean;archiveFull?:number;clearArchive?:boolean;blocks?:Block[];carry?:Series; reaction?:{id:string;symbol:string;at:number;direction:number;remaining:number};operator?:string;audit?:Operation[]; indexed?:boolean; activityAt?:number; publicMarket?:boolean; contracts?:Contract[]; listing?:string; listingStep?:number; used?:string[]; review?:string; echo?:{symbol:string;move:number;tick:number}[]; flows?:Room["events"]; bars?:Record<string,number[][]>; revision?:number; bots?:Record<string,Player>; quotes?:LimitOrder[]; regime?:string; tick?:number; deleteAt?:number; stopped?:boolean; code:string; hostId:string; settings:{mode?:string;difficulty?:number;volatility?:number;aiRace?:boolean;feeBps?:number;allowFutures?:boolean;maxLeverage?:number;startingCash:number; duration:number; allowLateJoin:boolean; maxPlayers:number}; status:"waiting"|"running"|"finished"; createdAt:number; startedAt:number; endsAt:number|null; coins:Coin[]; players:Record<string,Player>; history:{t:number;amounts?:Record<string,number>;units?:Record<string,number>;volumes?:Record<string,number>;prices:Record<string,number>}[]; events:{id:string;text:string;t:number;sentiment?:"positive"|"negative";impact?:number}[]; orders:LimitOrder[]; fills:Fill[]; playerHistory?:{t:number;values:Record<string,number>}[]; playerFills?:Record<string,Fill[]> };
 const START_COINS:Coin[] = [
  {symbol:"BTC",name:"비트코인",price:95000000,change:0},{symbol:"ETH",name:"이더리움",price:3500000,change:0},
@@ -421,7 +421,22 @@ const simulatedStories=[
  ["기술 협약 발표","파트너십 체결","신규 서비스 출시","공급 계약 확대"],
  ["가상 팀 ‘라온별’ 운영자 잠적 루머","가상 프로젝트 ‘달무리’ 러그풀 의혹","모의 브리지 해킹","가상 서비스 개발 중단"]
 ];
+const protectedAsset=(sym:string)=>["BTC","ETH","SOL","DOGE"].includes(sym);
+const delistReason="가상 심사 사유: 프로젝트 운영 중단으로 지갑 보안 업데이트 및 입출금 지원 불가";
+function protectPlans(room:Room,now:number){
+ if(room.review&&protectedAsset(room.review))delete room.review;
+ let changed=false;
+ for(const p of room.plans||[])if(!p.done&&p.kind==="delist"){
+  if(protectedAsset(p.symbol)){
+   room.plans=room.plans!.filter(x=>x!==p);
+   room.events.unshift({id:rand(8),text:p.symbol+" · 상폐 예약 취소 · 보호 종목으로 거래 유지",t:now,impact:0,sentiment:"positive"});
+   room.events.length=Math.min(room.events.length,20);changed=true;
+  }else if(!p.reason){p.reason=delistReason;changed=true}
+ }
+ return changed;
+}
 export function exchangeEvents(room:Room,now:number){
+ protectPlans(room,now);
  const tick=room.tick=(room.tick??0)+1;
  const step=(tick-1)%32+1, cycle=Math.floor((tick-1)/32);
  if(step===1||!room.listing){
@@ -446,14 +461,14 @@ export function exchangeEvents(room:Room,now:number){
  };
  const pace=interval(room),plans=room.plans??=[];
  room.lastStep=now;
- const protectedAsset=(sym:string)=>["BTC","ETH","SOL"].includes(sym);
+
  const schedule=(kind:Plan["kind"],sym:string,delay:number)=>{
   if(!sym||plans.some(x=>!x.done&&x.kind===kind)||kind==="delist"&&protectedAsset(sym))return;
   const at=now+delay*pace;
   if(room.endsAt&&at>=room.endsAt)return;
-  const plan={id:rand(8),symbol:sym,kind,announced:now,due:tick+delay,at};
+  const plan={reason:kind==="delist"?delistReason:undefined,id:rand(8),symbol:sym,kind,announced:now,due:tick+delay,at};
   plans.push(plan);
-  news("[모의] "+sym+" · "+(kind==="list"?"신규 상장 예정":"상폐 예정 · 매도 가능, 종료 시 미체결 취소 및 정산")+" · "+new Date(at+32400000).toISOString().slice(0,19).replace("T"," ")+" KST (유휴 시 연기)");
+  news("[모의] "+sym+" · "+(kind==="list"?"신규 상장 예정":"상폐 예정 · 매도 가능, 종료 시 미체결 취소 및 정산 · "+delistReason)+" · "+new Date(at+32400000).toISOString().slice(0,19).replace("T"," ")+" KST (유휴 시 연기)");
  };
  for(const plan of plans)if(!plan.done)plan.at=Math.max(plan.at,now+Math.max(0,plan.due-tick)*pace);
  if(step===2&&room.coins.length<36&&!room.coins.some(c=>c.symbol===symbol))schedule("list",symbol,room.publicMarket||(!room.endsAt&&room.settings)?5:3);
@@ -469,7 +484,7 @@ export function exchangeEvents(room:Room,now:number){
  for(const e of room.echo||[])if(e.tick===tick){const peer=room.coins.find(c=>c.symbol===e.symbol);if(peer)shock(peer,e.move)}
  room.echo=(room.echo||[]).filter(e=>e.tick>tick);
  if(step===23&&!room.review&&(Math.random()<.4||room.coins.length>=35)){
-  const eligible=room.coins.filter(c=>!["BTC","ETH","SOL"].includes(c.symbol));
+  const eligible=room.coins.filter(c=>!protectedAsset(c.symbol));
   room.review=eligible[Math.floor(Math.random()*eligible.length)]?.symbol;
  }
  if(step>=23)symbol=room.review||"";
@@ -532,7 +547,7 @@ export function exchangeEvents(room:Room,now:number){
     }
    }
    room.coins=room.coins.filter(c=>c.symbol!==symbol);
-   news("공시 · "+symbol+" 거래 종료 및 현금 정산 완료");
+   news("공시 · "+symbol+" 거래 종료 및 현금 정산 완료 · "+removal.reason);
   }
  }
  if(tick%8===4){
@@ -1407,6 +1422,7 @@ export class GameRoom {
     removal:room.deleteAt||(room.endsAt&&!room.stopped?room.endsAt+600000:null)});
   }
   if(await this.expire(room,Date.now()))return fail("삭제된 방입니다.",404);
+  if(room.status==="running"&&protectPlans(room,Date.now()))await this.persist(room);
   if(room.publicMarket){
    if(["/reset","/finish","/start","/delete"].includes(path)||path==="/join"&&!admission)return fail("공개 거래소 보호",403);
    await this.pruneMembers(room);
@@ -1781,11 +1797,11 @@ export class GameRoom {
    const plans=room.plans??=[],active=room.coins.some(c=>c.symbol===symbol);
    if(!Number.isInteger(b.minutes)||b.minutes<1||b.minutes>1440||plans.some(x=>!x.done&&x.kind===kind)||
     (kind==="list"?active||!catalog.includes(symbol)||room.retired?.includes(symbol)||room.coins.length>=36:
-     !active||["BTC","ETH","SOL"].includes(symbol)))return fail("종목 또는 기존 예약을 확인하세요.");
+     !active||protectedAsset(symbol)))return fail("종목 또는 기존 예약을 확인하세요.");
    after=now+b.minutes*60000;
    if(room.endsAt&&after>=room.endsAt)return fail("경기 종료 전으로 예약하세요.");
-   plans.push({id:rand(8),symbol,kind,announced:now,due:(room.tick||0)+b.minutes*60000/interval(room),at:after});
-   publish((kind==="list"?"상장 예정":"상폐 예정 · 매도 가능")+" · "+new Date(after+32400000).toISOString().slice(0,19).replace("T"," ")+" KST (유휴 시 연기)");
+   plans.push({reason:kind==="delist"?delistReason:undefined,id:rand(8),symbol,kind,announced:now,due:(room.tick||0)+b.minutes*60000/interval(room),at:after});
+   publish((kind==="list"?"상장 예정":"상폐 예정 · 매도 가능 · "+delistReason)+" · "+new Date(after+32400000).toISOString().slice(0,19).replace("T"," ")+" KST (유휴 시 연기)");
   }else return fail("지원하지 않는 작업입니다.");
   room.controlVersion=b.version+1;
   log.unshift({id:requestId,actor:actor.userId,code:room.code,at:now,kind,symbol,before,after,detail,total:0,quantity:0});
