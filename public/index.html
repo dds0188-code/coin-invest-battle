@@ -333,13 +333,43 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 #timeNav small{flex:1;text-align:center;color:#b5c7dd;font-size:11px;overflow-wrap:anywhere}
 #timeNav button{min-width:62px;font-size:13px;padding:9px 6px;background:#1b2d44}
 @media(max-width:800px){#timeNav button{min-height:42px}}
+#newsCount:not(:empty){display:inline-block;background:#d52342;color:white;border-radius:20px;font-size:11px;min-width:16px;padding:1px 4px;margin-left:2px;vertical-align:top}
+#game #importantNews:not([hidden]){display:block;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%;padding:8px 12px;background:#32192a;color:#ffb3c1;margin-bottom:6px}
+#listingDialog{background:#132036;border:1px solid #43608b;border-radius:15px;color:#e9f3ff;width:min(90vw,430px);padding:22px;line-height:1.65}
+#listingDialog::backdrop{background:#020a19b8}
+#listingDialog button{display:block;margin-top:18px;width:100%;min-height:44px}
+#marketPlans,#planClock,#planText,#planBadge{white-space:pre-line;color:#ffcd78;line-height:1.6}
+#marketPlans,#planSection{width:100%;background:#302922;padding:10px;text-align:left;margin-bottom:8px;font-size:13px}
+#planBadge{font-size:12px}
+#game :is(#marketPlans,#planSection,#importantNews)[hidden]{display:none}
+#publicCard{display:flex;justify-content:space-between;align-items:center;gap:16px;background:linear-gradient(122deg,#122e3b,#112137);border-color:#245669}
+#publicCard p{margin:5px 0;color:#b5d7df;font-size:14px}
+#publicCard small{color:#98b3bf}
+#publicCard>div:last-child{display:flex;gap:7px}
+#toggleCreate{margin-top:12px;width:100%;min-height:47px;font-weight:700;text-align:left;padding:12px 18px}
+#toggleCreate::after{content:"＋";float:right}
+#toggleCreate[aria-expanded=true]::after{content:"−"}
+#policyDialog{background:#142134;color:#edf4ff;max-height:85dvh;max-width:min(92vw,520px);border:1px solid #34506b;border-radius:14px;font-size:14px;line-height:1.6}
+#policyDialog::backdrop{background:#020916bc}
+#policyDialog [hidden],#createForm[hidden]{display:none!important}
+#policyDialog .row{margin-top:15px}
+#acceptPolicy{flex:1}
+@media(max-width:800px){#publicCard{display:block}#publicCard>div:last-child{margin-top:14px}#publicJoin{flex:1;min-height:46px}}
 </style></head><body><main class="wrap">
 <header class="top"><div class="brand">COIN<span>⚡</span>BATTLE <small class="muted">가상 투자 리그</small></div><div id="userbar" class="row hidden"><span id="who" class="pill"></span><button id="logout">로그아웃</button></div></header>
 <section id="auth" class="panel auth"><h1>시장에 입장하세요</h1><p class="muted">계정을 만들고 친구들과 가상 투자 실력을 겨뤄보세요.</p><div class="field"><label for="username">아이디</label><input id="username" autocomplete="username" placeholder="영문/숫자/_ 3~20자"></div><div class="field"><label for="password">비밀번호</label><input id="password" type="password" autocomplete="current-password" placeholder="8자 이상"></div><div class="row"><button class="primary" id="login">로그인</button><button id="register">회원가입</button></div><details><summary>비밀번호 재설정</summary><p>위에 아이디를 입력하고 관리자에게 받은 10분 유효 코드를 사용하세요. 변경하면 모든 기존 로그인 세션이 만료됩니다.</p>
 <label>일회용 코드<input id="resetCode" autocomplete="one-time-code"></label>
 <label>새 비밀번호<input type="password" id="newPassword" autocomplete="new-password" minlength="8" maxlength="128"></label>
 <button id="redeem">새 비밀번호 저장</button></details><p id="authmsg" class="muted" role="status"></p></section>
-<section id="lobby" class="hidden"><h2>방 선택</h2><div class="panel"><h2>새 배틀 만들기</h2><div class="lobby-form"><label>경기 모드<select id="mode"><option value="normal">일반</option><option value="risk">하이리스크</option><option value="chaos">혼돈</option><option value="spot">현물 전용</option><option value="speed">스피드 · 최대 3분</option></select></label>
+<section id="lobby" class="hidden"><section class="panel" id="publicCard"><div><h2>공개 거래소</h2><p>초대 코드 없이 참가 · 최대 30명 · 시간 제한 없음</p><small>실제 돈을 사용하지 않는 모의 투자 게임</small></div>
+<div><button class="primary" id="publicJoin">공개 거래소 입장</button><button id="readGuide">이용 안내</button></div></section>
+<dialog id="policyDialog"><h2>공개 거래소 이용 안내</h2><p>최대 30명 · 실제 돈을 사용하지 않는 모의 투자 게임</p><div id="venueGuide">
+<p>마켓에서 종목을 고른 뒤 수량을 입력하세요. 시장가는 가능한 호가만큼 체결되고 지정가는 잔량이 대기합니다. 선물은 증거금을 모두 잃을 수 있습니다.</p>
+<p>모든 화면을 닫으면 약 18초 후 시세가 멈춥니다. 7일간 체결이 없으면 참가 명단에서 제외되고 미체결 주문이 취소됩니다. 재참가 시 자산은 이어집니다. 순자산 10% 미만은 파산 신청이 가능하며 전액 손실 시 거래가 종료됩니다. 30일 미접속 계정은 정리 대상이며 참가 중인 계정은 보호합니다.</p></div>
+
+<label class="checkline" id="consentLine"><input type="checkbox" id="publicConsent"> 운영 안내와 모의 투자 위험을 확인했습니다.</label>
+<div class="row"><button id="policyBack">닫기</button><button class="primary" id="acceptPolicy" disabled>확인하고 입장</button></div></dialog>
+<button id="toggleCreate" aria-controls="createForm" aria-expanded="false">새 거래소 만들기</button><div id="createForm" class="panel" hidden><div class="lobby-form"><label>경기 모드<select id="mode"><option value="normal">일반</option><option value="risk">하이리스크</option><option value="chaos">혼돈</option><option value="spot">현물 전용</option><option value="speed">스피드 · 최대 3분</option></select></label>
 <label>AI 거래 강도<select id="difficulty"><option value="0.65">쉬움</option><option selected value="1">보통</option><option value="1.6">어려움</option></select></label>
 <label>시세 변동성<select id="volatility"><option value="0.6">낮음</option><option value="1" selected>기본</option><option value="1.6">높음</option></select></label>
 <label class="checkline"><input type="checkbox" id="aiRace"> AI 순위 경쟁</label>
@@ -349,15 +379,9 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <p id="transition"></p><input id="accountQuery" placeholder="아이디 검색"><button id="accountReload">검색·새로고침</button><div id="accountList"></div><button id="accountNext" hidden>다음 페이지</button>
 <h3>거래소 현황</h3><input id="venueSearch" placeholder="코드 또는 방장"><select id="venueStatus"><option value="">모든 상태</option><option value="running">진행</option><option value="idle">유휴</option><option value="waiting">대기</option><option value="finished">종료</option></select>
 <button id="venueRefresh">거래소 갱신</button><div id="venueList"></div><button id="venueMore" hidden>다음 페이지</button></details>
-<section class="panel" style="margin-top:14px"><h2>공개 거래소</h2>
-<p>최대 30명 · 시간 제한 없음 · 실제 돈을 사용하지 않는 모의 투자 게임</p>
-<details id="venueGuide"><summary>처음 이용하는 방법과 운영 안내</summary>
-<p>마켓에서 종목을 고른 뒤 수량을 입력하세요. 시장가는 가능한 호가만큼 체결되고 지정가는 잔량이 대기합니다. 선물은 증거금을 모두 잃을 수 있습니다.</p>
-<p>모든 화면을 닫으면 약 18초 후 시세가 멈춥니다. 7일간 체결이 없으면 참가 명단에서 제외되고 미체결 주문이 취소됩니다. 재참가 시 자산은 이어집니다. 순자산 10% 미만은 파산 신청이 가능하며 전액 손실 시 거래가 종료됩니다. 30일 미접속 계정은 정리 대상이며 참가 중인 계정은 보호합니다.</p></details>
-<label class="checkline"><input type="checkbox" id="publicConsent"> 운영 안내와 모의 투자 위험을 확인했습니다.</label>
-<button id="publicJoin" class="primary" disabled>공개 거래소 입장</button></section></section>
+</section>
 <section data-view="trade" id="game" class="hidden"><div class="top"><div><div class="row"><span class="pill" id="roomtag"></span><span class="pill" id="status"></span><span class="pill" id="countdown">-</span></div><h2 id="markettitle">실시간 가상 시장</h2></div><details open><summary>방 관리</summary><div class="row actions"><button id="copy">초대 링크 복사</button><button id="refresh">새로고침</button><button hidden id="leavePublic">공개방 퇴장</button><button id="guideAgain">이용 안내</button><dialog id="guideDialog" style="max-width:min(90vw,480px);background:#142033;color:#fff"><div id="guideText"></div><form method="dialog"><button>닫기</button></form></dialog><button id="backlobby">대기실</button><button id="start" class="primary hidden">경기 시작</button><button id="finish" class="sell">경기 종료</button><button id="reset">새 경기</button></div></details></div>
-<div class="row" id="rules"></div><section class="panel" id="retryPanel" hidden>파산으로 거래가 종료됐습니다. 추가 지급액은 누적 순위에서 차감됩니다. <button id="retry">같은 거래소 재참가</button></section><section class="panel hidden" id="results"><h2>경기 결과</h2><div id="podium"></div><div id="awards"></div><div id="analysis"></div><small class="muted">단타왕은 60초 내 매도·포지션 종료 횟수, 역전왕은 손실을 만회해 본전 이상으로 마친 참가자 중 시작 자금 대비 회복률이 가장 높은 사람입니다 (최소 0.1%). 칭호는 사람 참가자에게만 부여합니다.</small></section><div id="rail"><nav id="views"><button data-page="market">종목</button><button data-page="trade">거래</button><button data-page="assets">자산</button><button data-page="news">뉴스</button><button data-page="rank">순위</button></nav><div class="stats"><div class="panel stat"><span class="muted">총 평가자산</span><b id="total">-</b></div><div class="panel stat"><span class="muted">보유 현금</span><b id="cashstat">-</b></div><div class="panel stat"><span class="muted">수익률</span><b id="profit">-</b></div></div></div><div id="roomnotice" class="status-note hidden" role="status"></div><div class="panel" id="newsPanel"><div class="row"><h3>가상 뉴스 · 공시</h3><span class="muted">모든 종목과 사건은 가상입니다</span></div><select id="newsFilter"><option value="news">뉴스·공시</option><option value="flow">큰손 거래 동향</option></select><div id="news" class="list"><span class="muted">시장 이벤트를 기다리는 중...</span></div></div>
+<div class="row" id="rules"></div><section class="panel" id="retryPanel" hidden>파산으로 거래가 종료됐습니다. 추가 지급액은 누적 순위에서 차감됩니다. <button id="retry">같은 거래소 재참가</button></section><section class="panel hidden" id="results"><h2>경기 결과</h2><div id="podium"></div><div id="awards"></div><div id="analysis"></div><small class="muted">단타왕은 60초 내 매도·포지션 종료 횟수, 역전왕은 손실을 만회해 본전 이상으로 마친 참가자 중 시작 자금 대비 회복률이 가장 높은 사람입니다 (최소 0.1%). 칭호는 사람 참가자에게만 부여합니다.</small></section><dialog id="listingDialog"><h3>거래 지원 일정 안내</h3><p id="planText"></p><p>상장 전에는 주문할 수 없습니다. 상폐 전까지 매도할 수 있으며 종료 시 미체결 주문은 취소되고 남은 보유분과 포지션은 마지막 시세로 정산됩니다.</p><small>모의 거래소 · 유휴 상태에서는 시장 시계가 멈춰 일정이 연기될 수 있습니다.</small><button id="ackPlan" class="primary">확인</button></dialog><div id="rail"><nav id="views"><button data-page="market">종목</button><button data-page="trade">거래</button><button data-page="assets">자산</button><button data-page="news">뉴스<span id="newsCount"></span></button><button data-page="rank">순위</button></nav><div class="stats"><div class="panel stat"><span class="muted">총 평가자산</span><b id="total">-</b></div><div class="panel stat"><span class="muted">보유 현금</span><b id="cashstat">-</b></div><div class="panel stat"><span class="muted">수익률</span><b id="profit">-</b></div></div></div><div id="roomnotice" class="status-note hidden" role="status"></div><button id="importantNews" hidden></button><div class="panel" id="newsPanel"><section id="planSection" hidden><strong id="planClock"></strong><p>접속자가 없으면 일정이 연기될 수 있습니다. 경기 종료 시 미집행 일정은 취소됩니다.</p><button id="openSchedule">일정 안내 다시 보기</button></section><div class="row"><h3>가상 뉴스 · 공시</h3><span class="muted">모든 종목과 사건은 가상입니다</span></div><select id="newsFilter"><option value="news">뉴스·공시</option><option value="flow">큰손 거래 동향</option></select><div id="news" class="list"><span class="muted">시장 이벤트를 기다리는 중...</span></div></div>
 <div class="panel" id="crowd"><div class="row"><h3>참가자 현황</h3><span class="muted" id="playercount">0명</span></div><div id="players" class="row"><span class="muted">참가자를 불러오는 중...</span></div></div>
 <div id="mobileDesk"><div id="pairStrip"><button id="switchMarket">BTC ▾</button><b id="stripPrice"></b><span id="stripChange"></span></div>
 <nav id="jump"><button data-jump="pricepanel">차트</button><button data-jump="flow">호가</button><button data-jump="tape">체결</button><button data-jump="tradepanel">주문</button><button data-jump="owned">보유</button></nav></div>
@@ -367,7 +391,7 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <label>한 번에 변동 (%)<input id="moveAlert" type="number" min="0" step="any"></label>
 <button id="saveAlert">알림 저장</button><button id="clearAlert">알림 해제</button></details>
 <div id="marketWarning" role="status"></div><div id="notice" aria-live="polite"></div>
-<div class="market-table"><table class="coinlist"><thead><tr><th>자산</th><th>현재가<br>(원)</th><th>변동</th><th>전체 / 유저<br>거래대금</th></tr></thead><tbody id="coins"></tbody></table></div></div><div class="panel" id="pricepanel"><div class="instrument"><h3 id="selectedname">BTC · 비트코인</h3><span id="agentCount"></span><b id="feed"></b></div><div class="quoteLine"><b id="lastPrice"></b><span id="move"></span><button id="watchPair">☆ 관심</button></div><div id="selectedMarketStats" class="market-range"><div class="metric-card"><span class="muted">시가</span><b>-</b></div><div class="metric-card"><span class="muted">고가</span><b>-</b></div><div class="metric-card"><span class="muted">저가</span><b>-</b></div><div class="metric-card"><span class="muted">누적 거래대금</span><b>-</b></div></div><details id="volumeDetails"><summary id="volumeLine">거래량 상세</summary><div id="turnover"></div></details><div class="tools"><button data-period="1">1초</button><button data-period="5">5초</button><button data-period="15">15초</button><button data-period="60">60초</button><select id="minutes" aria-label="분봉"><option value="">분봉</option><option value="1">1분</option><option value="3">3분</option><option value="5">5분</option><option value="10">10분</option><option value="30">30분</option><option value="60">60분</option></select><button data-period="86400">일봉</button><button id="zoomOut" aria-label="축소">−</button><button id="zoomIn" aria-label="확대">+</button><button id="liveEdge">실시간</button></div><small id="barInfo"></small><canvas id="chart" class="chart"></canvas><div id="timeNav"><button id="olderBars">‹ 이전</button><small id="archiveNote"></small><button id="newerBars">다음 ›</button></div></div>
+<button id="marketPlans" hidden></button><div class="market-table"><table class="coinlist"><thead><tr><th>자산</th><th>현재가<br>(원)</th><th>변동</th><th>전체 / 유저<br>거래대금</th></tr></thead><tbody id="coins"></tbody></table></div></div><div class="panel" id="pricepanel"><div class="instrument"><h3 id="selectedname">BTC · 비트코인</h3><span id="planBadge"></span><span id="agentCount"></span><b id="feed"></b></div><div class="quoteLine"><b id="lastPrice"></b><span id="move"></span><button id="watchPair">☆ 관심</button></div><div id="selectedMarketStats" class="market-range"><div class="metric-card"><span class="muted">시가</span><b>-</b></div><div class="metric-card"><span class="muted">고가</span><b>-</b></div><div class="metric-card"><span class="muted">저가</span><b>-</b></div><div class="metric-card"><span class="muted">누적 거래대금</span><b>-</b></div></div><details id="volumeDetails"><summary id="volumeLine">거래량 상세</summary><div id="turnover"></div></details><div class="tools"><button data-period="1">1초</button><button data-period="5">5초</button><button data-period="15">15초</button><button data-period="60">60초</button><select id="minutes" aria-label="분봉"><option value="">분봉</option><option value="1">1분</option><option value="3">3분</option><option value="5">5분</option><option value="10">10분</option><option value="30">30분</option><option value="60">60분</option></select><button data-period="86400">일봉</button><button id="zoomOut" aria-label="축소">−</button><button id="zoomIn" aria-label="확대">+</button><button id="liveEdge">실시간</button></div><small id="barInfo"></small><canvas id="chart" class="chart"></canvas><div id="timeNav"><button id="olderBars">‹ 이전</button><small id="archiveNote"></small><button id="newerBars">다음 ›</button></div></div>
 <aside class="list"><div class="panel tradebox" id="tradepanel"><section id="operatorPanel"><h3>시장 운영 · 모의 전용</h3>
 <small>운영 자금·재고 무제한 · 순위 제외</small>
 <label>대상 종목<select id="whaleSymbol"></select></label>
@@ -394,7 +418,7 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <div id="resetmodal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="resettitle"><div class="modal-card"><h3 id="resettitle">새 경기로 초기화할까요?</h3><p class="muted">모든 참가자의 현금과 보유 코인, 미체결 주문, 체결 기록이 초기화됩니다.</p><div class="row" style="justify-content:flex-end"><button id="cancelreset">취소</button><button id="confirmreset" class="primary">새 경기 시작</button></div></div></div><div id="toast" class="notice toast hidden" role="status"></div></main>
 <script>
 const $=id=>document.getElementById(id);let token=localStorage.getItem("cb_token"),user=null,roomCode=null,room=null,selected="BTC",side="buy",timer=null,refreshing=false,busy=false,epoch=0,savedRooms=[],roomListLoading=false,roomListGeneration=0;
-const esc=value=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll("\"","&quot;").replaceAll("\'","&#39;");const money=n=>new Intl.NumberFormat("ko-KR",{maximumFractionDigits:Math.abs(n)>0&&Math.abs(n)<1?8:2}).format(n)+"원";const signedMoney=n=>(n>0?"+":"")+money(n);const compact=n=>new Intl.NumberFormat("ko-KR",{notation:"compact",maximumFractionDigits:2}).format(n||0);const pnlClass=n=>n>=0?"up":"down";const api=async(path,method="GET",data)=>{const r=await fetch("/api"+path,{method,headers:{"content-type":"application/json",...(token?{authorization:"Bearer "+token}:{})},...(data?{body:JSON.stringify(data)}:{})});const d=await r.json();if(!r.ok){const error=Error(d.error||"요청 실패");error.status=r.status;throw error;}return d;};
+const esc=value=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll("\"","&quot;").replaceAll("\'","&#39;");const money=n=>new Intl.NumberFormat("ko-KR",{maximumFractionDigits:Math.abs(n)>0&&Math.abs(n)<1?8:2}).format(n)+"원";const signedMoney=n=>(n>0?"+":"")+money(n);const compact=n=>new Intl.NumberFormat("ko-KR",{notation:"compact",maximumFractionDigits:2}).format(n||0);const pnlClass=n=>n>=0?"up":"down";const api=async(path,method="GET",data)=>{const r=await fetch("/api"+path,{method,headers:{"content-type":"application/json",...(token?{authorization:"Bearer "+token}:{})},...(data?{body:JSON.stringify(data)}:{})});const d=await r.json();if(!r.ok){const error=Error(d.error||"요청 실패");error.status=r.status;error.policyRequired=d.policyRequired;throw error;}return d;};
 function msg(s){$("toast").textContent=s;$("toast").classList.remove("hidden");setTimeout(()=>$("toast").classList.add("hidden"),2600)}
 function show(id){["auth","lobby","game"].forEach(x=>$(x).classList.toggle("hidden",x!==id));$("userbar").classList.toggle("hidden",!user);if(user)$("who").textContent=user.username;}
 const validRoomCode=value=>/^[A-F0-9]{6}$/.test(String(value||"").trim().toUpperCase());
@@ -424,12 +448,13 @@ async function loadRoomHistory(legacy=[]){
 async function openLobby({invite="",legacy=""}={}){
  clearRoom();savedRooms=[];$("roomsearch").value="";$("roomcode").value=validRoomCode(invite)?String(invite).toUpperCase():"";$("roomliststatus").textContent="";
  $("unlimitedBox").hidden=$("adminPanel").hidden=!user?.admin;
- $("publicConsent").checked=false;$("publicJoin").disabled=true;
+ $("publicConsent").checked=false;$("publicJoin").disabled=false;$("createForm").hidden=true;
+ $("toggleCreate").setAttribute?.("aria-expanded","false");
  $("accountList").textContent="";$("duration").min=user?.admin?"0":"30";$("duration").value="30";
  show("lobby");if(validRoomCode(legacy))writePending([...readPending(),String(legacy).toUpperCase()]);
  await loadRoomHistory([invite,legacy].filter(validRoomCode));
 }
-function clearRoom(){chartEpoch++;archiveKey="";$("inventoryTab")?.remove?.();$("inventoryRows").textContent="";$("whaleNotice").textContent="";stopFeed();epoch++;roomCode=null;room=null;clearInterval(timer);timer=null;localStorage.removeItem("cb_room");const u=new URL(location.href);u.searchParams.delete("room");u.hash="";history.replaceState(null,"",u);}
+function clearRoom(){if($("listingDialog").open)$("listingDialog").close();latestDialog="";chartEpoch++;archiveKey="";$("inventoryTab")?.remove?.();$("inventoryRows").textContent="";$("whaleNotice").textContent="";stopFeed();epoch++;roomCode=null;room=null;clearInterval(timer);timer=null;localStorage.removeItem("cb_room");const u=new URL(location.href);u.searchParams.delete("room");u.hash="";history.replaceState(null,"",u);}
 async function auth(kind){if(busy)return;busy=true;["login","register"].forEach(id=>$(id).disabled=true);$("authmsg").textContent="처리 중…";try{const d=await api("/auth/"+kind,"POST",{username:$("username").value,password:$("password").value});token=d.token;user=d.user;localStorage.setItem("cb_token",token);$("password").value="";$("authmsg").textContent="";const invite=new URL(location.href).searchParams.get("room")||"",legacy=localStorage.getItem("cb_room")||"";await openLobby({invite,legacy});}catch(e){$("authmsg").textContent=e.message;}finally{busy=false;["login","register"].forEach(id=>$(id).disabled=false);if(room)render();else if(user)renderRoomHistory();}}
 $("redeem").onclick=async()=>{
  $("redeem").disabled=true;
@@ -581,7 +606,7 @@ function syncTimer(){connectFeed();
 }
 function startSync(){syncTimer();}
 document.addEventListener("visibilitychange",()=>{if(document.hidden){stopFeed();clearInterval(timer);timer=null;}else if(roomCode){syncTimer();refresh();}});
-function enter(data){archiveKey="";$("closeResult").textContent="";$("futureLimit").value="";nextTry=0;view("trade");$("game").querySelector("details").open=window.innerWidth>800;resetStops();futuresMode=false;$("margin").value="100000";epoch++;roomCode=data.code;room=data;selected="BTC";side="buy";$("coinsearch").value="";$("ordertype").value="market";$("quantity").value="0.01";$("limitprice").value="";$("trademsg").textContent="";if(roomCode!=="PUBLIC")writePending([...readPending(),roomCode]);const u=new URL(location.href);u.searchParams.set("room",roomCode);u.hash="";history.replaceState(null,"",u);show("game");$("roomtag").textContent=roomCode==="PUBLIC"?"공개 거래소":"ROOM "+roomCode;render();startSync();}
+function enter(data){latestDialog="";archiveKey="";$("closeResult").textContent="";$("futureLimit").value="";nextTry=0;view("trade");$("game").querySelector("details").open=window.innerWidth>800;resetStops();futuresMode=false;$("margin").value="100000";epoch++;roomCode=data.code;room=data;selected="BTC";side="buy";$("coinsearch").value="";$("ordertype").value="market";$("quantity").value="0.01";$("limitprice").value="";$("trademsg").textContent="";if(roomCode!=="PUBLIC")writePending([...readPending(),roomCode]);const u=new URL(location.href);u.searchParams.set("room",roomCode);u.hash="";history.replaceState(null,"",u);show("game");$("roomtag").textContent=roomCode==="PUBLIC"?"공개 거래소":"ROOM "+roomCode;render();startSync();}
 async function lobbyAction(action){if(busy||roomListLoading)return;busy=true;["create","join"].forEach(id=>$(id).disabled=true);renderRoomHistory();try{await action()}catch(e){if(e.status===404)await loadRoomHistory();msg(e.message)}finally{busy=false;["create","join"].forEach(id=>$(id).disabled=false);if(room)render();else renderRoomHistory();}}
 async function listVenues(cursor=""){
  const owner=user?.id;
@@ -661,12 +686,27 @@ async function directory(cursor=""){
  $("accountNext").onclick=()=>directory(data.cursor).catch(e=>msg(e.message));
 }
 $("accountReload").onclick=()=>directory().catch(e=>msg(e.message));
-$("publicConsent").onchange=()=>{$("publicJoin").disabled=!$("publicConsent").checked};
-$("publicJoin").onclick=()=>lobbyAction(async()=>{
- if(!$("publicConsent").checked)return;
- const data=await api("/rooms/PUBLIC/join","POST",{policy:1});
- enter(data.room);
-});
+$("toggleCreate").onclick=()=>{
+ const panel=$("createForm");panel.hidden=!panel.hidden;$("toggleCreate").setAttribute("aria-expanded",String(!panel.hidden));
+};
+function showPolicy(readOnly){
+ $("publicConsent").checked=false;$("acceptPolicy").disabled=true;
+ $("consentLine").hidden=$("acceptPolicy").hidden=readOnly;
+ $("policyDialog").showModal();
+}
+$("publicConsent").onchange=()=>{$("acceptPolicy").disabled=!$("publicConsent").checked};
+$("policyBack").onclick=()=>$("policyDialog").close();
+$("readGuide").onclick=()=>showPolicy(true);
+function joinPublic(accepted){
+ lobbyAction(async()=>{
+  try{
+   const d=await api("/rooms/PUBLIC/join","POST",accepted?{policy:1}:{});
+   enter(d.room);
+  }catch(e){if(e.policyRequired)showPolicy(false);else throw e}
+ });
+}
+$("publicJoin").onclick=()=>joinPublic(false);
+$("acceptPolicy").onclick=()=>{if($("publicConsent").checked){$("policyDialog").close();joinPublic(true)}};
 $("create").onclick=()=>lobbyAction(create);$("join").onclick=()=>lobbyAction(()=>join($("roomcode").value));$("roomcode").onkeydown=e=>{if(e.key==="Enter")$("join").click()};$("refresh").onclick=()=>refresh();$("copy").onclick=()=>{const u=new URL(location.href);u.hash="";navigator.clipboard.writeText(u.href).then(()=>msg("초대 링크 복사 완료")).catch(()=>msg("초대 코드: "+roomCode));};
 $("leavePublic").onclick=async()=>{
  if(busy||roomCode!=="PUBLIC"||!confirm("공개 거래소 참가 명단에서 나갈까요? 다시 입장하면 기존 잔고와 기록이 이어집니다."))return;
@@ -688,7 +728,7 @@ async function refresh(){if(!roomCode||refreshing||document.hidden)return;if(bus
   if(d.append)d.room.history=[...new Map(room.history.concat(d.room.history).map(p=>[p.t,p])).values()].sort((a,b)=>a.t-b.t).slice(-240);
   room=d.room;syncTimer();render();
  }}catch(e){if(code===roomCode&&version===epoch){if(e.status===404)await openLobby();else{msg(e.message);if(room?.deleteAt)timer=setTimeout(refresh,10000);}}}finally{refreshing=false;}}
-function updateCountdown(){if(!room)return;const remain=room.endsAt?Math.max(0,Math.ceil((room.endsAt-Date.now())/1000)):null;$("countdown").textContent=room.status==="waiting"?"시작 대기":room.status==="finished"?"경기 종료":remain===null?"무제한":Math.floor(remain/60)+"분 "+String(remain%60).padStart(2,"0")+"초";}
+function updateCountdown(){if(!room)return;if(pendingPlans().length)planClock();const remain=room.endsAt?Math.max(0,Math.ceil((room.endsAt-Date.now())/1000)):null;$("countdown").textContent=room.status==="waiting"?"시작 대기":room.status==="finished"?"경기 종료":remain===null?"무제한":Math.floor(remain/60)+"분 "+String(remain%60).padStart(2,"0")+"초";}
 setInterval(updateCountdown,1000);
 function stops(key){
  const stop=$(key+"Stop").value,take=$(key+"Take").value;
@@ -720,8 +760,8 @@ if(c&&!limit&&!conditional&&qty>0){
  const average=total/(qty-left);
  $("estimate").textContent=total>0?"예상 체결가 "+money(average)+" · 슬리피지 "+((average/c.price-1)*100).toFixed(3)+"% · 금액 "+money(total)+" · 수수료 "+money(total*(room.settings.feeBps||0)/10000)+(left>1e-10?" · 일부 체결 예상":""):"체결 가능 호가 없음";
 }
-const valid=!!c&&Number.isFinite(qty)&&qty>=1e-8&&qty<=1e9&&Number.isFinite(price)&&price>0&&(side==="buy"?price*qty*(1+(room.settings.feeBps||0)/10000)<=cash+1e-7:qty<=availableQty+1e-10);
-$("orderhint").textContent=!enabled?"":!c?"종목을 선택하세요.":!(price>0)?"가격을 입력하세요.":!(qty>=1e-8&&qty<=1e9)?"수량을 확인하세요.":!valid?(side==="buy"?"주문 가능 현금이 부족합니다.":"주문 가능 수량이 부족합니다."):"";$("submittrade").disabled=!enabled||!valid;$("submittrade").textContent=busy?"처리 중…":conditional?"자동 매도 예약":(side==="buy"?"매수":"매도")+" "+(limit?"지정가":"시장가")+" 주문";["buy","sell","ordertype","quantity","limitprice"].forEach(id=>$(id).disabled=!enabled);document.querySelectorAll("[data-portion]").forEach(b=>b.disabled=!enabled||!c||!(price>0));}
+const valid=!!c&&Number.isFinite(qty)&&qty>=1e-8&&qty<=1e13&&Number.isFinite(price)&&price>0&&(side==="buy"?price*qty*(1+(room.settings.feeBps||0)/10000)<=cash+1e-7:qty<=availableQty+1e-10);
+$("orderhint").textContent=!enabled?"":!c?"종목을 선택하세요.":!(price>0)?"가격을 입력하세요.":!(qty>=1e-8&&qty<=1e13)?"수량을 확인하세요.":!valid?(side==="buy"?"주문 가능 현금이 부족합니다.":"주문 가능 수량이 부족합니다."):"";$("submittrade").disabled=!enabled||!valid;$("submittrade").textContent=busy?"처리 중…":conditional?"자동 매도 예약":(side==="buy"?"매수":"매도")+" "+(limit?"지정가":"시장가")+" 주문";["buy","sell","ordertype","quantity","limitprice"].forEach(id=>$(id).disabled=!enabled);document.querySelectorAll("[data-portion]").forEach(b=>b.disabled=!enabled||!c||!(price>0));}
 $("bankrupt").onclick=()=>{
  if(confirm("내 미체결 주문과 포지션을 종료하고 남은 가상자산을 포기할까요?"))mutate("bankrupt",{confirm:true});
 };
@@ -901,9 +941,70 @@ $("favorite").onclick=()=>saveWatch({favorite:!watches()[selected]?.favorite});
 $("saveAlert").onclick=()=>saveWatch({target:+$("priceAlert").value,move:+$("moveAlert").value});
 $("clearAlert").onclick=()=>saveWatch({target:0,move:0});
 $("rankPeriod").onchange=()=>render();
+const pendingPlans=()=>room?.status==="running"?(room.plans||[]).filter(p=>!p.done):[];
+let clockOffset=0,seenServerTime=0,latestDialog="",readCache=new Set();
+function readFlag(id){
+ const key=watchKey()+":notice:"+id;
+ try{return readCache.has(key)||localStorage.getItem(key)==="1"}catch{return readCache.has(key)}
+}
+function flag(id){
+ const key=watchKey()+":notice:"+id;
+ if(readCache.has(key))return;
+ readCache.add(key);if(readCache.size>100)readCache.delete(readCache.values().next().value);
+ try{localStorage.setItem(key,"1")}catch{}
+}
+function scheduleText(p){
+ const left=Math.ceil((p.at-Date.now()-clockOffset)/1000);
+ return p.symbol+" · "+(p.kind==="list"?"상장 예정":"상폐 예정")+" · "+kstBar(p.at)+" KST · "+(left>0?Math.floor(left/60)+"분 "+left%60+"초 남음":"시장 갱신 대기");
+}
+function planClock(){
+ const plans=pendingPlans();
+ const text=plans.map(scheduleText).join("\n");
+ for(const id of ["planClock","planText","marketPlans"]){
+  if($(id).textContent!==text)$(id).textContent=text;
+ }
+}
+function displayPlans(){
+ if(!pendingPlans().length)return;
+ latestDialog=pendingPlans().map(p=>p.id).join(",");
+ planClock();
+ if(!$("listingDialog").open)$("listingDialog").showModal?.();
+}
+$("ackPlan").onclick=()=>{
+ for(const p of pendingPlans())flag("ack"+p.id);
+ $("listingDialog").close();
+};
+$("listingDialog").oncancel=e=>e.preventDefault();
+$("openSchedule").onclick=$("marketPlans").onclick=displayPlans;
+$("importantNews").onclick=()=>{$("newsFilter").value="news";view("news");render()};
+function announcements(){
+ if(!room||!user)return;
+ if(room.serverTime&&room.serverTime!==seenServerTime){seenServerTime=room.serverTime;clockOffset=room.serverTime-Date.now()}
+ const pending=pendingPlans();
+ $("marketPlans").hidden=$("planSection").hidden=!pending.length;
+ $("planBadge").textContent=pending.some(p=>p.symbol===selected)?"상폐 예정":"";
+ planClock();
+ if(!pending.length){if($("listingDialog").open)$("listingDialog").close();latestDialog=""}
+ else if(!document.hidden&&pending.some(p=>!readFlag("ack"+p.id))&&latestDialog!==pending.map(p=>p.id).join(","))displayPlans();
+ const important=(room.events||[]).filter(e=>Math.abs(e.impact||0)>=.035);
+ const key="news-seen:"+watchKey();
+ let read=[];
+ try{read=JSON.parse(localStorage.getItem(key)||"[]")}catch{}
+ const reading=$("game").dataset.view==="news"&&$("newsFilter").value!=="flow"&&!document.hidden;
+ let unread=important.filter(e=>!read.includes(e.id)&&!readCache.has(key+e.id));
+ if(reading&&unread.length){
+  const ids=important.map(e=>e.id);
+  try{localStorage.setItem(key,JSON.stringify(ids))}catch{for(const id of ids)readCache.add(key+id)}
+  unread=[];
+ }
+ $("newsCount").textContent=unread.length?String(unread.length):"";
+ $("importantNews").hidden=!unread.length;
+ $("importantNews").textContent=unread.length?"주요 뉴스  ›  "+unread[0].text:"";
+}
+
 function marketRisks(c){
  const flags=[];
- if(c.warning)flags.push("상폐 주의");
+ if(c.scheduled)flags.push("상폐 예정");else if(c.warning)flags.push("상폐 주의");
  if(c.change>=.25)flags.push("과열");
  if(c.change<=-.25)flags.push("급락");
  const levels=[...(room.books?.find(b=>b.symbol===c.symbol)?.spot.map(([bid,price,remaining])=>({symbol:c.symbol,price,remaining,side:bid?"buy":"sell"}))||room.quotes||[]),...(room.orders||[])].filter(q=>q.symbol===c.symbol&&Math.abs(q.price/c.price-1)<=.01);
@@ -970,7 +1071,7 @@ async function operate(kind,sign=1){
 }
 $("whaleBuy").onclick=()=>operate("buy");$("whaleSell").onclick=()=>operate("sell");
 $("whaleUp").onclick=()=>operate("shift");$("whaleDown").onclick=()=>operate("shift",-1);
-function render(){if(!room)return;
+function render(){if(!room)return;announcements();
  $("game").dataset.operator=room.operator?"yes":"no";
  if(room.operator&&!$("inventoryTab")){
   const tab=document.createElement("button");tab.id="inventoryTab";tab.dataset.page="inventory";tab.textContent="보유 현황";
@@ -1237,6 +1338,7 @@ function view(name){
  if(name==="inventory"){if(!room?.operator)return;inventory()}
  else $("inventoryRows").textContent="";
  $("game").dataset.view=name;
+ if(name==="news")announcements();
  document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("on",x.dataset.page===name));
  window.scrollTo?.(0,0);
  if(room){drawChart();drawPerformanceChart()}
