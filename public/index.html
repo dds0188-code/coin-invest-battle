@@ -329,6 +329,10 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
  #game #flow .list{height:278px}
  #game #chart{height:clamp(288px,37vh,440px)}
 }
+#timeNav{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line);padding:6px 0 0}
+#timeNav small{flex:1;text-align:center;color:#b5c7dd;font-size:11px;overflow-wrap:anywhere}
+#timeNav button{min-width:62px;font-size:13px;padding:9px 6px;background:#1b2d44}
+@media(max-width:800px){#timeNav button{min-height:42px}}
 </style></head><body><main class="wrap">
 <header class="top"><div class="brand">COIN<span>⚡</span>BATTLE <small class="muted">가상 투자 리그</small></div><div id="userbar" class="row hidden"><span id="who" class="pill"></span><button id="logout">로그아웃</button></div></header>
 <section id="auth" class="panel auth"><h1>시장에 입장하세요</h1><p class="muted">계정을 만들고 친구들과 가상 투자 실력을 겨뤄보세요.</p><div class="field"><label for="username">아이디</label><input id="username" autocomplete="username" placeholder="영문/숫자/_ 3~20자"></div><div class="field"><label for="password">비밀번호</label><input id="password" type="password" autocomplete="current-password" placeholder="8자 이상"></div><div class="row"><button class="primary" id="login">로그인</button><button id="register">회원가입</button></div><details><summary>비밀번호 재설정</summary><p>위에 아이디를 입력하고 관리자에게 받은 10분 유효 코드를 사용하세요. 변경하면 모든 기존 로그인 세션이 만료됩니다.</p>
@@ -363,7 +367,7 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <label>한 번에 변동 (%)<input id="moveAlert" type="number" min="0" step="any"></label>
 <button id="saveAlert">알림 저장</button><button id="clearAlert">알림 해제</button></details>
 <div id="marketWarning" role="status"></div><div id="notice" aria-live="polite"></div>
-<div class="market-table"><table class="coinlist"><thead><tr><th>자산</th><th>현재가<br>(원)</th><th>변동</th><th>전체 / 유저<br>거래대금</th></tr></thead><tbody id="coins"></tbody></table></div></div><div class="panel" id="pricepanel"><div class="instrument"><h3 id="selectedname">BTC · 비트코인</h3><span id="agentCount"></span><b id="feed"></b></div><div class="quoteLine"><b id="lastPrice"></b><span id="move"></span><button id="watchPair">☆ 관심</button></div><div id="selectedMarketStats" class="market-range"><div class="metric-card"><span class="muted">시가</span><b>-</b></div><div class="metric-card"><span class="muted">고가</span><b>-</b></div><div class="metric-card"><span class="muted">저가</span><b>-</b></div><div class="metric-card"><span class="muted">누적 거래대금</span><b>-</b></div></div><details id="volumeDetails"><summary id="volumeLine">거래량 상세</summary><div id="turnover"></div></details><div class="tools"><button data-period="1">1초</button><button data-period="5">5초</button><button data-period="15">15초</button><button data-period="60">60초</button><select id="minutes" aria-label="분봉"><option value="">분봉</option><option value="1">1분</option><option value="3">3분</option><option value="5">5분</option><option value="10">10분</option><option value="30">30분</option><option value="60">60분</option></select><button data-period="86400">일봉</button><button id="zoomOut" aria-label="축소">−</button><button id="zoomIn" aria-label="확대">+</button><button id="liveEdge">실시간</button></div><small id="barInfo"></small><canvas id="chart" class="chart"></canvas></div>
+<div class="market-table"><table class="coinlist"><thead><tr><th>자산</th><th>현재가<br>(원)</th><th>변동</th><th>전체 / 유저<br>거래대금</th></tr></thead><tbody id="coins"></tbody></table></div></div><div class="panel" id="pricepanel"><div class="instrument"><h3 id="selectedname">BTC · 비트코인</h3><span id="agentCount"></span><b id="feed"></b></div><div class="quoteLine"><b id="lastPrice"></b><span id="move"></span><button id="watchPair">☆ 관심</button></div><div id="selectedMarketStats" class="market-range"><div class="metric-card"><span class="muted">시가</span><b>-</b></div><div class="metric-card"><span class="muted">고가</span><b>-</b></div><div class="metric-card"><span class="muted">저가</span><b>-</b></div><div class="metric-card"><span class="muted">누적 거래대금</span><b>-</b></div></div><details id="volumeDetails"><summary id="volumeLine">거래량 상세</summary><div id="turnover"></div></details><div class="tools"><button data-period="1">1초</button><button data-period="5">5초</button><button data-period="15">15초</button><button data-period="60">60초</button><select id="minutes" aria-label="분봉"><option value="">분봉</option><option value="1">1분</option><option value="3">3분</option><option value="5">5분</option><option value="10">10분</option><option value="30">30분</option><option value="60">60분</option></select><button data-period="86400">일봉</button><button id="zoomOut" aria-label="축소">−</button><button id="zoomIn" aria-label="확대">+</button><button id="liveEdge">실시간</button></div><small id="barInfo"></small><canvas id="chart" class="chart"></canvas><div id="timeNav"><button id="olderBars">‹ 이전</button><small id="archiveNote"></small><button id="newerBars">다음 ›</button></div></div>
 <aside class="list"><div class="panel tradebox" id="tradepanel"><section id="operatorPanel"><h3>시장 운영 · 모의 전용</h3>
 <small>운영 자금·재고 무제한 · 순위 제외</small>
 <label>대상 종목<select id="whaleSymbol"></select></label>
@@ -425,7 +429,7 @@ async function openLobby({invite="",legacy=""}={}){
  show("lobby");if(validRoomCode(legacy))writePending([...readPending(),String(legacy).toUpperCase()]);
  await loadRoomHistory([invite,legacy].filter(validRoomCode));
 }
-function clearRoom(){$("inventoryTab")?.remove?.();$("inventoryRows").textContent="";$("whaleNotice").textContent="";stopFeed();epoch++;roomCode=null;room=null;clearInterval(timer);timer=null;localStorage.removeItem("cb_room");const u=new URL(location.href);u.searchParams.delete("room");u.hash="";history.replaceState(null,"",u);}
+function clearRoom(){chartEpoch++;archiveKey="";$("inventoryTab")?.remove?.();$("inventoryRows").textContent="";$("whaleNotice").textContent="";stopFeed();epoch++;roomCode=null;room=null;clearInterval(timer);timer=null;localStorage.removeItem("cb_room");const u=new URL(location.href);u.searchParams.delete("room");u.hash="";history.replaceState(null,"",u);}
 async function auth(kind){if(busy)return;busy=true;["login","register"].forEach(id=>$(id).disabled=true);$("authmsg").textContent="처리 중…";try{const d=await api("/auth/"+kind,"POST",{username:$("username").value,password:$("password").value});token=d.token;user=d.user;localStorage.setItem("cb_token",token);$("password").value="";$("authmsg").textContent="";const invite=new URL(location.href).searchParams.get("room")||"",legacy=localStorage.getItem("cb_room")||"";await openLobby({invite,legacy});}catch(e){$("authmsg").textContent=e.message;}finally{busy=false;["login","register"].forEach(id=>$(id).disabled=false);if(room)render();else if(user)renderRoomHistory();}}
 $("redeem").onclick=async()=>{
  $("redeem").disabled=true;
@@ -535,11 +539,12 @@ function connectFeed(){
   const data=JSON.parse(event.data);
   if(data.round!==room.startedAt||data.settled||data.marks.length!==room.coins.length){refresh();return}
   if(busy||data.t<=(room.history.at(-1)?.t||0))return;
+  if(data.previous&&data.previous!==room.history.at(-1)?.t){refresh();return}
   if(data.book){
    room.books=[...(room.books||[]).filter(b=>b.symbol!==data.book.symbol),data.book];
    room.orders=[...(room.orders||[]).filter(o=>o.symbol!==data.book.symbol),...data.orders];
   }
-  const point={t:data.t,units:data.units,prices:{},volumes:{}};
+  const point={t:data.t,amounts:data.amounts,units:data.units,prices:{},volumes:{}};
   for(const [symbol,price,volume,change,units,activity] of data.marks){
    const c=room.coins.find(x=>x.symbol===symbol);if(!c){refresh();return}
    if(activity)c.activity=activity;
@@ -576,7 +581,7 @@ function syncTimer(){connectFeed();
 }
 function startSync(){syncTimer();}
 document.addEventListener("visibilitychange",()=>{if(document.hidden){stopFeed();clearInterval(timer);timer=null;}else if(roomCode){syncTimer();refresh();}});
-function enter(data){$("closeResult").textContent="";$("futureLimit").value="";nextTry=0;view("trade");$("game").querySelector("details").open=window.innerWidth>800;resetStops();futuresMode=false;$("margin").value="100000";epoch++;roomCode=data.code;room=data;selected="BTC";side="buy";$("coinsearch").value="";$("ordertype").value="market";$("quantity").value="0.01";$("limitprice").value="";$("trademsg").textContent="";if(roomCode!=="PUBLIC")writePending([...readPending(),roomCode]);const u=new URL(location.href);u.searchParams.set("room",roomCode);u.hash="";history.replaceState(null,"",u);show("game");$("roomtag").textContent=roomCode==="PUBLIC"?"공개 거래소":"ROOM "+roomCode;render();startSync();}
+function enter(data){archiveKey="";$("closeResult").textContent="";$("futureLimit").value="";nextTry=0;view("trade");$("game").querySelector("details").open=window.innerWidth>800;resetStops();futuresMode=false;$("margin").value="100000";epoch++;roomCode=data.code;room=data;selected="BTC";side="buy";$("coinsearch").value="";$("ordertype").value="market";$("quantity").value="0.01";$("limitprice").value="";$("trademsg").textContent="";if(roomCode!=="PUBLIC")writePending([...readPending(),roomCode]);const u=new URL(location.href);u.searchParams.set("room",roomCode);u.hash="";history.replaceState(null,"",u);show("game");$("roomtag").textContent=roomCode==="PUBLIC"?"공개 거래소":"ROOM "+roomCode;render();startSync();}
 async function lobbyAction(action){if(busy||roomListLoading)return;busy=true;["create","join"].forEach(id=>$(id).disabled=true);renderRoomHistory();try{await action()}catch(e){if(e.status===404)await loadRoomHistory();msg(e.message)}finally{busy=false;["create","join"].forEach(id=>$(id).disabled=false);if(room)render();else renderRoomHistory();}}
 async function listVenues(cursor=""){
  const owner=user?.id;
@@ -1016,7 +1021,7 @@ function candles(samples,symbol,seconds){
  for(const s of samples){
   const value=s.prices[symbol];if(!(value>0))continue;
   const t=Math.floor((s.t+(seconds===86400?32400000:0))/(seconds*1000))*seconds*1000-(seconds===86400?32400000:0),volume=s.volumes?.[symbol]||0;
-  const amount=Math.max(0,volume-(prev?.volume??volume));
+  const amount=s.amounts?s.amounts[symbol]||0:Math.max(0,volume-(prev?.volume??volume));
   let b=output.at(-1);
   if(!b||b.t!==t){
    const open=value;
@@ -1029,24 +1034,92 @@ function candles(samples,symbol,seconds){
  }
  return output;
 }
-let archive=[],archiveKey="",archiveAt=0;
-function chartList(){
- const raw=candles(room.history||[],selected,period);
- if(period<60)return raw;
- const key=room.code+"/"+room.startedAt+"/"+selected+"/"+period;
- if(archiveKey!==key){archiveKey=key;archive=[];archiveAt=0}
- if(Date.now()-archiveAt>5000){
-  archiveAt=Date.now();
-  api("/rooms/"+room.code+"?chart="+encodeURIComponent(selected+"/"+(period/60))).then(d=>{
-   if(archiveKey!==key||!room||room.startedAt!==d.round)return;
-   archive=d.bars.map(([t,open,high,low,close,amount,units])=>({t,open,high,low,close,amount,units}));
-   drawChart();
-  }).catch(()=>{});
- }
- const merged=new Map(archive.map(b=>[b.t,b]));
- for(const b of raw){const a=merged.get(b.t);merged.set(b.t,a?{...a,close:b.close,high:Math.max(a.high,b.high),low:Math.min(a.low,b.low),units:a.units==null?null:Math.max(a.units,b.units||0),amount:Math.max(a.amount,b.amount)}:b)}
- return [...merged.values()].sort((a,b)=>a.t-b.t);
+let archiveKey="",liveBars=[],through=0,browse=null,more=true,loading=false,chartError="",chartEpoch=0,legacy=false;
+const pageKey=()=>[room?.code,room?.startedAt,selected,period].join("/");
+function clearPages(){
+ archiveKey=pageKey();chartEpoch++;liveBars=[];through=0;browse=null;pinned=null;more=true;loading=false;chartError="";legacy=false;
 }
+async function fetchBars(before,receive){
+ if(loading||!room)return;
+ const epoch=chartEpoch,key=pageKey();
+ loading=true;chartError="";$("archiveNote").textContent="이력 불러오는 중…";
+ try{
+  const d=await api("/rooms/"+room.code+"?chart="+encodeURIComponent(selected+"/s"+period)+(before?"&before="+before:""));
+  if(epoch!==chartEpoch||pageKey()!==key)return;
+  if(d.round!==room?.startedAt)throw Error("round");
+  legacy=!!d.legacy;
+  const rows=d.bars.map(([t,open,high,low,close,amount,units])=>({t,open,high,low,close,amount,units}));
+  receive(rows,d);
+ }catch{if(epoch===chartEpoch)chartError="이력 조회 실패 · 이전 또는 최신을 눌러 재시도"}
+ finally{if(epoch===chartEpoch){loading=false;if(room&&pageKey()===key)drawChart()}}
+}
+function chartList(){
+ if(archiveKey!==pageKey())clearPages();
+ if(browse&&pinned!==null)return browse.rows;
+ if(browse){clearPages()}
+ const history=room.history||[];
+ if(through&&history.length&&history[0].t>through){through=0;liveBars=[]}
+ if(!through&&!loading&&!chartError&&room.startedAt&&history.length){
+  fetchBars(null,(rows,d)=>{liveBars=rows;through=d.through||history.at(-1).t;more=d.more});
+ }
+ if(!through)return candles(history,selected,period);
+ // The snapshot includes its watermark. Apply subsequent observations exactly once.
+ const i=history.findIndex(s=>s.t>through);
+ if(i>=0){
+  const tail=candles(history.slice(i),selected,period);
+  for(const b of tail){
+   const current=liveBars.at(-1);
+   if(current?.t===b.t){
+    current.close=b.close;current.high=Math.max(current.high,b.high);current.low=Math.min(current.low,b.low);
+    current.amount+=b.amount;
+    current.units=current.units==null||b.units==null?null:current.units+b.units;
+   }else if(!current||b.t>current.t)liveBars.push(b);
+  }
+  through=history.at(-1).t;
+  if(liveBars.length>192){liveBars=liveBars.slice(-192);more=true}
+ }
+ return liveBars;
+}
+function goLive(){
+ clearPages();inspected=null;drawChart();
+}
+function moveBars(delta){
+ if(!room||loading)return;
+ if(chartError){chartError="";if(!browse){goLive();return}}
+ const list=chartList();if(!list.length||loading)return;
+ inspected=null;
+ if(!browse){
+  if(delta>=0)return;
+  browse={rows:list.slice(),more,forward:[]};pinned=list.at(-1).t;
+ }
+ const page=browse,end=page.rows.findIndex(b=>b.t===pinned),target=end+delta;
+ if(delta<=0&&target<bars-1&&page.more){
+  fetchBars(page.rows[0].t,(older,d)=>{
+   page.more=d.more&&older.length>0;
+   page.rows=older.concat(page.rows);
+   const at=Math.max(Math.min(bars,page.rows.length)-1,older.length+target);
+   pinned=page.rows[at].t;
+   if(page.rows.length>288){
+    const extra=page.rows.splice(-96);
+    page.forward.push(extra.at(-1).t+1);
+   }
+  });return;
+ }
+ if(delta>0&&target>=page.rows.length-1){
+  if(!page.forward.length){goLive();return}
+  fetchBars(page.forward.at(-1),(newer,d)=>{
+   page.forward.pop();
+   const seen=page.rows.at(-1).t;
+   page.rows.push(...newer.filter(b=>b.t>seen));
+   pinned=page.rows[Math.min(target,page.rows.length-1)].t;
+   if(page.rows.length>288){page.rows=page.rows.slice(96);page.more=true}
+  });return;
+ }
+ pinned=page.rows[Math.max(Math.min(bars,page.rows.length)-1,target)].t;
+ drawChart();
+}
+$("olderBars").onclick=()=>moveBars(-Math.max(1,bars-2));
+$("newerBars").onclick=()=>moveBars(Math.max(1,bars-2));
 $("minutes").onchange=()=>{if($("minutes").value){period=60*Number($("minutes").value);pinned=null;drawChart()}};
 let inspected=null,chartHit=null,chartKey="";
 const kstBar=t=>new Date(t+32400000).toISOString().slice(0,19).replace("T"," ");
@@ -1064,6 +1137,10 @@ function drawChart(){
  if(cv.width!==w*dpr||cv.height!==h*dpr){cv.width=w*dpr;cv.height=h*dpr}
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
  const list=chartList();
+ const oldest=browse?!browse.more&&browse.rows.findIndex(b=>b.t===pinned)<bars:!more&&list.length<=bars;
+ $("olderBars").disabled=loading||(!chartError&&oldest);
+ $("newerBars").disabled=loading||pinned===null;
+ $("archiveNote").textContent=room.archiveFull?"저장 여유 부족 · "+kstBar(room.archiveFull)+" KST부터 추가 보관 중단":chartError||(loading?"조회 중…":oldest?"보관 시작점"+(legacy?" · 이전에 삭제된 봉은 복원 불가":""):pinned===null?"드래그하여 과거 보기":"과거 조회 · 최신으로 복귀 가능");
  const last=pinned===null?list.length:Math.max(1,list.findLastIndex(x=>x.t<=pinned)+1);
  const shown=list.slice(Math.max(0,last-bars),last);
  $("liveEdge").textContent=pinned===null?"● 실시간":"복귀 →";
@@ -1114,13 +1191,12 @@ function drawChart(){
   (c.units==null?"":"현물 거래량 "+c.units.toLocaleString("ko-KR",{maximumFractionDigits:10})+" "+selected+" · ")+"현물 거래대금 "+money(c.amount)];
  $("barInfo").innerHTML=info.map(t=>"<span>"+esc(t)+"</span>").join("");
 }
-function moveBars(delta){
- const data=chartList();
- const end=pinned===null?data.length-1:data.findLastIndex(x=>x.t<=pinned);
- const target=Math.max(0,end+delta);pinned=target>=data.length-1?null:data[target]?.t??null;drawChart();
+function zoom(step){
+ bars=Math.min(90,Math.max(8,bars+step));
+ if(browse&&browse.more&&browse.rows.findIndex(b=>b.t===pinned)<bars-1)moveBars(0);
+ else drawChart()
 }
-function zoom(step){bars=Math.min(90,Math.max(8,bars+step));drawChart()}
-$("zoomIn").onclick=()=>zoom(-6);$("zoomOut").onclick=()=>zoom(6);$("liveEdge").onclick=()=>{inspected=null;pinned=null;drawChart()};
+$("zoomIn").onclick=()=>zoom(-6);$("zoomOut").onclick=()=>zoom(6);$("liveEdge").onclick=goLive;
 $("chart").onwheel=e=>{e.preventDefault();zoom(Math.sign(e.deltaY)*5)};
 $("chart").onpointerdown=e=>{drag=e.clientX;inspectBar(e);$("chart").setPointerCapture(e.pointerId)};
 $("chart").onpointermove=e=>{if(drag===null){if(e.pointerType==="mouse")inspectBar(e);return}const n=Math.trunc((drag-e.clientX)*bars/Math.max(100,$("chart").clientWidth-90));if(n){inspected=null;moveBars(n);drag=e.clientX}};

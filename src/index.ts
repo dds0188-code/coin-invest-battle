@@ -8,7 +8,7 @@ type Player = { lastWave?:string; out?:boolean; periods?:{day:number;week:number
 type LimitOrder = Stops & { id:string; userId:string; symbol:string; side:"buy"|"sell"; price:number; quantity:number; remaining:number; createdAt:number };
 type Fill = { source?:string; contract?:string; style?:string;impact?:number; id:string; userId:string; username:string; symbol:string; side:"buy"|"sell"; price:number; quantity:number; total:number; at:number };
 type Operation={id:string;at:number;actor:string;code:string;symbol:string;kind:string;before:number;after:number;total:number;quantity:number};
-type Room = { reaction?:{id:string;symbol:string;at:number;direction:number;remaining:number};operator?:string;audit?:Operation[]; indexed?:boolean; activityAt?:number; publicMarket?:boolean; contracts?:Contract[]; listing?:string; listingStep?:number; used?:string[]; review?:string; echo?:{symbol:string;move:number;tick:number}[]; flows?:Room["events"]; bars?:Record<string,number[][]>; revision?:number; bots?:Record<string,Player>; quotes?:LimitOrder[]; regime?:string; tick?:number; deleteAt?:number; stopped?:boolean; code:string; hostId:string; settings:{mode?:string;difficulty?:number;volatility?:number;aiRace?:boolean;feeBps?:number;allowFutures?:boolean;maxLeverage?:number;startingCash:number; duration:number; allowLateJoin:boolean; maxPlayers:number}; status:"waiting"|"running"|"finished"; createdAt:number; startedAt:number; endsAt:number|null; coins:Coin[]; players:Record<string,Player>; history:{t:number;units?:Record<string,number>;volumes?:Record<string,number>;prices:Record<string,number>}[]; events:{id:string;text:string;t:number;sentiment?:"positive"|"negative";impact?:number}[]; orders:LimitOrder[]; fills:Fill[]; playerHistory?:{t:number;values:Record<string,number>}[]; playerFills?:Record<string,Fill[]> };
+type Room = { legacyChart?:boolean;archived?:boolean;archiveFull?:number;clearArchive?:boolean;blocks?:Block[];carry?:Series; reaction?:{id:string;symbol:string;at:number;direction:number;remaining:number};operator?:string;audit?:Operation[]; indexed?:boolean; activityAt?:number; publicMarket?:boolean; contracts?:Contract[]; listing?:string; listingStep?:number; used?:string[]; review?:string; echo?:{symbol:string;move:number;tick:number}[]; flows?:Room["events"]; bars?:Record<string,number[][]>; revision?:number; bots?:Record<string,Player>; quotes?:LimitOrder[]; regime?:string; tick?:number; deleteAt?:number; stopped?:boolean; code:string; hostId:string; settings:{mode?:string;difficulty?:number;volatility?:number;aiRace?:boolean;feeBps?:number;allowFutures?:boolean;maxLeverage?:number;startingCash:number; duration:number; allowLateJoin:boolean; maxPlayers:number}; status:"waiting"|"running"|"finished"; createdAt:number; startedAt:number; endsAt:number|null; coins:Coin[]; players:Record<string,Player>; history:{t:number;amounts?:Record<string,number>;units?:Record<string,number>;volumes?:Record<string,number>;prices:Record<string,number>}[]; events:{id:string;text:string;t:number;sentiment?:"positive"|"negative";impact?:number}[]; orders:LimitOrder[]; fills:Fill[]; playerHistory?:{t:number;values:Record<string,number>}[]; playerFills?:Record<string,Fill[]> };
 const START_COINS:Coin[] = [
  {symbol:"BTC",name:"비트코인",price:95000000,change:0},{symbol:"ETH",name:"이더리움",price:3500000,change:0},
  {symbol:"SOL",name:"솔라나",price:215000,change:0},{symbol:"XRP",name:"리플",price:3200,change:0},
@@ -670,16 +670,139 @@ export function simulateTraders(room:Room,now:number,regime:string){
  room.fills=room.fills.slice(0,100);
 }
 
+// Hot candles stay in the room. Completed ranges share one SQLite row across symbols.
+type Series=Record<string,number[][]>;
+type Block={scale:number;start:number;rows:Series};
+const spans=[1,60,180,300,600,1800,3600,86400];
+function fold(rows:number[][],b:number[],step:number){
+ const t=Math.floor(b[0]/step)*step,prev=rows.at(-1);
+ if(!prev||prev[0]!==t){rows.push([t,...b.slice(1)]);return}
+ prev[2]=Math.max(prev[2],b[2]);prev[3]=Math.min(prev[3],b[3]);prev[4]=b[4];prev[5]+=b[5];
+ if(prev[6]>=0&&b[6]>=0)prev[6]+=b[6];else prev[6]=-1;
+}
+function seconds(history:Room["history"],rows:Series={},only?:string){
+ let prev:Room["history"][number]|undefined;
+ for(const tick of history){
+  for(const symbol of only?[only]:Object.keys(tick.prices)){
+   const v=tick.prices[symbol];if(!(v>0))continue;
+   const amount=tick.amounts?tick.amounts[symbol]||0:Math.max(0,(tick.volumes?.[symbol]||0)-(prev?.volumes?.[symbol]??tick.volumes?.[symbol]??0));
+   fold(rows[symbol]??=[],[tick.t,v,v,v,v,amount,tick.units?tick.units[symbol]||0:-1],1000);
+  }
+  prev=tick;
+ }
+ return rows;
+}
+function spill(room:Room){
+ if(room.history.length>240){
+  const cut=Math.floor(room.history[120].t/15000)*15000;
+  const index=room.history.findIndex(s=>s.t>=cut);
+  const removed=room.history.splice(0,index||120);
+  const head=room.history[0],prev=removed.at(-1);
+  if(!head.amounts&&prev)head.amounts=Object.fromEntries(Object.entries(head.volumes||{}).map(([sym,v])=>[sym,Math.max(0,v-(prev.volumes?.[sym]??v))]));
+  const rows=seconds(removed,room.carry);
+  delete room.carry;
+  for(const [sym,list] of Object.entries(rows)){
+   const at=list.findIndex(b=>b[0]>=cut);
+   if(at>=0)(room.carry??={})[sym]=list.splice(at);
+  }
+  enqueue(room,1,rows);
+ }
+ const lead=room.coins[0]?.symbol;
+ for(const scale of spans.slice(1)){
+  const series=room.bars?.[lead+"/"+(scale/60)];
+  if(!series||series.length<=20)continue;
+  const cutoff=series[10][0],rows:Series={};
+  for(const c of room.coins){
+   const list=room.bars![c.symbol+"/"+(scale/60)];
+   if(!list)continue;
+   const n=list.findIndex(b=>b[0]>=cutoff);
+   if(n>0)rows[c.symbol]=list.splice(0,n);
+  }
+  enqueue(room,scale,rows);
+ }
+}
+function enqueue(room:Room,scale:number,rows:Series){
+ const start=Math.min(...Object.values(rows).map(r=>r[0]?.[0]??Infinity));
+ if(Number.isFinite(start))(room.blocks??=[]).push({scale,start,rows});
+}
+const base=(scale:number)=>(spans.indexOf(scale)+1)*100000000000000;
+function writeBlocks(sql:SqlStorage,room:Room){
+ if(room.clearArchive){
+  if(room.archived)sql.exec("DROP TABLE IF EXISTS candle_log");
+  delete room.archived;delete room.clearArchive;delete room.archiveFull;
+ }
+ if(!room.blocks?.length)return;
+ if(!room.archived)sql.exec("CREATE TABLE IF NOT EXISTS candle_log (id INTEGER PRIMARY KEY, offsets TEXT NOT NULL, data BLOB NOT NULL)");
+ for(const block of room.blocks){
+  // Leave headroom for account, room and trade writes. Never evict older pages.
+  if(sql.databaseSize>=800000000){room.archiveFull??=block.start;break}
+  const offsets:Record<string,number[]>={},data:number[]=[];
+  for(const [sym,rows] of Object.entries(block.rows)){
+   const from=data.length;
+   for(const [t,o,h,l,c,a,q] of rows){
+    if(o===h&&h===l&&l===c&&!a&&q===0)data.push(t,c);
+    else data.push(-t-1,o,h,l,c,a,q??-1);
+   }
+   offsets[sym]=[from,data.length];
+  }
+  sql.exec("INSERT OR REPLACE INTO candle_log VALUES(?,?,?)",base(block.scale)+block.start,JSON.stringify(offsets),new Float64Array(data).buffer);
+  room.archived=true;
+ }
+ delete room.blocks;
+}
+function unpack(data:ArrayBuffer,offsets:string,symbol:string){
+ const idx=JSON.parse(offsets)[symbol],rows:number[][]=[];
+ if(!Array.isArray(idx))return rows;
+ const v=new Float64Array(data);
+ for(let i=idx[0];i<idx[1];){
+  const t=v[i++];
+  if(t<0){rows.push([-t-1,...v.subarray(i,i+6)]);i+=6}
+  else{const price=v[i++];rows.push([t,price,price,price,price,0,0])}
+ }
+ return rows;
+}
+function chartPage(sql:SqlStorage,room:Room,symbol:string,period:number,before:number){
+ const scale=period<60?1:period,step=period*1000;
+ if(![...spans,5,15].includes(period)||!room.coins.some(c=>c.symbol===symbol)||!Number.isSafeInteger(before)||before<=0)return fail("차트 조회 범위를 확인하세요.");
+ const all:number[][]=[];
+ const add=(rows:number[][])=>{
+  const page:number[][]=[];
+  for(const b of rows)if(b[0]<before){
+   if(scale===1)fold(page,b,step);else page.push(b);
+  }
+  all.unshift(...page);
+ };
+ if(scale===1){
+  const initial=room.carry?.[symbol]?.map(b=>b.slice())||[];
+  add(seconds(room.history,{[symbol]:initial},symbol)[symbol]);
+ }else add(room.bars?.[symbol+"/"+(scale/60)]||[]);
+ for(const block of [...(room.blocks||[])].reverse())if(block.scale===scale)add(block.rows[symbol]||[]);
+ let more=false;
+ if(room.archived&&all.length<=96){
+  const origin=base(scale);
+  const blocks=sql.exec<{id:number;offsets:string;data:ArrayBuffer}>("SELECT id,offsets,data FROM candle_log WHERE id>=? AND id<? ORDER BY id DESC LIMIT 18",origin,origin+Math.min(before,99999999999999));
+  let n=0;
+  for(const row of blocks){
+   n++;add(unpack(row.data,row.offsets,symbol));
+   if(all.length>96)break;
+  }
+  more=n===18&&all.length>0;
+ }
+ return json({bars:all.slice(-96).map(b=>b[6]<0?b.slice(0,6):b),more:more||all.length>96,round:room.startedAt,through:room.history.at(-1)?.t,full:room.archiveFull,legacy:room.legacyChart||!!room.history.length&&!room.history[0].amounts});
+}
+
 export function sample(room:Room,t:number){
  t=Math.max(t,(room.history.at(-1)?.t??-1)+1);
  room.bars??={};
  const prior=room.history.at(-1);
- const units:Record<string,number>={};
+ const units:Record<string,number>={},amounts:Record<string,number>={};
+ if(prior&&!prior.amounts)room.legacyChart=true;
  for(const coin of room.coins){
   const qty=Math.max(0,(coin.spotUnits||0)-(coin.sampledUnits??(prior?coin.spotUnits||0:0)));
   coin.sampledUnits=coin.spotUnits||0;
   if(qty)units[coin.symbol]=qty;
   const delta=Math.max(0,(coin.volume||0)-(prior?.volumes?.[coin.symbol]??coin.volume??0));
+  if(delta)amounts[coin.symbol]=delta;
   for(const minutes of [1,3,5,10,30,60,1440]){
    const span=minutes*60000,offset=minutes===1440?32400000:0;
    const stamp=Math.floor((t+offset)/span)*span-offset;
@@ -688,13 +811,13 @@ export function sample(room:Room,t:number){
    let b=series.at(-1);
    if(!b||b[0]!==stamp){b=[stamp,coin.price,coin.price,coin.price,coin.price,0,0];series.push(b)}
    b[2]=Math.max(b[2],coin.price);b[3]=Math.min(b[3],coin.price);b[4]=coin.price;b[5]+=delta;if(b.length>6)b[6]+=qty;
-   if(series.length>20)series.shift();
+
   }
  }
  for(const key of Object.keys(room.bars))if(!room.coins.some(c=>key.startsWith(c.symbol+"/")))delete room.bars[key];
 
- room.history.push({t,units,prices:Object.fromEntries(room.coins.map(c=>[c.symbol,c.price])),volumes:Object.fromEntries(room.coins.map(c=>[c.symbol,c.volume||0]))});
- if(room.history.length>240)room.history.splice(0,room.history.length-240);
+ room.history.push({t,units,amounts,prices:Object.fromEntries(room.coins.map(c=>[c.symbol,c.price])),volumes:Object.fromEntries(room.coins.map(c=>[c.symbol,c.volume||0]))});
+ spill(room);
 }
 const tape=(f:Fill)=>({source:f.source,contract:f.contract,symbol:f.symbol,side:f.side,price:f.price,quantity:f.quantity,at:f.at,username:f.source==="유저"?"유저":f.username,style:f.style,impact:f.impact});
 export default {
@@ -808,6 +931,7 @@ export default {
     const id=env.GAME.idFromName("ROOM:"+match[1].toUpperCase());
     if(action==="state"){
      input.chart=url.searchParams.get("chart");
+     input.before=Number(url.searchParams.get("before")||Number.MAX_SAFE_INTEGER);
      input.since=url.searchParams.get("since");
      input.after=Number(url.searchParams.get("after"));
      input.started=Number(url.searchParams.get("started"));
@@ -939,7 +1063,7 @@ export class GameRoom {
   const end=room.fills.findIndex(f=>f.id===before);
   const trades=room.fills.slice(0,end<0?16:end).map(f=>f.userId===room.operator?{...tape(f),username:"AI 심해 대왕고래"}:tape(f));
   const changed=new Set(trades.map(f=>f.symbol));
-  const frame={t:now,units:room.history.at(-1)?.units,round:room.startedAt,settled,trades,
+  const frame={previous:old?.t,t:room.history.at(-1)!.t,amounts:room.history.at(-1)?.amounts,units:room.history.at(-1)?.units,round:room.startedAt,settled,trades,
     marks:room.coins.map(c=>[c.symbol,c.price,c.volume||0,c.change,c.spotUnits||0,...(changed.has(c.symbol)?[c.activity]:[])])};
   const packets=new Map<string,string>();
   for(const ws of this.watchers)try{
@@ -1263,6 +1387,10 @@ export class GameRoom {
    return json({ok:true});
   }
   if(path==="/state"){
+   if(typeof body.chart==="string"&&body.chart.includes("/s")){
+    const [sym,period]=body.chart.split("/s");
+    return chartPage(this.state.storage.sql,room,sym,Number(period),body.before??Number.MAX_SAFE_INTEGER);
+   }
    await this.wake(room);
    if(typeof body.chart==="string")return json({bars:room.bars?.[body.chart]||[],round:room.startedAt});
    if(room.revision&&body.since===String(room.revision))return json({unchanged:true});
@@ -1390,7 +1518,7 @@ export class GameRoom {
    await this.removeRoom(room);
    return json({ok:true});
   }
-  if(path==="/reset"){delete room.deleteAt;delete room.stopped;if(identity.userId!==room.hostId)return fail("방장만 초기화할 수 있습니다.",403);room.status="running";room.startedAt=Date.now();room.endsAt=room.settings.duration?Date.now()+room.settings.duration*1000:null;delete room.reaction;delete room.echo;delete room.listing;delete room.used;delete room.review;delete room.bars;delete room.flows;delete room.bots;delete room.quotes;delete room.regime;room.tick=0;room.coins=initialCoins();room.history=[];room.events=[];room.orders=[];room.contracts=[];room.fills=[];room.playerFills={};room.playerHistory=[];for(const p of Object.values(room.players)){p.out=false;p.retries=0;p.positions=[];p.settlements=[];p.fees=0;p.liquidations=0;p.futuresCount=0;p.quick=0;p.lastBuys={};delete p.floor;p.cash=room.settings.startingCash;p.holdings={};p.avgCost={};p.realizedPnl=0;p.trades=0;}await this.saveTick(room);return json({room:await this.publicRoom(room,identity.userId)});}
+  if(path==="/reset"){delete room.deleteAt;delete room.stopped;if(identity.userId!==room.hostId)return fail("방장만 초기화할 수 있습니다.",403);room.status="running";room.startedAt=Date.now();room.endsAt=room.settings.duration?Date.now()+room.settings.duration*1000:null;delete room.reaction;delete room.echo;delete room.listing;delete room.used;delete room.review;delete room.bars;delete room.carry;delete room.blocks;delete room.legacyChart;room.clearArchive=true;delete room.flows;delete room.bots;delete room.quotes;delete room.regime;room.tick=0;room.coins=initialCoins();room.history=[];room.events=[];room.orders=[];room.contracts=[];room.fills=[];room.playerFills={};room.playerHistory=[];for(const p of Object.values(room.players)){p.out=false;p.retries=0;p.positions=[];p.settlements=[];p.fees=0;p.liquidations=0;p.futuresCount=0;p.quick=0;p.lastBuys={};delete p.floor;p.cash=room.settings.startingCash;p.holdings={};p.avgCost={};p.realizedPnl=0;p.trades=0;}await this.saveTick(room);return json({room:await this.publicRoom(room,identity.userId)});}
   if(path==="/finish"){if(identity.userId!==room.hostId)return fail("방장만 종료할 수 있습니다.",403);if(room.status!=="running")return fail("진행 중인 경기만 중단할 수 있습니다.",409);room.stopped=true;room.status="finished";room.orders=[];room.contracts=[];settlePositions(room,"경기 종료");await this.persist(room);await this.state.storage.deleteAlarm();return json({room:await this.publicRoom(room,identity.userId)});}
   if(path==="/start"){if(identity.userId!==room.hostId)return fail("방장만 시작할 수 있습니다.",403);if(room.status!=="waiting")return fail("대기 중인 경기만 시작할 수 있습니다.",409);room.status="running";room.startedAt=Date.now();room.endsAt=room.settings.duration?Date.now()+room.settings.duration*1000:null;await this.saveTick(room);return json({room:await this.publicRoom(room,identity.userId)});}
   return fail("요청 경로를 찾을 수 없습니다.",404);
@@ -1406,6 +1534,7 @@ export class GameRoom {
   if(this.watchers.size||this.activeUntil>Date.now())room.activityAt=Date.now();
   periodBaseline(room,Date.now());
   room.revision=(room.revision||0)+1;
+  writeBlocks(this.state.storage.sql,room);
   await this.state.storage.put("room",room);
   this.checkpoint=Date.now();
   if(room.status!=="running")this.disconnect();
@@ -1429,6 +1558,7 @@ export class GameRoom {
    await tx.delete("room");
    await tx.setAlarm(Date.now()+60000);
   });
+  if(room.archived)this.state.storage.sql.exec("DROP TABLE IF EXISTS candle_log");
   await this.cleanup(pending);
  }
  private async cleanup(pending:{code:string;users:string[]}){
@@ -1459,6 +1589,7 @@ export class GameRoom {
     if(now<room.deleteAt){
      periodBaseline(room,Date.now());
   room.revision=(room.revision||0)+1;
+     writeBlocks(this.state.storage.sql,room);
      await this.state.storage.transaction(async tx=>{
       await tx.put("room",room);
       await tx.setAlarm(room.deleteAt!);
@@ -1662,6 +1793,6 @@ export class GameRoom {
   }
   return sweepTotal;
  }
- async publicRoom(room:Room,userId:string){const p=room.players[userId];for(const player of Object.values(room.players)){player.avgCost??=Object.fromEntries(Object.entries(player.holdings).map(([sym])=>[sym,room.coins.find(c=>c.symbol===sym)?.price||0]));player.realizedPnl??=0;}const leaderboard=table(room);return {flows:(room.flows||[]).map(f=>({...f,text:f.text.replace("익명 초대형 고래","AI 심해 대왕고래")})),agents:Object.keys(room.bots||{}).length,revision:room.revision,awards:room.status==="finished"?awards(leaderboard):[],regime:room.regime,quotes:room.status==="running"?room.quotes?.filter(o=>o.remaining>1e-10).map(({symbol,price,side,remaining})=>({symbol,price,side,remaining})):[],code:room.code,hostId:room.operator===room.hostId&&userId!==room.operator?"":room.hostId,operator:room.operator===userId,status:room.status,deleteAt:room.deleteAt,stopped:room.stopped,createdAt:room.createdAt,startedAt:room.startedAt,endsAt:room.endsAt,history:room.history.slice(-240),events:room.events,books:room.status==="running"?room.coins.map(c=>visibleBook(room,c)):[],coins:room.coins.map(({pool,futuresDepth,...c})=>({...c,sector:Object.keys(sectors).find(k=>sectors[k].includes(c.symbol))||(["DOGE","SHIB","PEPE"].includes(c.symbol)?"밈":"기본 자산"),warning:room.review===c.symbol&&(room.tick||0)%32>=23,open:c.open??c.price,high:c.high??c.price,low:c.low??c.price,volume:c.volume||0,tickTrades:c.tickTrades||0})),settings:{...room.settings,maxLeverage:100,maxPlayers:room.publicMarket?30:capacity(room.settings.maxPlayers)},players:members(room).map(x=>({username:x.username,joinedAt:x.joinedAt,trades:x.trades})),marketSummary:{totalVolume:room.coins.reduce((sum,c)=>sum+(c.volume||0)+(c.activity?.[5]||0),0),activeAssets:room.coins.filter(c=>(c.volume||0)>0).length,advancers:room.coins.filter(c=>c.change>0).length,decliners:room.coins.filter(c=>c.change<0).length,marketChange:room.coins.reduce((sum,c)=>sum+c.change,0)/Math.max(1,room.coins.length)*100},orders:room.orders.filter(o=>!o.stop&&!o.take&&o.price>0).map(o=>({id:o.id,symbol:o.symbol,side:o.side,price:o.price,remaining:o.remaining,createdAt:o.createdAt})),fills:room.fills.slice(0,30).map(f=>f.userId===room.operator?{...tape(f),username:"AI 심해 대왕고래"}:tape(f)),me:p?{out:!!p.out,retries:p.retries||0,fees:p.fees||0,positions:groupedPositions(p,room.coins),settlements:p.settlements||[],cash:p.cash,contracts:(room.contracts||[]).filter(o=>o.owner===userId),availableCash:Math.max(0,p.cash-reservedContracts(room,userId)-room.orders.filter(o=>o.userId===userId&&o.side==="buy").reduce((sum,o)=>sum+o.price*o.remaining*(1+rate(room)),0)),availableHoldings:Object.fromEntries(Object.entries(p.holdings).map(([symbol,qty])=>[symbol,Math.max(0,qty-room.orders.filter(o=>o.userId===userId&&o.side==="sell"&&o.symbol===symbol).reduce((sum,o)=>sum+o.remaining,0))])),holdings:p.holdings,avgCost:p.avgCost||{},performanceHistory:[{t:Math.max(p.joinedAt,room.startedAt),value:room.settings.startingCash},...(room.playerHistory||[]).filter(x=>x.t>=Math.max(p.joinedAt,room.startedAt)).map(x=>({t:x.t,value:x.values[userId]??room.settings.startingCash})),{t:room.status==="finished"?(room.history.at(-1)?.t||Date.now()):Date.now(),value:equity(p,room.coins)}],realizedPnl:p.realizedPnl||0,unrealizedPnl:Object.entries(p.holdings).reduce((s,[sym,q])=>s+q*((room.coins.find(c=>c.symbol===sym)?.price||0)-(p.avgCost?.[sym]||0)),0)+marked(p,room.coins).reduce((sum,m)=>sum+m.pnl,0),fillCount:(room.playerFills?.[userId]||room.fills.filter(f=>f.userId===userId)).length,recentFills:(room.playerFills?.[userId]||room.fills.filter(f=>f.userId===userId)).slice(0,20).map(f=>({symbol:f.symbol,side:f.side,price:f.price,quantity:f.quantity,total:f.total,at:f.at})),trades:p.trades,total:equity(p,room.coins),orders:room.orders.filter(o=>o.userId===userId).map(o=>({stop:o.stop,take:o.take,id:o.id,symbol:o.symbol,side:o.side,price:o.price,remaining:o.remaining,createdAt:o.createdAt}))}:null,leaderboard};}
+ async publicRoom(room:Room,userId:string){const p=room.players[userId];for(const player of Object.values(room.players)){player.avgCost??=Object.fromEntries(Object.entries(player.holdings).map(([sym])=>[sym,room.coins.find(c=>c.symbol===sym)?.price||0]));player.realizedPnl??=0;}const leaderboard=table(room);return {archiveFull:room.archiveFull,flows:(room.flows||[]).map(f=>({...f,text:f.text.replace("익명 초대형 고래","AI 심해 대왕고래")})),agents:Object.keys(room.bots||{}).length,revision:room.revision,awards:room.status==="finished"?awards(leaderboard):[],regime:room.regime,quotes:room.status==="running"?room.quotes?.filter(o=>o.remaining>1e-10).map(({symbol,price,side,remaining})=>({symbol,price,side,remaining})):[],code:room.code,hostId:room.operator===room.hostId&&userId!==room.operator?"":room.hostId,operator:room.operator===userId,status:room.status,deleteAt:room.deleteAt,stopped:room.stopped,createdAt:room.createdAt,startedAt:room.startedAt,endsAt:room.endsAt,history:room.history.slice(-240),events:room.events,books:room.status==="running"?room.coins.map(c=>visibleBook(room,c)):[],coins:room.coins.map(({pool,futuresDepth,...c})=>({...c,sector:Object.keys(sectors).find(k=>sectors[k].includes(c.symbol))||(["DOGE","SHIB","PEPE"].includes(c.symbol)?"밈":"기본 자산"),warning:room.review===c.symbol&&(room.tick||0)%32>=23,open:c.open??c.price,high:c.high??c.price,low:c.low??c.price,volume:c.volume||0,tickTrades:c.tickTrades||0})),settings:{...room.settings,maxLeverage:100,maxPlayers:room.publicMarket?30:capacity(room.settings.maxPlayers)},players:members(room).map(x=>({username:x.username,joinedAt:x.joinedAt,trades:x.trades})),marketSummary:{totalVolume:room.coins.reduce((sum,c)=>sum+(c.volume||0)+(c.activity?.[5]||0),0),activeAssets:room.coins.filter(c=>(c.volume||0)>0).length,advancers:room.coins.filter(c=>c.change>0).length,decliners:room.coins.filter(c=>c.change<0).length,marketChange:room.coins.reduce((sum,c)=>sum+c.change,0)/Math.max(1,room.coins.length)*100},orders:room.orders.filter(o=>!o.stop&&!o.take&&o.price>0).map(o=>({id:o.id,symbol:o.symbol,side:o.side,price:o.price,remaining:o.remaining,createdAt:o.createdAt})),fills:room.fills.slice(0,30).map(f=>f.userId===room.operator?{...tape(f),username:"AI 심해 대왕고래"}:tape(f)),me:p?{out:!!p.out,retries:p.retries||0,fees:p.fees||0,positions:groupedPositions(p,room.coins),settlements:p.settlements||[],cash:p.cash,contracts:(room.contracts||[]).filter(o=>o.owner===userId),availableCash:Math.max(0,p.cash-reservedContracts(room,userId)-room.orders.filter(o=>o.userId===userId&&o.side==="buy").reduce((sum,o)=>sum+o.price*o.remaining*(1+rate(room)),0)),availableHoldings:Object.fromEntries(Object.entries(p.holdings).map(([symbol,qty])=>[symbol,Math.max(0,qty-room.orders.filter(o=>o.userId===userId&&o.side==="sell"&&o.symbol===symbol).reduce((sum,o)=>sum+o.remaining,0))])),holdings:p.holdings,avgCost:p.avgCost||{},performanceHistory:[{t:Math.max(p.joinedAt,room.startedAt),value:room.settings.startingCash},...(room.playerHistory||[]).filter(x=>x.t>=Math.max(p.joinedAt,room.startedAt)).map(x=>({t:x.t,value:x.values[userId]??room.settings.startingCash})),{t:room.status==="finished"?(room.history.at(-1)?.t||Date.now()):Date.now(),value:equity(p,room.coins)}],realizedPnl:p.realizedPnl||0,unrealizedPnl:Object.entries(p.holdings).reduce((s,[sym,q])=>s+q*((room.coins.find(c=>c.symbol===sym)?.price||0)-(p.avgCost?.[sym]||0)),0)+marked(p,room.coins).reduce((sum,m)=>sum+m.pnl,0),fillCount:(room.playerFills?.[userId]||room.fills.filter(f=>f.userId===userId)).length,recentFills:(room.playerFills?.[userId]||room.fills.filter(f=>f.userId===userId)).slice(0,20).map(f=>({symbol:f.symbol,side:f.side,price:f.price,quantity:f.quantity,total:f.total,at:f.at})),trades:p.trades,total:equity(p,room.coins),orders:room.orders.filter(o=>o.userId===userId).map(o=>({stop:o.stop,take:o.take,id:o.id,symbol:o.symbol,side:o.side,price:o.price,remaining:o.remaining,createdAt:o.createdAt}))}:null,leaderboard};}
 }
 

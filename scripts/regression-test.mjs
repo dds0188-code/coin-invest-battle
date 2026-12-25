@@ -679,3 +679,59 @@ console.log("PASS: 100k/1m margin x 2/20/100, multi-level full closes, spot dept
  assert.equal(mixed.fills[0].source,"유저");assert.equal(mixed.fills.length,2);
  console.log("PASS: user spot, user cross, AI counterparty and futures totals");
 }
+
+// Real SQLite, isolated DO storage, no timers or real account data.
+{
+ const {DatabaseSync}=await import("node:sqlite");
+ const db=new DatabaseSync(":memory:"),mem=new Storage();
+ mem.sql={
+  get databaseSize(){return db.prepare("PRAGMA page_count").get().page_count*4096},
+  exec(sql,...params){return db.prepare(sql).all(...params.map(x=>x instanceof ArrayBuffer?new Uint8Array(x):x)).map(row=>({...row,data:row.data?.slice().buffer}))}
+ };
+ const market=new GameRoom({storage:mem},{});
+ const call=async (api,action,body={})=>{
+  const res=await api.fetch(new Request("https://do/"+action,{method:"POST",body:JSON.stringify({identity:host,...body})}));
+  assert.equal(res.status,200,JSON.stringify(body));return res.json();
+ };
+ await call(market,"create",{settings:{duration:0},code:"BACAAA"});
+ const state=await mem.get("room"),base=Date.UTC(2026,0,1,14,30,0);
+ state.startedAt=base;state.history=[];state.bars={};state.coins=state.coins.slice(0,2);
+ const coin=state.coins[0],symbol=coin.symbol;
+ const times=[];
+ for(let n=0;n<4320;n++){
+  const t=base+n*1000+(n>=2300?3600000:0);
+  times.push(t);
+  coin.price=100+n%19;coin.volume=n*10;coin.spotUnits=n/2;
+  sample(state,t);
+  if(state.blocks?.length)await market.persist(state);
+ }
+ await market.persist(state);
+ assert.ok(state.history.length<=240&&state.bars[symbol+"/1"].length<=20);
+ assert.equal(state.blocks,undefined);
+ const restarted=new GameRoom({storage:mem},{});
+ for(const step of [1,5,15,60,180,300,600,1800,3600,86400]){
+  const expected=new Map(),offset=step===86400?32400000:0;
+  times.forEach((ms,n)=>{
+   const stamp=Math.floor((ms+offset)/(step*1000))*step*1000-offset,v=100+n%19;
+   const b=expected.get(stamp)||[stamp,v,v,v,v,0,0];
+   b[2]=Math.max(v,b[2]);b[3]=Math.min(v,b[3]);b[4]=v;if(n){b[5]+=10;b[6]+=.5}
+   expected.set(stamp,b);
+  });
+  let before=Number.MAX_SAFE_INTEGER;
+  const seen=[];
+  for(let i=0;i<60;i++){
+   const page=await call(restarted,"state",{chart:symbol+"/s"+step,before});
+   assert.ok(page.bars.length<=96);
+   seen.unshift(...page.bars);
+   if(!page.more)break;
+   assert.ok(page.bars[0][0]<before);before=page.bars[0][0];
+  }
+  assert.equal(seen.length,expected.size,"count "+step);
+  for(const b of seen)assert.deepEqual(b,expected.get(b[0]));
+  assert.equal(new Set(seen.map(b=>b[0])).size,seen.length);
+ }
+ console.log("PASS: archived all intervals, SQLite reload, KST, idle gap, cursor boundaries",db.prepare("select count(*) blocks,sum(length(data)+length(offsets)) bytes from candle_log").get());
+ await call(restarted,"reset");
+ assert.equal(db.prepare("select count(*) n from sqlite_master where name='candle_log'").get().n,0);
+ db.close();
+}
