@@ -658,6 +658,30 @@ console.log("PASS: 100k/1m margin x 2/20/100, multi-level full closes, spot dept
   assert.ok(out.room.flows.some(f=>f.text.includes("대량 매도")));assert.ok(out.room.flows.some(f=>f.text.includes("대량 매수")));
   const final=await mem.get("room");assert.equal(final.audit.length,3);assert.equal(final.players[owner.userId].cash,state.players[owner.userId].cash);
   assert.equal(final.players[peer.userId].cash,state.players[peer.userId].cash);assert.equal(final.players[peer.userId].holdings[symbol],.001);
+  const control=(kind,version,extra={},token="owner")=>apiCall("/operate",token,{control:true,confirm:true,round,version,kind,requestId:"control-"+version,target:peer.userId,attempt:0,symbol,amount:5000,...extra});
+  assert.equal((await control("cash",0,{identity:owner},"peer")).status,403);
+  assert.ok((await control("cash",0)).ok);
+  assert.equal((await control("cash",0)).status,409);
+  const granted=(await mem.get("room")).players[peer.userId];
+  assert.equal(granted.cash,final.players[peer.userId].cash+5000);assert.equal(granted.adjustment,5000);
+  assert.equal((await control("cash",1,{amount:-1e12})).status,400);
+  assert.equal((await control("bankruptcy",1)).status,409);
+  assert.equal((await control("delist",1,{minutes:1})).status,400);
+  assert.equal((await control("notice",1,{text:"<script>",amount:.06})).status,400);
+  assert.ok((await control("notice",1,{text:"시험 공시",amount:.06})).ok);
+  assert.ok((await control("list",2,{symbol:inv.candidates[0],minutes:1})).ok);
+  const plans=(await mem.get("room")).plans;
+  assert.equal(plans[0].at-plans[0].announced,60000);
+  assert.ok((await control("cancelPlan",3,{plan:plans[0].id})).ok);
+  assert.ok((await control("delist",4,{minutes:2,symbol:"DOGE"})).ok);
+  const managed=await mem.get("room");
+  assert.equal(managed.plans.length,1);assert.equal(managed.plans[0].kind,"delist");
+  const ordinary=await (await apiCall("","peer")).json();
+  assert.equal(ordinary.room.audit,undefined);assert.ok(ordinary.room.events.some(x=>x.text.includes("시험 공시")));
+  managed.players[peer.userId].cash=1;managed.players[peer.userId].holdings={};await mem.put("room",managed);
+  assert.ok((await control("bankruptcy",5)).ok);
+  assert.equal((await mem.get("room")).players[peer.userId].out,true);
+  assert.equal((await control("bankruptcy",6)).status,409);
  }
  console.log("PASS: operator access, 30-seat public and private host, inventory isolation, real sweeps, anonymous flow, mark liquidation and audit");
 }

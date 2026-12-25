@@ -207,7 +207,7 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 #operatorPanel .row{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}
 #operatorPanel button{flex:1;white-space:nowrap}
 #operatorPanel output{display:block;line-height:1.6;color:#9ad9ff}
-#inventoryRows article{padding:14px 0;line-height:1.8;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#inventoryRows select,#inventoryRows input{min-width:0;max-width:100%;min-height:40px}#inventoryRows details{padding:12px 0}#inventoryRows summary{cursor:pointer;color:#8ed5ff}#inventoryRows .row{flex-wrap:wrap;margin:8px 0}#inventoryRows article{padding:14px 0;line-height:1.8;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 #turnover{font-size:12px;line-height:1.55;font-variant-numeric:tabular-nums;margin:6px 0;color:#b7c9df}
 #turnover div{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
 #turnover b,#coins .userVol{color:#89caff}
@@ -1053,11 +1053,52 @@ async function inventory(){
  try{
   const d=await api("/rooms/"+code+"/inventory","POST",{});
   if(code!==roomCode||!room?.operator)return;
-  box.innerHTML=esc(code)+" · "+new Date(d.at).toLocaleTimeString("ko-KR")+" · "+d.rows.length+"명"+d.rows.map(p=>"<article><b>"+esc(p.username)+"</b>"+[
+  box.innerHTML=esc(code)+" · "+new Date(d.at).toLocaleTimeString("ko-KR")+" · "+d.rows.length+"명"+'<div id="controlBox"></div>'+d.rows.map((p,i)=>"<article><b>"+esc(p.username)+"</b>"+[
+   "현금 "+money(p.cash)+" · 순자산 "+money(p.equity)+" · 미체결 "+p.pending+"건 · 운영 조정 "+signedMoney(p.adjustment),
+   p.out?"파산":'<button data-subject="'+i+'">이 참가자 관리</button>',
    ...p.spot.map(x=>"현물 "+esc(x.symbol)+" · "+fmtUnits(x.q)+"개 · 평균 "+(x.avg==null?"—":money(x.avg))+" · 평가 "+money(x.value)),
    ...p.futures.map(x=>esc(x.symbol)+(x.side==="long"?" 롱 ":" 숏 ")+Number(x.leverage.toFixed(3))+"× · "+fmtUnits(x.quantity)+"개 · 증거금 "+money(x.margin)+" · 평가손익 "+signedMoney(x.pnl)),
    ...(!p.spot.length&&!p.futures.length?["보유 없음"]:[])
   ].map(t=>"<div>"+t+"</div>").join("")+"</article>").join("");
+  const panel=$("controlBox"),symbols=room.coins.map(c=>c.symbol);
+  const options=a=>a.map(x=>'<option>'+esc(x)+'</option>').join("");
+  const labels={cash:"현금 조정",bankruptcy:"파산 대행",notice:"공시",list:"상장 예약",delist:"상폐 예약",cancelPlan:"일정 취소",buy:"매수",sell:"매도",shift:"시세 변경"};
+  panel.innerHTML=`<details open><summary>거래소 운영 · ${esc(code)}</summary>
+   <div class="row"><select id="subject">${d.rows.map((p,i)=>'<option value="'+i+'" '+(p.out?'disabled':'')+'>'+esc(p.username)+'</option>').join("")}</select>
+   <input type="number" step="1" id="grant" placeholder="원 단위 (+지급 / -차감)">
+   <button data-op="cash">현금 조정</button><button data-op="bankruptcy">파산 대행</button></div>
+   <small>조정액은 순위에서 제외 · 파산은 순자산 10% 미만만 가능</small>
+   <div class="row"><select id="bulletinCoin">${options(symbols)}</select><select id="tone"><option value="0">안내</option><option value=".01">호재</option><option value="-.01">악재</option><option value=".06">중요 호재</option><option value="-.06">중요 악재</option></select>
+   <input id="bulletin" maxlength="120" placeholder="모의 공시 내용"><button data-op="notice">공시 등록</button></div>
+   <div class="row"><label>지금부터 <input id="delayMin" type="number" min="1" max="1440" value="5" style="width:80px">분 뒤 (유휴 시 연기)</label></div>
+   <div class="row"><select id="newCoin">${options(d.candidates)}</select><button data-op="list">상장 예약</button>
+   <select id="removeCoin">${options(symbols.filter(x=>!["BTC","ETH","SOL"].includes(x)))}</select><button data-op="delist">상폐 예약</button></div>
+   ${d.plans.map((p,i)=>'<button data-op="cancelPlan" data-index="'+i+'">'+esc(p.symbol)+' '+labels[p.kind]+' 취소</button>').join("")}</details>
+   <details><summary>최근 운영 이력</summary>${d.audit.map(a=>'<div>'+new Date(a.at).toLocaleString("ko-KR")+' · '+esc(labels[a.kind])+' '+esc(a.symbol)+' '+esc(a.detail)+' '+a.before+' → '+a.after+'</div>').join("")}</details>`;
+  box.querySelectorAll("[data-subject]").forEach(btn=>btn.onclick=()=>{$("subject").value=btn.dataset.subject;panel.querySelector("details").open=true;panel.scrollIntoView({block:"center"})});
+  let submitting=false;
+  panel.onclick=async e=>{
+   const kind=e.target.dataset.op;if(!kind||submitting||roomCode!==code||!room?.operator)return;
+   const data={control:true,kind,round:d.round,version:d.version,requestId:crypto.randomUUID(),confirm:true};
+   let info="";
+   if(kind==="cash"||kind==="bankruptcy"){
+    const p=d.rows[$("subject").value];if(!p||p.out)return alert("참가자를 선택하세요.");
+    data.target=p.target;data.attempt=p.attempt;data.amount=Number($("grant").value);
+    info=p.username+" · "+(kind==="cash"?signedMoney(data.amount)+" (현재 "+money(p.cash)+")":"주문·포지션·보유 자산 전부 정리 후 파산");
+   }else if(kind==="notice"){
+    data.symbol=$("bulletinCoin").value;data.amount=Number($("tone").value);data.text=$("bulletin").value;
+    info=data.symbol+" · "+$("tone").selectedOptions[0].text+" · "+data.text;
+   }else if(kind==="cancelPlan"){
+    const plan=d.plans[e.target.dataset.index];data.plan=plan.id;info=plan.symbol+" "+labels[plan.kind];
+   }else{
+    data.symbol=$(kind==="list"?"newCoin":"removeCoin").value;data.minutes=Number($("delayMin").value);
+    info=data.symbol+" · "+data.minutes+"분 뒤"+(kind==="delist"?" 주문 취소 및 전량 정산":"");
+   }
+   if(!confirm(code+" · "+labels[kind]+" · "+info+" 진행할까요?"))return;
+   submitting=true;
+   try{await api("/rooms/"+code+"/operate","POST",data);if(roomCode===code){await refresh();if($("game").dataset.view==="inventory")await inventory()}}
+   catch(err){alert(err.message)}finally{submitting=false}
+  };
  }catch(e){box.textContent=e.message}
 }
 $("inventoryReload").onclick=inventory;
@@ -1074,7 +1115,7 @@ $("whaleUp").onclick=()=>operate("shift");$("whaleDown").onclick=()=>operate("sh
 function render(){if(!room)return;announcements();
  $("game").dataset.operator=room.operator?"yes":"no";
  if(room.operator&&!$("inventoryTab")){
-  const tab=document.createElement("button");tab.id="inventoryTab";tab.dataset.page="inventory";tab.textContent="보유 현황";
+  const tab=document.createElement("button");tab.id="inventoryTab";tab.dataset.page="inventory";tab.textContent="보유 현황·운영";
   tab.onclick=()=>view("inventory");$("views").append(tab);
  }
  if(room.operator){
