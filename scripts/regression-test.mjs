@@ -291,7 +291,7 @@ assert.deepEqual(await play(0,"state",cursor),{unchanged:true});
 await play(5,"state",cursor,403);
 await Promise.all([0,1,2,3,4].map(i=>play(i,"trade",{...buyOnce,round:before.startedAt})));
 const delta=await play(0,"state",cursor);
-assert.equal(delta.append,true);assert.deepEqual(delta.room.history,[]);
+assert.equal(delta.append,true);assert.equal(delta.room.history.length,5);
 let testSymbol;for(let tick=1;tick<=32;tick++){
  await arena.alarm();
  if(tick===5){const saved=await stressStorage.get("room");testSymbol=saved.listing;saved.review=testSymbol;await stressStorage.put("room",saved);
@@ -307,7 +307,7 @@ assert.equal(after.leaderboard.length,47);assert.equal(after.me.positions.length
 assert.equal(after.me.holdings[testSymbol],undefined);assert.equal(after.me.orders.length,0);
 assert.equal(after.me.settlements.filter(x=>x.reason==="상장 폐지").length,1);
 const last=await play(1,"state",cursor);
-assert.equal(last.append,true);assert.equal(last.room.history.length,32);
+assert.equal(last.append,true);assert.equal(last.room.history.length,38);
 assert.ok(Math.abs(after.me.total-after.settings.startingCash-after.me.realizedPnl-after.me.unrealizedPnl)<.001);
 await play(0,"finish");await play(0,"reset");
 assert.equal((await play(0,"state",cursor)).append,undefined);
@@ -546,3 +546,53 @@ const emptyVenue={players:{},orders:[],status:"waiting",createdAt:Date.now()-600
 assert.equal(securityRoom.canRemove(emptyVenue),true);
 assert.equal(securityRoom.canRemove({...emptyVenue,publicMarket:true}),false);
 assert.equal(securityRoom.canRemove({...emptyVenue,players:{a:{cash:100,trades:1}}}),false);
+
+// A small AI ticket must not cap the whole futures book. Verify actual debit and reduce-only settlement.
+for(const margin of [100000,1000000])for(const leverage of [2,20,100]){
+ const ledger=new Storage(),market=new GameRoom({storage:ledger},{});
+ const send=async(path,args)=>{
+  const res=await market.fetch(new Request("https://do/"+path,{method:"POST",body:JSON.stringify({identity:host,...args})}));
+  assert.equal(res.status,200);
+  return res.json();
+ };
+ await send("create",{code:"EAC001",settings:{allowFutures:true,feeBps:10,startingCash:10000000}});
+ const state=await ledger.get("room");
+ const symbol=leverage===100?"SHIB":"XRP",asset=state.coins.find(c=>c.symbol===symbol);
+ state.quotes=["buy","sell"].map(side=>({side,symbol,price:asset.price,remaining:3500/asset.price}));
+ await ledger.put("room",state);
+ const opened=await send("futures",{...open,symbol,margin,leverage});
+ const pos=opened.room.me.positions[0];
+ assert.equal(opened.remaining,0);
+ assert.equal(pos.margin,margin);
+ assert.equal(pos.notional,margin*leverage);
+ assert.equal(opened.room.me.cash,10000000-margin-margin*leverage*.001);
+ const done=await send("futures",{action:"close",fraction:1,id:pos.id});
+ assert.equal(done.remaining,0);
+ assert.equal(done.room.me.positions.length,0);
+ assert.equal(done.room.me.settlements.length,1);
+ const summary=done.room.me.settlements[0];
+ assert.ok(summary.levels>1);
+ assert.ok(Math.abs(summary.quantity-pos.quantity)<1e-6);
+ assert.ok(Math.abs(done.room.me.cash-10000000-done.room.me.realizedPnl)<1e-6);
+}
+const ladderStore=new Storage(), ladderRoom=new GameRoom({storage:ladderStore},{});
+const ladderCall=async(path,args)=>{
+ const response=await ladderRoom.fetch(new Request("https://do/"+path,{method:"POST",body:JSON.stringify({identity:host,...args})}));
+ assert.equal(response.status,200);
+ return (await response.json()).room;
+};
+await ladderCall("create",{code:"EAC002",settings:{allowFutures:true}});
+const ladderState=await ladderStore.get("room");
+ladderState.quotes=[];
+const thin=ladderState.coins.find(c=>c.symbol==="SHIB");
+ladderState.players.host.holdings.SHIB=2000000/thin.price;
+await ladderStore.put("room",ladderState);
+const entered=await ladderCall("futures",{...open,symbol:"SHIB",leverage:100});
+const sold=await ladderCall("trade",{side:"sell",symbol:"SHIB",quantity:1800000/thin.price});
+const lastShib=sold.coins.find(c=>c.symbol==="SHIB");
+assert.ok(lastShib.price<thin.price*.96);
+assert.equal(lastShib.price,sold.history.at(-1).prices.SHIB);
+assert.equal(sold.me.positions.length,0);
+assert.equal(sold.me.settlements[0].reason,"강제 청산");
+assert.ok(sold.books.find(b=>b.symbol==="SHIB").spot.length<entered.books.find(b=>b.symbol==="SHIB").spot.length);
+console.log("PASS: 100k/1m margin x 2/20/100, multi-level full closes, spot depth and liquidation");
