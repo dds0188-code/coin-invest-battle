@@ -355,6 +355,25 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 #policyDialog .row{margin-top:15px}
 #acceptPolicy{flex:1}
 @media(max-width:800px){#publicCard{display:block}#publicCard>div:last-child{margin-top:14px}#publicJoin{flex:1;min-height:46px}}
+
+#game .positionRow{container-type:inline-size;gap:10px;padding:14px 0;font-variant-numeric:tabular-nums}
+#game .positionRow .cardTop{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px}
+#game .positionRow .ticker{font-size:17px;color:#eef5ff;font-weight:750;min-height:36px;white-space:normal}
+.positionRow .ticker span{display:block;font-size:12px;margin-top:3px}
+.cardGain{text-align:right;font-size:13px;line-height:1.35}
+.cardGain strong{display:block;font-size:21px;letter-spacing:-.5px}
+.cardGain em{font-size:11px;color:#acbbd1;font-style:normal;margin-right:5px}
+.cardStats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+.cardStats div{display:grid;gap:3px;text-align:right}
+.cardStats div:nth-child(odd){text-align:left}
+.cardStats span{color:#aabbd3;font-size:12px}
+.cardStats b{font-size:14px;font-weight:600;color:#f0f5ff;overflow-wrap:anywhere}
+#game .positionRow .row{gap:5px;max-width:none}
+#game .positionRow .row button{padding:6px 2px;min-height:36px;font-size:12px;border-radius:7px}
+#game .positionRow .row button:first-child{color:#99caff;background:#142f50}
+#game .positionRow .extra{padding:0;background:none;border:0;margin:0}
+#game .positionRow .extra summary{font-size:12px;cursor:pointer;color:#b2c9e5;min-height:26px;padding:4px 0}
+@container (min-width:520px){.cardStats{grid-template-columns:repeat(3,minmax(0,1fr))}.cardStats div:nth-child(n){text-align:left}}
 </style></head><body><main class="wrap">
 <header class="top"><div class="brand">COIN<span>⚡</span>BATTLE <small class="muted">가상 투자 리그</small></div><div id="userbar" class="row hidden"><span id="who" class="pill"></span><button id="logout">로그아웃</button></div></header>
 <section id="auth" class="panel auth"><h1>시장에 입장하세요</h1><p class="muted">계정을 만들고 친구들과 가상 투자 실력을 겨뤄보세요.</p><div class="field"><label for="username">아이디</label><input id="username" autocomplete="username" placeholder="영문/숫자/_ 3~20자"></div><div class="field"><label for="password">비밀번호</label><input id="password" type="password" autocomplete="current-password" placeholder="8자 이상"></div><div class="row"><button class="primary" id="login">로그인</button><button id="register">회원가입</button></div><details><summary>비밀번호 재설정</summary><p>위에 아이디를 입력하고 관리자에게 받은 10분 유효 코드를 사용하세요. 변경하면 모든 기존 로그인 세션이 만료됩니다.</p>
@@ -581,7 +600,10 @@ function connectFeed(){
   let value=me.cash;
   for(const [s,q] of Object.entries(me.holdings))value+=q*(point.prices[s]||0);
   for(const pos of me.positions||[]){
-   pos.price=point.prices[pos.symbol];pos.maintenance=pos.price*pos.quantity*.001;pos.pnl=Math.max(-pos.margin,pos.margin*pos.leverage*(pos.side==="long"?1:-1)*(pos.price/pos.entry-1));value+=pos.margin+pos.pnl;
+   pos.price=point.prices[pos.symbol];pos.maintenance=pos.price*pos.quantity*.001;
+   const dir=pos.side==="long"?1:-1;
+   pos.pnl=(pos.levels?.length?pos.levels:[pos]).reduce((sum,l)=>sum+(dir*(pos.price-l.liquidation)<=0?-l.margin:Math.max(-l.margin,l.margin*l.leverage*dir*(pos.price/l.entry-1))),0);
+   value+=pos.margin+pos.pnl;
   }
   me.total=value;me.unrealizedPnl=value-room.settings.startingCash-me.realizedPnl;
   priceHeader();updateBreadth();marketInfo();drawChart();renderTape();renderBook();
@@ -593,6 +615,7 @@ function connectFeed(){
    if(c){row.cells[3].innerHTML=volumeCell(c);row.cells[1].textContent=money(c.price).slice(0,-1);row.cells[2].textContent=(c.change*100).toFixed(2)+"%";row.cells[2].className=pnlClass(c.change)}
   });
   updateOrder();
+  renderSpotCards(me);
   if(futuresMode||me.positions?.length)renderDerivatives();
  };
 }
@@ -822,6 +845,38 @@ function exitQuote(p){
 function receiptText(x){
  return x?.credit==null?"":"평균 "+money(x.price)+" · 반환 증거금 "+money(x.released)+" · 종료 수수료 "+money(x.cost)+" · 실현 "+signedMoney(x.profit)+" (진입비 제외) · 입금 "+money(x.credit)+" · 잔여 "+fmtUnits(x.left)+"개";
 }
+function gainBlock(n,base){
+ const pct=base?(n>0?"+":"")+(100*n/base).toFixed(2)+"%":"—";
+ return `<div class="cardGain ${n?pnlClass(n):""}"><strong>${pct}</strong><em>평가손익</em>${signedMoney(n)}</div>`;
+}
+function cardStats(rows){
+ return '<div class="cardStats">'+rows.map(([label,value])=>'<div><span>'+label+'</span><b>'+value+'</b></div>').join("")+'</div>';
+}
+// Preserve focused trade controls and expanded details across feed and snapshot updates.
+function syncCards(id,html){
+ const host=$(id);
+ if(!host.childElementCount||!host.querySelector(".positionRow")){host.innerHTML=html;return}
+ const next=document.createElement("template");next.innerHTML=html;
+ const rows=[...next.content.children];
+ const keys=node=>[...node.querySelectorAll("button")].map(b=>b.outerHTML).join("");
+ if(rows.length!==host.children.length||rows.some((row,i)=>keys(row)!==keys(host.children[i]))){host.innerHTML=html;return}
+ rows.forEach((row,i)=>{
+  for(const sel of [".cardGain",".cardStats",".quoteBody"]){
+   const a=host.children[i].querySelector(sel),b=row.querySelector(sel);
+   if(a&&b&&a.outerHTML!==b.outerHTML)a.replaceWith(b);
+  }
+ });
+}
+function renderSpotCards(me){
+const holdingRows=Object.entries(me.holdings||{}).filter(x=>x[1]>0).map(([s,q])=>{const c=room.coins.find(x=>x.symbol===s),avg=me.avgCost?.[s]||0,current=c?.price||0,pnl=(current-avg)*q;return {s,q,avg,current,pnl,value:current*q};});
+ const cards=holdingRows.map(x=>`<div class="positionRow">
+ <div class="cardTop"><button class="ticker" data-asset="${x.s}" data-action="chart">${x.s} ›</button>${gainBlock(x.pnl,x.avg*x.q)}</div>
+ ${cardStats([["매수평균가",money(x.avg)],["현재가",money(x.current)],["매수금액",money(x.avg*x.q)],["평가액",money(x.value)],["보유수량",fmtUnits(x.q)+"개"]])}
+<div class="row">${[["buy","추가 매수"],["half","50% 매도"],["all","전량 매도"]].map(([action,label])=>`<button data-asset="${x.s}" data-action="${action}">${label}</button>`).join("")}</div></div>`).join("")||'<span class="muted">보유 자산이 없습니다.</span>';
+syncCards("holdingsDetail",cards);
+document.querySelectorAll("[data-asset]").forEach(b=>b.onclick=()=>focusOrder(b.dataset.asset,b.dataset.action));
+return holdingRows;
+}
 function renderDerivatives(){
  const enabled=room.settings.allowFutures===true;
  futuresMode=enabled&&futuresMode;
@@ -873,13 +928,13 @@ function renderDerivatives(){
  $("openLong").disabled=$("openShort").disabled=locked||!Number.isInteger(leverage)||leverage<Number($("leverage").min)||leverage>ceiling||margin<1||margin*(1+leverage*(room.settings.feeBps||0)/10000)>room.me.availableCash;
  $("pendingFutures").innerHTML=(room.me.contracts||[]).map(o=>`<div>${esc(o.symbol)} ${o.side==="long"?"롱":"숏"} ${o.close?"종료":"진입"} · ${money(o.limit)} · 잔여 ${o.close?o.remaining.toFixed(8):money(o.remaining)} <button data-cancel-contract="${esc(o.id)}">취소</button></div>`).join("");
  document.querySelectorAll("[data-cancel-contract]").forEach(b=>b.onclick=()=>mutate("futures",{action:"cancel",id:b.dataset.cancelContract},"선물 주문 취소"));
- $("positions").innerHTML=(room.me.positions||[]).map(p=>`<div class="positionRow">
- <div class="listrow"><button class="ticker" data-position="${p.symbol}">${p.symbol} · ${p.side==="long"?"롱":"숏"} ›</button><b class="${pnlClass(p.pnl)}">${signedMoney(p.pnl)} (${(100*p.pnl/p.margin).toFixed(2)}%)</b></div>
- <small>유효 배율 ${+p.leverage.toFixed(3)}× · 증거금 ${money(p.margin)} · 진입 ${money(p.entry)}<br>기준가 ${money(p.price)} · 유지증거금 ${money(p.maintenance)} · ${p.lots>1?"개별 청산가":"청산 "+money(p.liquidation)}<br>수량 ${Number(p.quantity?.toPrecision(6))} · 명목 ${money(p.notional)}<br>${(p.levels||[]).filter(l=>p.lots>1||l.stop||l.take).map(l=>"손절 "+(l.stop||"—")+" · 익절 "+(l.take||"—")+(p.lots>1?" · 청산 "+money(l.liquidation):"")).join("<br>")}</small>
- <small class="exitQuote">${exitQuote(p)}</small>
+ syncCards("positions",(room.me.positions||[]).map(p=>`<div class="positionRow">
+ <div class="cardTop"><button class="ticker" data-position="${p.symbol}">${p.symbol} ›<span class="${p.side==="long"?"up":"down"}">${p.side==="long"?"롱":"숏"} · 유효 ${+p.leverage.toFixed(3)}×</span></button>${gainBlock(p.pnl,p.margin)}</div>
+ ${cardStats([["진입 평단",money(p.entry)],["기준가",money(p.price)],["증거금",money(p.margin)],["진입 명목액",money(p.notional)],["청산가",p.lots>1?"개별 · 상세 보기":money(p.liquidation)],["수량",fmtUnits(p.quantity)+"개"]])}
+ <details class="extra"><summary>예상 종료 비용·손익 / 보호 주문</summary><div class="quoteBody"><small>유지증거금 ${money(p.maintenance)}<br>${(p.levels||[]).filter(l=>p.lots>1||l.stop||l.take).map(l=>"손절 "+(l.stop||"—")+" · 익절 "+(l.take||"—")+(p.lots>1?" · 청산 "+money(l.liquidation):"")).join("<br>")}</small><small class="exitQuote">${exitQuote(p)}</small></div></details>
  <div class="row closeActions"><button data-add="${p.symbol}" data-dir="${p.side}">추가 진입</button>${[25,50,100].map(n=>`<button aria-label="시장가 ${n===100?"전체":n+"%"} 종료" data-close="${p.id}" data-percent="${n}" ${locked?"disabled":""}>${n===100?"전체 종료":n+"%"}</button>`).join("")}</div>
  ${futuresMode&&selected===p.symbol&&+$("futureLimit").value>0?[25,50,100].map(n=>`<button class="limitExit" data-limit-exit="${p.id}" data-share="${n}" ${locked?"disabled":""}>지정가 ${n}% 종료 · ${money(+$("futureLimit").value)}</button>`).join(""):""}
- </div>`).join("")||"열린 포지션이 없습니다.";
+ </div>`).join("")||"열린 포지션이 없습니다.");
  document.querySelectorAll("[data-position]").forEach(b=>b.onclick=()=>selectAsset(b.dataset.position,true));
  document.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>{selectAsset(b.dataset.add,true);deskTab("tradepanel");$("margin").focus()});
  document.querySelectorAll("[data-close]").forEach(btn=>btn.onclick=()=>mutate("futures",{action:"close",id:btn.dataset.close,fraction:Number(btn.dataset.percent)/100},contractMessage));
@@ -1138,13 +1193,7 @@ marketInfo();
 
 const query=($("coinsearch").value||"").trim().toLowerCase(),sort=$("coinsort").value;let listed=room.coins.filter(c=>c.symbol.toLowerCase().includes(query)||c.name.toLowerCase().includes(query));if(sort==="favorites"){const saved=watches();listed=listed.filter(c=>saved[c.symbol]?.favorite)}else if(sort==="units")listed.sort((a,b)=>(b.spotUnits||0)-(a.spotUnits||0));else if(sort==="turnover")listed.sort((a,b)=>turnover(b)-turnover(a));else if(sort==="price-desc")listed.sort((a,b)=>b.price-a.price);else if(sort==="price-asc")listed.sort((a,b)=>a.price-b.price);else if(sort==="change-desc")listed.sort((a,b)=>b.change-a.change);else if(sort==="change-asc")listed.sort((a,b)=>a.change-b.change);$("coins").innerHTML=listed.map(c=>'<tr data-symbol="'+c.symbol+'" class="'+(c.symbol===selected?"selected":"")+'"><td><b>'+c.symbol+'</b><small style="color:#f3bf62"> '+marketRisks(c)+'</small><br><small class="muted">'+c.name+'</small></td><td>'+money(c.price).slice(0,-1)+'</td><td class="'+(c.change>=0?"up":"down")+'">'+(c.change>=0?"+":"")+(c.change*100).toFixed(2)+'%</td><td>'+volumeCell(c)+'</td></tr>').join("")||'<tr><td colspan="4" class="muted">검색 결과가 없습니다.</td></tr>';
 document.querySelectorAll("#coins tr[data-symbol]").forEach(tr=>tr.onclick=()=>{if(busy)return;view("trade");resetStops();$("futureLimit").value="";selected=tr.dataset.symbol;const chosen=room.coins.find(x=>x.symbol===selected);if(chosen)$("limitprice").value=String(chosen.price);render()});const c=room.coins.find(x=>x.symbol===selected);if(c){$("selectedname").textContent=c.symbol+" · "+c.name;$("selectedMarketStats").innerHTML=[["시가",c.open??c.price],["고가",c.high??c.price],["저가",c.low??c.price],["전체 거래대금",turnover(c)]].map(([label,value])=>'<div class="metric-card"><span class="muted">'+label+'</span><b>'+money(value)+'</b></div>').join("");}
-const holdingRows=Object.entries(me.holdings||{}).filter(x=>x[1]>0).map(([s,q])=>{const c=room.coins.find(x=>x.symbol===s),avg=me.avgCost?.[s]||0,current=c?.price||0,pnl=(current-avg)*q;return {s,q,avg,current,pnl,value:current*q};});const cards=holdingRows.map(x=>`<div class="positionRow">
-<div class="listrow"><button class="ticker" data-asset="${x.s}" data-action="chart">${x.s} ›</button><b>${money(x.value)}</b></div>
-<small class="muted">${fmtUnits(x.q)}개 · 평균 ${money(x.avg)} · 현재 ${money(x.current)}</small>
-<b class="holding-pnl ${pnlClass(x.pnl)}">${signedMoney(x.pnl)} · ${(x.avg?(x.current/x.avg-1)*100:0).toFixed(2)}%</b>
-<div class="row">${[["buy","추가 매수"],["half","50% 매도"],["all","전량 매도"]].map(([action,label])=>`<button data-asset="${x.s}" data-action="${action}">${label}</button>`).join("")}</div></div>`).join("")||'<span class="muted">보유 자산이 없습니다.</span>';
-$("holdingsDetail").innerHTML=cards;
-document.querySelectorAll("[data-asset]").forEach(b=>b.onclick=()=>focusOrder(b.dataset.asset,b.dataset.action));
+const holdingRows=renderSpotCards(me);
 const holdingsValue=holdingRows.reduce((sum,x)=>sum+x.value,0);$("allocation").innerHTML=holdingRows.slice().sort((a,b)=>b.value-a.value).map(x=>{const ratio=holdingsValue?x.value/holdingsValue*100:0;return '<div><div class="listrow"><span>'+x.s+'</span><b>'+ratio.toFixed(1)+'% · '+money(x.value)+'</b></div><div class="allocation-track"><div class="allocation-fill" style="width:'+ratio+'%"></div></div></div>';}).join("")||'<span class="muted">보유 자산이 없습니다.</span>';
 $("newsFilter").onchange=render;$("news").innerHTML=(($("newsFilter").value==="flow"?room.flows:room.events)||[]).slice(0,20).map(e=>'<div class="listrow"><span><b class="'+(e.sentiment==="positive"?"up":"down")+'">'+(!e.impact?"안내":e.sentiment==="positive"?"호재":"악재")+'</b> · '+esc(e.text)+' <small class="muted">'+(e.impact?((e.impact>0?"+":"")+(e.impact*100).toFixed(1)+"% 충격"):"")+'</small></span><small class="muted">'+new Date(e.t).toLocaleTimeString("ko-KR")+'</small></div>').join("")||'<span class="muted">아직 발생한 시장 뉴스가 없습니다.</span>';
 const participants=room.players||[];$("playercount").textContent=participants.length+"/"+room.settings.maxPlayers+"명";
