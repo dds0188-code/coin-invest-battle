@@ -3,11 +3,11 @@ type Account = {version?:number;observed?:number;lastSeen?:number; id:string; us
 type Session = {version?:number; userId:string; expiresAt:number };
 type RoomVisit = { code:string; isHost:boolean; startingCash:number; duration:number; maxPlayers:number; visitedAt:number };
 type Identity = {admin?:boolean;userId:string;username:string};
-type Coin = { pool?:LimitOrder[]; spotUnits?:number; futuresDepth?:{price:number;side:string;remaining:number}[]; depth?:{buy:number;sell:number}; symbol:string; name:string; price:number; change:number; open?:number; high?:number; low?:number; volume?:number; tickTrades?:number };
+type Coin = { pool?:LimitOrder[]; spotUnits?:number; sampledUnits?:number; futuresDepth?:{price:number;side:string;remaining:number}[]; depth?:{buy:number;sell:number}; symbol:string; name:string; price:number; change:number; open?:number; high?:number; low?:number; volume?:number; tickTrades?:number };
 type Player = { out?:boolean; periods?:{day:number;week:number;daily:number;weekly:number}; retries?:number; lastFill?:number; admitted?:number; nextAt?:number;lastAt?:number;newsId?:string;target?:string;holdUntil?:number; lastBuys?:Record<string,number>;quick?:number; seed?:number;floor?:number;futuresCount?:number; fees?:number;liquidations?:number;requests?:string[]; positions?:Position[];settlements?:{quantity?:number;price?:number;levels?:number;symbol:string;side:string;profit:number;reason:string;at:number}[]; userId:string; username:string; cash:number; holdings:Record<string,number>; avgCost?:Record<string,number>; realizedPnl?:number; joinedAt:number; trades:number };
 type LimitOrder = Stops & { id:string; userId:string; symbol:string; side:"buy"|"sell"; price:number; quantity:number; remaining:number; createdAt:number };
 type Fill = { style?:string;impact?:number; id:string; userId:string; username:string; symbol:string; side:"buy"|"sell"; price:number; quantity:number; total:number; at:number };
-type Room = { indexed?:boolean; activityAt?:number; publicMarket?:boolean; contracts?:Contract[]; listing?:string; listingStep?:number; used?:string[]; review?:string; echo?:{symbol:string;move:number;tick:number}[]; flows?:Room["events"]; bars?:Record<string,number[][]>; revision?:number; bots?:Record<string,Player>; quotes?:LimitOrder[]; regime?:string; tick?:number; deleteAt?:number; stopped?:boolean; code:string; hostId:string; settings:{mode?:string;difficulty?:number;volatility?:number;aiRace?:boolean;feeBps?:number;allowFutures?:boolean;maxLeverage?:number;startingCash:number; duration:number; allowLateJoin:boolean; maxPlayers:number}; status:"waiting"|"running"|"finished"; createdAt:number; startedAt:number; endsAt:number|null; coins:Coin[]; players:Record<string,Player>; history:{t:number;volumes?:Record<string,number>;prices:Record<string,number>}[]; events:{id:string;text:string;t:number;sentiment?:"positive"|"negative";impact?:number}[]; orders:LimitOrder[]; fills:Fill[]; playerHistory?:{t:number;values:Record<string,number>}[]; playerFills?:Record<string,Fill[]> };
+type Room = { indexed?:boolean; activityAt?:number; publicMarket?:boolean; contracts?:Contract[]; listing?:string; listingStep?:number; used?:string[]; review?:string; echo?:{symbol:string;move:number;tick:number}[]; flows?:Room["events"]; bars?:Record<string,number[][]>; revision?:number; bots?:Record<string,Player>; quotes?:LimitOrder[]; regime?:string; tick?:number; deleteAt?:number; stopped?:boolean; code:string; hostId:string; settings:{mode?:string;difficulty?:number;volatility?:number;aiRace?:boolean;feeBps?:number;allowFutures?:boolean;maxLeverage?:number;startingCash:number; duration:number; allowLateJoin:boolean; maxPlayers:number}; status:"waiting"|"running"|"finished"; createdAt:number; startedAt:number; endsAt:number|null; coins:Coin[]; players:Record<string,Player>; history:{t:number;units?:Record<string,number>;volumes?:Record<string,number>;prices:Record<string,number>}[]; events:{id:string;text:string;t:number;sentiment?:"positive"|"negative";impact?:number}[]; orders:LimitOrder[]; fills:Fill[]; playerHistory?:{t:number;values:Record<string,number>}[]; playerFills?:Record<string,Fill[]> };
 const START_COINS:Coin[] = [
  {symbol:"BTC",name:"비트코인",price:95000000,change:0},{symbol:"ETH",name:"이더리움",price:3500000,change:0},
  {symbol:"SOL",name:"솔라나",price:215000,change:0},{symbol:"XRP",name:"리플",price:3200,change:0},
@@ -644,7 +644,11 @@ export function sample(room:Room,t:number){
  t=Math.max(t,(room.history.at(-1)?.t??-1)+1);
  room.bars??={};
  const prior=room.history.at(-1);
+ const units:Record<string,number>={};
  for(const coin of room.coins){
+  const qty=Math.max(0,(coin.spotUnits||0)-(coin.sampledUnits??(prior?coin.spotUnits||0:0)));
+  coin.sampledUnits=coin.spotUnits||0;
+  if(qty)units[coin.symbol]=qty;
   const delta=Math.max(0,(coin.volume||0)-(prior?.volumes?.[coin.symbol]??coin.volume??0));
   for(const minutes of [1,3,5,10,30,60,1440]){
    const span=minutes*60000,offset=minutes===1440?32400000:0;
@@ -652,14 +656,14 @@ export function sample(room:Room,t:number){
    const key=coin.symbol+"/"+minutes;
    const series=room.bars[key]??=[];
    let b=series.at(-1);
-   if(!b||b[0]!==stamp){b=[stamp,coin.price,coin.price,coin.price,coin.price,0];series.push(b)}
-   b[2]=Math.max(b[2],coin.price);b[3]=Math.min(b[3],coin.price);b[4]=coin.price;b[5]+=delta;
+   if(!b||b[0]!==stamp){b=[stamp,coin.price,coin.price,coin.price,coin.price,0,0];series.push(b)}
+   b[2]=Math.max(b[2],coin.price);b[3]=Math.min(b[3],coin.price);b[4]=coin.price;b[5]+=delta;if(b.length>6)b[6]+=qty;
    if(series.length>20)series.shift();
   }
  }
  for(const key of Object.keys(room.bars))if(!room.coins.some(c=>key.startsWith(c.symbol+"/")))delete room.bars[key];
 
- room.history.push({t,prices:Object.fromEntries(room.coins.map(c=>[c.symbol,c.price])),volumes:Object.fromEntries(room.coins.map(c=>[c.symbol,c.volume||0]))});
+ room.history.push({t,units,prices:Object.fromEntries(room.coins.map(c=>[c.symbol,c.price])),volumes:Object.fromEntries(room.coins.map(c=>[c.symbol,c.volume||0]))});
  if(room.history.length>240)room.history.splice(0,room.history.length-240);
 }
 const tape=(f:Fill)=>({symbol:f.symbol,side:f.side,price:f.price,quantity:f.quantity,at:f.at,username:f.username,style:f.style,impact:f.impact});
@@ -904,7 +908,7 @@ export class GameRoom {
   else room.revision=(room.revision||0)+1;
   const end=room.fills.findIndex(f=>f.id===before);
   const trades=room.fills.slice(0,end<0?16:end).map(tape);
-  const frame={t:now,round:room.startedAt,settled,trades,
+  const frame={t:now,units:room.history.at(-1)?.units,round:room.startedAt,settled,trades,
     marks:room.coins.map(c=>[c.symbol,c.price,c.volume||0,c.change,c.spotUnits||0])};
   const packets=new Map<string,string>();
   for(const ws of this.watchers)try{

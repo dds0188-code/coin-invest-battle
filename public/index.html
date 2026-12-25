@@ -181,6 +181,9 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 #game .closeActions button:last-child{background:#793443;color:#fff}
 #game #closeResult{font-size:13px;color:#ffd896;overflow-wrap:anywhere}
 #game #positionsPanel small{font-size:13px;line-height:1.6;color:#c8d5e8}
+#game #barInfo{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;font:12px/1.5 system-ui;font-variant-numeric:tabular-nums;color:#dce7f7;padding:6px 0}
+#barInfo span:first-child,#barInfo span:last-child{grid-column:1/-1;color:#acbfd9}
+#game #chart{cursor:crosshair}
 </style></head><body><main class="wrap">
 <header class="top"><div class="brand">COIN<span>⚡</span>BATTLE <small class="muted">가상 투자 리그</small></div><div id="userbar" class="row hidden"><span id="who" class="pill"></span><button id="logout">로그아웃</button></div></header>
 <section id="auth" class="panel auth"><h1>시장에 입장하세요</h1><p class="muted">계정을 만들고 친구들과 가상 투자 실력을 겨뤄보세요.</p><div class="field"><label for="username">아이디</label><input id="username" autocomplete="username" placeholder="영문/숫자/_ 3~20자"></div><div class="field"><label for="password">비밀번호</label><input id="password" type="password" autocomplete="current-password" placeholder="8자 이상"></div><div class="row"><button class="primary" id="login">로그인</button><button id="register">회원가입</button></div><details><summary>비밀번호 재설정</summary><p>위에 아이디를 입력하고 관리자에게 받은 10분 유효 코드를 사용하세요. 변경하면 모든 기존 로그인 세션이 만료됩니다.</p>
@@ -362,7 +365,7 @@ function connectFeed(){
    room.books=[...(room.books||[]).filter(b=>b.symbol!==data.book.symbol),data.book];
    room.orders=[...(room.orders||[]).filter(o=>o.symbol!==data.book.symbol),...data.orders];
   }
-  const point={t:data.t,prices:{},volumes:{}};
+  const point={t:data.t,units:data.units,prices:{},volumes:{}};
   for(const [symbol,price,volume,change,units] of data.marks){
    const c=room.coins.find(x=>x.symbol===symbol);if(!c){refresh();return}
    c.spotUnits=units??c.spotUnits;point.prices[symbol]=c.price=price;point.volumes[symbol]=c.volume=volume;c.change=change;c.high=Math.max(c.high,price);c.low=Math.min(c.low,price);
@@ -762,7 +765,10 @@ function candles(samples,symbol,seconds){
    const open=value;
    b={t,open,close:value,high:open,low:open,amount:0};output.push(b);
   }
-  b.high=Math.max(b.high,value);b.low=Math.min(b.low,value);b.close=value;b.amount+=amount;prev={volume,value};
+  b.high=Math.max(b.high,value);b.low=Math.min(b.low,value);b.close=value;b.amount+=amount;
+  if(s.units&&b.units!==null)b.units=(b.units||0)+(s.units[symbol]||0);
+  else if(!s.units)b.units=null;
+  prev={volume,value};
  }
  return output;
 }
@@ -776,15 +782,23 @@ function chartList(){
   archiveAt=Date.now();
   api("/rooms/"+room.code+"?chart="+encodeURIComponent(selected+"/"+(period/60))).then(d=>{
    if(archiveKey!==key||!room||room.startedAt!==d.round)return;
-   archive=d.bars.map(([t,open,high,low,close,amount])=>({t,open,high,low,close,amount}));
+   archive=d.bars.map(([t,open,high,low,close,amount,units])=>({t,open,high,low,close,amount,units}));
    drawChart();
   }).catch(()=>{});
  }
  const merged=new Map(archive.map(b=>[b.t,b]));
- for(const b of raw){const a=merged.get(b.t);merged.set(b.t,a?{...a,close:b.close,high:Math.max(a.high,b.high),low:Math.min(a.low,b.low),amount:Math.max(a.amount,b.amount)}:b)}
+ for(const b of raw){const a=merged.get(b.t);merged.set(b.t,a?{...a,close:b.close,high:Math.max(a.high,b.high),low:Math.min(a.low,b.low),units:a.units==null?null:Math.max(a.units,b.units||0),amount:Math.max(a.amount,b.amount)}:b)}
  return [...merged.values()].sort((a,b)=>a.t-b.t);
 }
 $("minutes").onchange=()=>{if($("minutes").value){period=60*Number($("minutes").value);pinned=null;drawChart()}};
+let inspected=null,chartHit=null,chartKey="";
+const kstBar=t=>new Date(t+32400000).toISOString().slice(0,19).replace("T"," ");
+function inspectBar(e){
+ if(!chartHit)return;
+ const {shown,plot,slot}=chartHit,x=e.clientX-$("chart").getBoundingClientRect().left;
+ const stamp=shown[shown.length-Math.ceil((plot-x)/slot)]?.t??null;
+ if(inspected!==stamp){inspected=stamp;drawChart()}
+}
 function drawChart(){
  const cv=$("chart"),w=cv.clientWidth,h=cv.clientHeight;
  if(!room||!w||!h)return;
@@ -796,32 +810,52 @@ function drawChart(){
  const last=pinned===null?list.length:Math.max(1,list.findLastIndex(x=>x.t<=pinned)+1);
  const shown=list.slice(Math.max(0,last-bars),last);
  $("liveEdge").textContent=pinned===null?"● 실시간":"복귀 →";
- if(!shown.length)return;
+ const key=[room.code,room.startedAt,selected,period].join("/");
+ if(chartKey!==key){chartKey=key;inspected=null}
+ if(!shown.length){chartHit=null;$("barInfo").textContent="시세 대기 중";return}
+
  const top=Math.max(...shown.map(c=>c.high)),bottom=Math.min(...shown.map(c=>c.low)),pad=Math.max((top-bottom)*.12,top*.00012);
  const span=top-bottom+2*pad,y=n=>10+(top+pad-n)*(h*.70-15)/span;
- const maxVol=Math.max(1,...shown.map(c=>c.amount));
+ const quantityMode=shown.every(c=>c.units!=null);
+ const vol=c=>quantityMode?c.units:c.amount;
+ const maxVol=Math.max(...shown.map(vol));
+ const b=shown.at(-1),mid=y(b.close),color=b.close>=b.open?"#32d8ab":"#ff637e";
+ const priceText=n=>n.toLocaleString("ko-KR",{maximumFractionDigits:Math.min(12,Math.max(2,Math.ceil(-Math.log10(span/8))+1))});
  const plot=w-(w<400?85:98),slot=plot/bars;
  const line=(x1,y1,x2,y2,color)=>{ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()};
  ctx.font="11px system-ui";ctx.textAlign="left";ctx.lineWidth=1;
  for(let j=0;j<=4;j++){
   const n=top+pad-span*j/4;
-  line(0,y(n),plot,y(n),"#263546");ctx.fillStyle="#9aafc8";ctx.fillText(money(n).replace("원",""),plot+5,y(n)+4,w-plot-6);
+  line(0,y(n),plot,y(n),"#263546");ctx.fillStyle="#9aafc8";if(Math.abs(y(n)-mid)>18)ctx.fillText(priceText(n),plot+5,y(n)+4,w-plot-6);
  }
+ chartHit={shown,plot,slot};
+ const vh=(h-22-h*.72)*.81;
+ line(0,h-22-vh,plot,h-22-vh,"#30445b");
+ line(0,h-22,plot,h-22,"#30445b");
+ ctx.fillStyle="#b6c8e1";
+ ctx.fillText(quantityMode?"거래량 "+selected:"거래대금 원",plot+4,h-26-vh,w-plot-6);
+ ctx.fillText(maxVol<1?Number(maxVol.toPrecision(4)).toString():compact(maxVol),plot+4,h-12-vh,w-plot-6);
+ if(maxVol)ctx.fillText("0",plot+4,h-20);
+ let labelX=0;
  shown.forEach((c,i)=>{
   const x=plot-(shown.length-i-.5)*slot;
   const color=c.close>=c.open?"#32d8ab":"#ff637e",body=Math.max(1,slot*.68);
   line(x,y(c.high),x,y(c.low),color);ctx.fillStyle=color;
   ctx.fillRect(x-body/2,Math.min(y(c.open),y(c.close)),body,Math.max(1.5,Math.abs(y(c.close)-y(c.open))));
-  const height=h*.17*c.amount/maxVol;
+  const height=maxVol?vh*vol(c)/maxVol:0;
   ctx.fillStyle=color+"99";ctx.fillRect(x-body/2,h-22-height,body,height);
-  if((shown.length-i-1)%Math.ceil(72/slot)===0){
-   ctx.fillStyle="#9aaec5";ctx.fillText(new Date(c.t).toTimeString().slice(0,8),Math.max(0,x-28),h-5)
-  }
+  const label=period===86400?kstBar(c.t).slice(5,10):kstBar(c.t).slice(11,period<60?19:16);
+  const left=Math.max(0,Math.min(plot-54,x-25));
+  if(left>=labelX){ctx.fillStyle="#adbed3";ctx.fillText(label,left,h-5);labelX=left+62}
+  if(c.t===inspected)line(x,0,x,h-22,"#c8ddff");
  });
- const b=shown.at(-1),mid=y(b.close),color=b.close>=b.open?"#32d8ab":"#ff637e";
  ctx.setLineDash?.([3,4]);line(0,mid,plot,mid,color);ctx.setLineDash?.([]);
- ctx.fillStyle=color;ctx.fillRect(plot,mid-10,w-plot,20);ctx.fillStyle="#051523";ctx.fillText(money(b.close).replace("원",""),plot+4,mid+4,w-plot-6);
- $("barInfo").textContent=(pinned===null?"현재":"과거")+" 봉 · "+new Date(b.t).toTimeString().slice(0,8)+" · 거래대금 "+compact(b.amount)+"원";
+ ctx.fillStyle=color;ctx.fillRect(plot,mid-10,w-plot,20);ctx.fillStyle="#051523";ctx.fillText(priceText(b.close),plot+4,mid+4,w-plot-6);
+ const c=shown.find(v=>v.t===inspected)||b;
+ const info=[(c.t===inspected?"선택":pinned===null?"현재":"과거")+" · "+kstBar(c.t)+" KST",
+  "시 "+priceText(c.open),"고 "+priceText(c.high),"저 "+priceText(c.low),"종 "+priceText(c.close),
+  (c.units==null?"":"현물 거래량 "+c.units.toLocaleString("ko-KR",{maximumFractionDigits:10})+" "+selected+" · ")+"거래대금 "+money(c.amount)];
+ $("barInfo").innerHTML=info.map(t=>"<span>"+esc(t)+"</span>").join("");
 }
 function moveBars(delta){
  const data=chartList();
@@ -829,10 +863,11 @@ function moveBars(delta){
  const target=Math.max(0,end+delta);pinned=target>=data.length-1?null:data[target]?.t??null;drawChart();
 }
 function zoom(step){bars=Math.min(90,Math.max(8,bars+step));drawChart()}
-$("zoomIn").onclick=()=>zoom(-6);$("zoomOut").onclick=()=>zoom(6);$("liveEdge").onclick=()=>{pinned=null;drawChart()};
+$("zoomIn").onclick=()=>zoom(-6);$("zoomOut").onclick=()=>zoom(6);$("liveEdge").onclick=()=>{inspected=null;pinned=null;drawChart()};
 $("chart").onwheel=e=>{e.preventDefault();zoom(Math.sign(e.deltaY)*5)};
-$("chart").onpointerdown=e=>{drag=e.clientX;$("chart").setPointerCapture(e.pointerId)};
-$("chart").onpointermove=e=>{if(drag===null)return;const n=Math.trunc((drag-e.clientX)*bars/Math.max(100,$("chart").clientWidth-90));if(n){moveBars(n);drag=e.clientX}};
+$("chart").onpointerdown=e=>{drag=e.clientX;inspectBar(e);$("chart").setPointerCapture(e.pointerId)};
+$("chart").onpointermove=e=>{if(drag===null){if(e.pointerType==="mouse")inspectBar(e);return}const n=Math.trunc((drag-e.clientX)*bars/Math.max(100,$("chart").clientWidth-90));if(n){inspected=null;moveBars(n);drag=e.clientX}};
+$("chart").onpointerleave=e=>{if(e.pointerType==="mouse"&&inspected!==null){inspected=null;drawChart()}};
 $("chart").onpointerup=$("chart").onpointercancel=()=>drag=null;
 document.querySelectorAll("[data-period]").forEach(el=>el.onclick=()=>{
  $("minutes").value="";period=+el.dataset.period;pinned=null;

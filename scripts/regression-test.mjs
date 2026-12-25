@@ -331,12 +331,14 @@ try{
 assert.equal(Object.keys(seen).length,42);assert.ok(counts["단타"]>counts["고래"]*4&&impact>.018);
 console.log("AI sample",JSON.stringify({counts,meanSeconds:Object.fromEntries(Object.entries(gaps).map(([k,v])=>[k,+(v.reduce((a,b)=>a+b)/v.length).toFixed(1)])),peakImpact:impact,msPerStep:(performance.now()-start)/900}));
 const barsTest=vm.runInContext('candles([{t:1000,prices:{BTC:10},volumes:{BTC:0}},{t:2000,prices:{BTC:15},volumes:{BTC:20}},{t:3000,prices:{BTC:9},volumes:{BTC:30}}],"BTC",5)',context);
-assert.deepEqual(JSON.parse(JSON.stringify(barsTest)),[{t:0,open:10,close:9,high:15,low:9,amount:30}]);
+assert.deepEqual(JSON.parse(JSON.stringify(barsTest)),[{t:0,open:10,close:9,high:15,low:9,amount:30,units:null}]);
 
 const {sample}=await import("../src/index.ts");
 const barsRoom={history:[],coins:[{symbol:"X",price:1,volume:0}]};
-for(const [ms,p,v] of [[53999000,1,0],[53999500,3,5],[54000000,2,9]]){Object.assign(barsRoom.coins[0],{price:p,volume:v});sample(barsRoom,ms)}
-assert.deepEqual(barsRoom.bars["X/1440"],[[-32400000,1,3,1,3,5],[54000000,2,2,2,2,4]]);
+for(const [ms,p,v] of [[53999000,1,0],[53999500,3,5],[54000000,2,9]]){Object.assign(barsRoom.coins[0],{price:p,volume:v,spotUnits:v/2});sample(barsRoom,ms)}
+assert.deepEqual(barsRoom.bars["X/1440"],[[-32400000,1,3,1,3,5,2.5],[54000000,2,2,2,2,4,2]]);
+context.chartSamples=barsRoom.history;
+assert.equal(vm.runInContext('candles(chartSamples,"X",86400)[1].units',context),2);
 
 const bundle=new Storage(), desk=new GameRoom({storage:bundle},{});
 const post=async(path,args={})=>{const res=await desk.fetch(new Request("https://do/"+path,{method:"POST",body:JSON.stringify({identity:host,...args})}));assert.equal(res.status,200);return (await res.json()).room};
