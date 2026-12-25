@@ -438,6 +438,11 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
  #game #rules{line-height:1.45}
  .logTools>*:not(datalist){flex-basis:42%}
 }
+#crowd .row{flex-wrap:wrap;gap:8px}
+#players .pill{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:100%;overflow-wrap:anywhere;padding:8px 10px}
+.presence{font-size:12px;color:#b2bdcc;white-space:nowrap}
+.presence.live,#playercount b{color:#52e7a5}
+#chatTitle{font-size:14px;overflow-wrap:anywhere}
 </style></head><body><main class="wrap">
 <header class="top"><div class="brand">COIN<span>⚡</span>BATTLE <small class="muted">가상 투자 리그</small></div><div id="userbar" class="row hidden"><span id="who" class="pill"></span><button id="noticeOpen" aria-haspopup="dialog" aria-controls="noticeBoard">공지사항</button><button id="patchOpen" aria-haspopup="dialog" aria-controls="releaseNotes">패치노트</button><button id="logout">로그아웃</button></div></header>
 <dialog class="bulletins" id="noticeBoard" aria-labelledby="noticeTitle">
@@ -460,6 +465,9 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <div id="versionList"></div>
 <!-- Prepend one hidden article per release. The first heading contains version, title and KST date. Keep earlier articles. -->
 <!-- Add new releases above the previous entry. Preserve earlier entries and KST dates. -->
+<article hidden><h3><span>v2.1.3</span>거래소 실시간 접속 현황<time>2026.12.25 KST</time></h3>
+<h3>순위와 채팅에서 접속 인원 확인</h3><p>공개 거래소와 코드방의 순위에서 온라인 인원과 참가 인원·정원을 따로 표시합니다. 참가자 이름 옆의 초록색은 온라인, 회색은 오프라인입니다. AI는 별도로 표시하고 같은 계정의 여러 탭은 한 명으로 셉니다.</p>
+<p>채팅 상단에서도 현재 온라인 인원을 확인할 수 있습니다. 화면을 닫거나 다른 앱으로 전환하면 마지막 활동 신호로부터 약 18초 후 다음 갱신 때 오프라인으로 바뀝니다.</p></article>
 <article hidden><h3><span>v2.1.2</span>종목별 손익과 거래 내역 검색<time>2026.12.25 KST</time></h3>
 <h3>자산에서 종목과 거래 유형으로 찾기</h3><p>현물 내역은 매수·매도별로, 선물 정산은 롱·숏과 진입·종료·강제 청산·펀딩별로 조회할 수 있습니다. 두 탭의 검색 조건은 독립적으로 유지됩니다. 기록이 남아 있는 상장 폐지 종목도 기호로 찾을 수 있습니다.</p>
 <h3>종목별 순손익</h3><p>기록된 실현 손익과 보유분 평가손익을 합산하고 수수료와 선물 펀딩을 따로 표시합니다. 수익률은 현물의 누적 매수원가 또는 선물의 누적 투입 증거금 기준입니다. 과거 원가나 비용 기록이 부족한 거래는 계산에서 제외합니다. 선물 진입 내역은 이번 버전부터 기록합니다.</p>
@@ -913,7 +921,9 @@ $("backlobby").onclick=()=>{if(!busy)openLobby();};$("refreshrooms").onclick=()=
 async function refresh(){if(!roomCode||refreshing||document.hidden)return;if(busy)return;connectFeed();const code=roomCode,version=epoch;refreshing=true;try{const cursor=room?.revision?"?since="+room.revision+"&after="+(room.history.at(-1)?.t||0)+"&started="+room.startedAt:"";
  const d=await api("/rooms/"+code+cursor);
  if(code===roomCode&&version===epoch){
-  if(d.unchanged){if(room.status==="finished")syncTimer();return;}
+  if(d.unchanged){
+   if(d.online&&JSON.stringify(d.online)!==JSON.stringify(room.online)){room.online=d.online;renderPresence();renderRanks()}
+   if(room.status==="finished")syncTimer();return;}
   if(d.append)d.room.history=[...new Map(room.history.concat(d.room.history).map(p=>[p.t,p])).values()].sort((a,b)=>a.t-b.t).slice(-240);
   room=d.room;syncTimer();render();
  }}catch(e){if(code===roomCode&&version===epoch){if(e.status===404)await openLobby();else{msg(e.message);if(room?.deleteAt)timer=setTimeout(refresh,10000);}}}finally{refreshing=false;}}
@@ -1431,15 +1441,13 @@ const query=($("coinsearch").value||"").trim().toLowerCase(),sort=$("coinsort").
 document.querySelectorAll("#coins tr[data-symbol]").forEach(tr=>tr.onclick=()=>{if(busy)return;view("trade");resetStops();$("futureLimit").value="";selected=tr.dataset.symbol;const chosen=room.coins.find(x=>x.symbol===selected);if(chosen)$("limitprice").value=String(chosen.price);render()});const c=room.coins.find(x=>x.symbol===selected);if(c){$("selectedname").textContent=c.symbol+" · "+c.name;$("selectedMarketStats").innerHTML=[["시가",c.open??c.price],["고가",c.high??c.price],["저가",c.low??c.price],["전체 거래대금",turnover(c)]].map(([label,value])=>'<div class="metric-card"><span class="muted">'+label+'</span><b>'+money(value)+'</b></div>').join("");}
 const holdingRows=renderSpotCards(me);
 const holdingsValue=holdingRows.reduce((sum,x)=>sum+x.value,0);$("allocation").innerHTML=holdingRows.slice().sort((a,b)=>b.value-a.value).map(x=>{const ratio=holdingsValue?x.value/holdingsValue*100:0;return '<div><div class="listrow"><span>'+x.s+'</span><b>'+ratio.toFixed(1)+'% · '+money(x.value)+'</b></div><div class="allocation-track"><div class="allocation-fill" style="width:'+ratio+'%"></div></div></div>';}).join("")||'<span class="muted">보유 자산이 없습니다.</span>';
-const participants=room.players||[];$("playercount").textContent=participants.length+"/"+room.settings.maxPlayers+"명";
-$("players").innerHTML=participants.map(x=>'<span class="pill">'+esc(x.username)+' · '+x.trades+'회</span>').join("")||'<span class="muted">아직 참가자가 없습니다.</span>';
+renderPresence();
 $("myorders").innerHTML=(me.orders||[]).map(o=>'<div class="listrow"><span>'+o.symbol+' '+(o.side==="buy"?"매수":"매도")+'<br><small class="muted">'+(o.stop||o.take?("손절 "+(o.stop||"—")+" / 익절 "+(o.take||"—")):won(o.price))+' · '+o.remaining+'</small></span><button data-cancel="'+o.id+'">취소</button></div>').join("")||'<span class="muted">미체결 주문이 없습니다.</span>';
 document.querySelectorAll("[data-cancel]").forEach(b=>{b.disabled=busy;b.onclick=()=>mutate("cancel",{orderId:b.dataset.cancel},"미체결 주문 취소 완료")});
 paintLedger();
 renderBook();
 $("rankPeriod").hidden=room.code!=="PUBLIC";
-const rankingKey=room.code==="PUBLIC"?$("rankPeriod").value:"net";
-$("ranking").innerHTML=[...room.leaderboard].sort((a,b)=>b[rankingKey]-a[rankingKey]).map((x,i)=>'<div class="listrow"><span>'+(i+1)+'. '+esc(x.username)+'<br><span class="spark">'+spark(x.trend)+'</span><br><small class="'+(x.profitRate>=0?"up":"down")+'">'+(x.profitRate>=0?"+":"")+x.profitRate.toFixed(2)+'% · '+x.trades+'회 · 실현 '+signedMoney(x.realizedPnl||0)+'</small></span><b>'+money(x[rankingKey]??x.total)+'</b></div>').join("");renderTape();drawChart();updateOrder();renderDerivatives();}
+renderRanks();renderTape();drawChart();updateOrder();renderDerivatives();}
 function drawPerformanceChart(){const cv=$("performanceChart"),ctx=cv.getContext("2d"),w=cv.clientWidth,h=cv.clientHeight,dpr=devicePixelRatio||1;cv.width=w*dpr;cv.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);const points=room?.me?.performanceHistory||[];if(points.length<2){ctx.fillStyle="#91a0b8";ctx.font="12px system-ui";ctx.fillText("자산 추이를 수집하는 중입니다. 시세 갱신 후 그래프가 표시됩니다.",12,28);return;}const vals=points.map(p=>p.value),min=Math.min(...vals),max=Math.max(...vals),span=max-min||1;for(let i=1;i<=3;i++){const y=h*i/4;ctx.strokeStyle="#26344b";ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}ctx.strokeStyle=vals[vals.length-1]>=vals[0]?"#28d99a":"#ff647c";ctx.lineWidth=2.5;ctx.beginPath();points.forEach((p,i)=>{const x=8+(w-16)*i/(points.length-1),y=h-8-(p.value-min)/span*(h-16);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});ctx.stroke();const last=points[points.length-1];$("performanceLabel").textContent="현재 "+money(last.value)+" · "+points.length+"개 기록";}
 let period=5,bars=32,pinned=null,chartSymbol="",drag=null;
 function candles(samples,symbol,seconds){
@@ -1745,10 +1753,29 @@ function receiveChat(item){
  if(room.chat.some(x=>x.id===item.id))return;
  room.chat=[...room.chat,item].slice(-50);renderChat();
 }
+function renderRanks(){
+const rankingKey=room.code==="PUBLIC"?$("rankPeriod").value:"net";
+$("ranking").innerHTML=[...room.leaderboard].sort((a,b)=>b[rankingKey]-a[rankingKey]).map((x,i)=>'<div class="listrow"><span>'+(i+1)+'. '+esc(x.username)+' '+presenceTag(x)+'<br><span class="spark">'+spark(x.trend)+'</span><br><small class="'+(x.profitRate>=0?"up":"down")+'">'+(x.profitRate>=0?"+":"")+x.profitRate.toFixed(2)+'% · '+x.trades+'회 · 실현 '+signedMoney(x.realizedPnl||0)+'</small></span><b>'+money(x[rankingKey]??x.total)+'</b></div>').join("");
+}
+function presenceTag(x){
+ if(x.ai)return '<small class="presence">AI</small>';
+ if(!room.online||room.status==="finished")return "";
+ return room.online.includes(x.username)?'<small class="presence live">● 온라인</small>':'<small class="presence">● 오프라인</small>';
+}
+function onlineText(){
+ return room.online&&room.status!=="finished"?"온라인 "+room.online.length+"명":"";
+}
+function renderPresence(){
+ const people=room.players||[],label=onlineText();
+ $("playercount").innerHTML=(label?"<b>"+label+"</b> · ":"")+"참가 "+people.length+"/"+room.settings.maxPlayers+"명";
+ $("players").innerHTML=people.map(x=>'<span class="pill">'+presenceTag(x)+esc(x.username)+' · '+x.trades+'회</span>').join("")||'<span class="muted">아직 참가자가 없습니다.</span>';
+ $("chatTitle").textContent=chatHeading();
+}
+function chatHeading(){return room.code+" · 방 채팅"+(onlineText()?" · "+onlineText():"")}
 function renderChat(){
  const log=room.chat||[],last=log.at(-1)?.id||"",box=$("chatRows"),key="chat:"+watchKey();
  const visible=!$("chatDock").hidden&&!document.hidden&&["trade","chat"].includes($("game").dataset.view);
- $("chatTitle").textContent=room.code+" · 방 채팅";
+ $("chatTitle").textContent=chatHeading();
  $("chatForm").hidden=room.operator||room.status!=="running";
  let read="";
  try{if(visible)localStorage.setItem(key,last);read=localStorage.getItem(key)||""}catch{}
