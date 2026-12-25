@@ -598,3 +598,41 @@ assert.equal(sold.me.positions.length,0);
 assert.equal(sold.me.settlements[0].reason,"강제 청산");
 assert.ok(sold.books.find(b=>b.symbol==="SHIB").spot.length<entered.books.find(b=>b.symbol==="SHIB").spot.length);
 console.log("PASS: 100k/1m margin x 2/20/100, multi-level full closes, spot depth and liquidation");
+
+// Isolated operator fixture. Exercise the public Worker entry point with a separate identity verifier.
+{
+ const worker=(await import("../src/index.ts")).default;
+ for(const code of ["ABCDEF","PUBLIC"]){
+  const mem=new Storage(),market=new GameRoom({storage:mem},{});
+  const owner={userId:"private-owner",username:"private-alias",admin:true};
+  const enter=(identity,action="join")=>market.fetch(new Request("https://do/"+(code==="PUBLIC"?"public":action),{method:"POST",body:JSON.stringify({identity,code,policy:1,settings:{maxPlayers:1,allowFutures:true,duration:1800}})}));
+  await enter(code==="PUBLIC"?peer:owner,"create");
+  if(code==="PUBLIC")for(let i=1;i<30;i++)assert.ok((await enter({userId:"p"+i,username:"u"+i})).ok);
+  assert.ok((await enter(code==="PUBLIC"?owner:peer)).ok);
+  const env={GAME:{idFromName:x=>x,get:x=>x==="AUTH"?{fetch:async req=>Response.json((await req.json()).token==="owner"?owner:peer)}:market}};
+  const apiCall=(route,token,data)=>worker.fetch(new Request("https://test/api/rooms/"+code+route,{method:data?"POST":"GET",headers:{Authorization:"Bearer "+token},body:data?JSON.stringify(data):undefined}),env);
+  for(const route of ["/operate","/inventory"])assert.equal((await apiCall(route,"peer",{identity:owner,admin:true})).status,403);
+  const state=await mem.get("room"),coin=state.coins[0],symbol=coin.symbol,round=state.startedAt;
+  state.players[peer.userId].holdings[symbol]=.001;
+  state.players[peer.userId].positions=[{id:"isolated",side:"short",symbol,entry:coin.price,margin:10000,leverage:20}];
+  await mem.put("room",state);
+  const inv=await (await apiCall("/inventory","owner",{})).json();
+  assert.equal(inv.rows.length,code==="PUBLIC"?30:1);assert.equal(inv.rows[0].spot[0].q,.001);assert.equal(inv.rows[0].futures[0].leverage,20);
+  const op=(kind,amount,requestId)=>apiCall("/operate","owner",{round,symbol,kind,amount,requestId});
+  assert.equal((await op("shift",100,"bad")).status,400);
+  assert.ok((await op("shift",10,"one")).ok);
+  const saved=await mem.get("room");
+  assert.equal(saved.players[peer.userId].positions.length,0);assert.equal(saved.coins[1].price,state.coins[1].price);assert.equal(saved.fills.length,0);
+  assert.equal((await op("shift",10,"one")).status,409);
+  for(const kind of ["buy","sell"]){
+   const v=await mem.get("room");v.audit[0].at-=1000;await mem.put("room",v);
+   assert.ok((await op(kind,10000000,kind)).ok);
+  }
+  const out=await (await apiCall("","peer")).json();
+  assert.ok(!JSON.stringify(out).includes("private-"));assert.equal(out.room.players.length,inv.rows.length);
+  assert.ok(out.room.flows.some(f=>f.text.includes("대량 매도")));assert.ok(out.room.flows.some(f=>f.text.includes("대량 매수")));
+  const final=await mem.get("room");assert.equal(final.audit.length,3);assert.equal(final.players[owner.userId].cash,state.players[owner.userId].cash);
+  assert.equal(final.players[peer.userId].cash,state.players[peer.userId].cash);assert.equal(final.players[peer.userId].holdings[symbol],.001);
+ }
+ console.log("PASS: operator access, 30-seat public and private host, inventory isolation, real sweeps, anonymous flow, mark liquidation and audit");
+}

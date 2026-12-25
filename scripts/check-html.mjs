@@ -14,8 +14,8 @@ if (capacityOptions.length !== 10 || capacityOptions.some((value, index) => valu
 if (!server.includes("capacity(settings?.maxPlayers??5)")) {
   throw new Error("Server room creation must clamp configured capacity.");
 }
-if (!server.includes("Object.keys(room.players).length>=capacity(room.settings.maxPlayers)")) {
-  throw new Error("Server room joining must enforce the five-player hard limit.");
+if (!server.includes("!i.admin&&(room.publicMarket?members(room).length>=30:members(room).length>=capacity(room.settings.maxPlayers)")) {
+  throw new Error("Server room joining must enforce the participant cap excluding the operator.");
 }
 
 const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
