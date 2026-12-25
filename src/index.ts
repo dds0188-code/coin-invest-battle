@@ -114,7 +114,7 @@ function depthModel(room:Room,c:Coin){
  const crowd=Math.max(0,members(room).filter(p=>p.userId!=="market-maker").length-1);
  const flow=Math.log1p((c.recentWon||0)/(base*1e6));
  const shock=room.reaction?.symbol===c.symbol&&room.reaction.remaining>0;
- const depth=base*24e6*(1+.18*Math.max(0,Math.log2(capital))+.09*Math.sqrt(crowd)+.22*Math.min(2,flow))*(shock ? .72 : 1);
+ const depth=base*62e6*(1+.18*Math.max(0,Math.log2(capital))+.09*Math.sqrt(crowd)+.22*Math.min(2,flow))*(shock ? .72 : 1);
  const spread=Math.min(3.8,Math.pow(4600/base,.44)*(shock?1.5:1));
  return {depth,spread};
 }
@@ -762,7 +762,7 @@ const baseRoster=desks.flatMap(([style,delay,size,react,horizon,names],group)=>n
  style,name,group,delay:delay*(.7+j*.12),size:size*(.65+j*.14),react:react*(.8+j*.09),horizon:horizon*(.7+j*.13)
 })));
 const secondDesk="호가 질주|장초 매복|틱 수집가|단기 돌파|낙폭 사냥꾼|반등 탐정|쌍방 호가|균형 추|유동성 항구|입찰 장인|차익 연구소|시세 나침반|저금통|공포 탈출|열혈 수진|불꽃 추격|신중한 보리|초록 새싹|느린 적립|산길 연금|장기 농부|묵묵한 나무|인내의 돌|겨울잠 곰|남해 혹등고래|심해 잠수함|대양 지배자|검은 돌고래|빙하 범고래|극지 대왕|도시 매집단|자정 돌격대|역풍 기획단|심야 분할단|은하 상단|매물 탐사대|백두 펀드|대륙 자산|가치 운용단|금강 전략|북극성 투자|인덱스 연구원".split("|");
-export const roster=[...baseRoster,...baseRoster.map((p,i)=>({...p,name:secondDesk[i],delay:p.delay*1.23,size:p.size*1.32}))].map(p=>({...p,size:p.size*[9,14,7,13,21,13,21][p.group],delay:p.delay*.76}));
+export const roster=[...baseRoster,...baseRoster.map((p,i)=>({...p,name:secondDesk[i],delay:p.delay*1.23,size:p.size*1.32}))].map(p=>({...p,size:p.size*[16,40,7,26,112,45,320][p.group],delay:p.delay*.76}));
 const clamp=(n:number,min:number,max:number)=>Math.min(max,Math.max(min,n));
 export function simulateTraders(room:Room,now:number,regime:string){
  room.regime=regime;
@@ -795,6 +795,9 @@ export function simulateTraders(room:Room,now:number,regime:string){
  const fee=rate(room),difficulty=room.settings?.difficulty||1;
  const fresh=room.coins.filter(c=>hot.has(c.symbol));
  const pool=room.coins;
+ // Share a finite directional budget across autonomous prints until the next quote refresh.
+ const used=new Map<string,number>();
+ const quiet=pool.reduce((a,b)=>(a.recentWon||0)/(liquidityKRW[a.symbol]||230)<=(b.recentWon||0)/(liquidityKRW[b.symbol]||230)?a:b,pool[0]);
  for(const [i,profile] of roster.entries()){
   const {group:g,delay,size,react,horizon}=profile;
   const userId="bot:"+i,username="AI "+profile.name;
@@ -803,10 +806,10 @@ export function simulateTraders(room:Room,now:number,regime:string){
   bot.username=username;
   if(bot.seed&&bot.seed<seed){
    const increase=seed-bot.seed;
-   bot.cash+=increase*.65;
-   for(const [sym,q] of Object.entries(bot.holdings)){
-    const c=pool.find(x=>x.symbol===sym);if(c&&q>0)bot.holdings[sym]+=increase*.35/Object.keys(bot.holdings).length/c.price;
-   }
+   const inventory=pool.filter(c=>bot.holdings[c.symbol]>0&&c.price>0);
+   const stock=inventory.length?increase*.35:0;
+   bot.cash+=increase-stock;
+   for(const c of inventory)bot.holdings[c.symbol]+=stock/inventory.length/c.price;
    bot.seed=seed;
   }
   const focus=pool[(i*7+Math.floor(i/4))%pool.length];
@@ -837,7 +840,7 @@ export function simulateTraders(room:Room,now:number,regime:string){
   const inCycle=bot.target&&now<(bot.holdUntil||0)?pool.find(c=>c.symbol===bot.target):undefined;
   const follows=focusTrend&&!reacts&&!breaking&&[0,2,3,5].includes(g)&&Math.random()<Math.min(.46,Math.abs(move)*6);
   const asset=reacts?target:follows?focusTrend!:breaking&&Math.random()<Math.min(.92,react*.52)?fresh[Math.floor(Math.random()*fresh.length)]:
-   thematic.length&&[5,6].includes(g)&&Math.random()<.28?thematic[Math.floor(Math.random()*thematic.length)]:inCycle||(Math.random()<.38?pool[Math.floor(Math.random()*pool.length)]:Math.random()<.46?root:focus);
+   quiet&&[1,5,6].includes(g)&&Math.random()<.12?quiet:thematic.length&&[5,6].includes(g)&&Math.random()<.28?thematic[Math.floor(Math.random()*thematic.length)]:inCycle||(Math.random()<.38?pool[Math.floor(Math.random()*pool.length)]:Math.random()<.46?root:focus);
   if(!inCycle||bot.target!==asset.symbol){bot.target=asset.symbol;bot.holdUntil=now+horizon*(650+Math.random()*700)}
   const price=asset.price,symbol=asset.symbol,held=bot.holdings[symbol]||0;
   const anchor=asset.open||price,dist=Math.log(price/anchor);
@@ -859,15 +862,19 @@ export function simulateTraders(room:Room,now:number,regime:string){
   const burst=g===5&&Math.random()<.56||g===2&&Math.abs(signal)>.3;
   bot.nextAt=now+1000*Math.max(.7,delay*(burst ? .13 : .3-Math.log(Math.max(.001,Math.random()))*.75)/Math.sqrt(difficulty));
   bot.lastAt=now;
-  const big=g===4&&Math.random()<.28;
-  const scale=Math.pow((liquidityKRW[symbol]||230)/1600,.37);
-  const requested=size*(.22+Math.random()*.95)*(big?(Math.random()<.018?55:3.5):1)*difficulty*scale;
-  const total=Math.min(requested,buy?bot.cash/(1+fee):held*price);
+  const big=(g===4&&Math.random()<.38)||(g===6&&Math.random()<.18);
+  const base=liquidityKRW[symbol]||230;
+  const scale=Math.pow(base/1600,.36);
+  const block=big&&Math.random()<(g===4 ? .045 : .025);
+  const requested=size*(.22+Math.random()*.95)*(block?(g===4?19:32):big?3.6:1)*difficulty*scale;
+  const depth=depthModel(room,asset).depth,key=symbol+(buy?"+":"-"),spent=used.get(key)||0;
+  const total=Math.min(requested,buy?bot.cash/(1+fee):held*price,Math.max(0,depth*.35-spent));
   if(total>=1){
+   used.set(key,spent+total);
    const quantity=total/price;
    bot.cash+=buy?-total:total;charge(bot,total*fee);
    bot.holdings[symbol]=Math.max(0,held+(buy?quantity:-quantity));bot.trades++;
-   const liquidity=Math.max(MARKET_LIQUIDITY[symbol]||6000000,depthModel(room,asset).depth*.12)+room.orders.filter(o=>o.symbol===symbol&&o.side===(buy?"sell":"buy")&&!o.stop&&!o.take&&Math.abs(o.price/price-1)<.015).reduce((v,o)=>v+o.price*o.remaining,0);
+   const liquidity=Math.max(MARKET_LIQUIDITY[symbol]||6000000,(depth-spent)*.2)+room.orders.filter(o=>o.symbol===symbol&&o.side===(buy?"sell":"buy")&&!o.stop&&!o.take&&Math.abs(o.price/price-1)<.015).reduce((v,o)=>v+o.price*o.remaining,0);
    const raw=Math.pow(total/liquidity,.78)*(big ? .039 : g===5 ? .018 : .012);
    const impact=(buy?1:-1)*Math.min(big ? .085 : .024,raw)*clamp(1-(buy?1:-1)*dist*.55,.18,1.55);
    asset.price=clamp(price*(1+impact),Math.max(.000001,anchor*.005),Math.min(1e12,anchor*40));
@@ -877,7 +884,9 @@ export function simulateTraders(room:Room,now:number,regime:string){
    asset.spotUnits=(asset.spotUnits||0)+quantity;asset.volume=(asset.volume||0)+total;asset.tickTrades=(asset.tickTrades||0)+1;
    asset.high=Math.max(asset.high||price,asset.price);asset.low=Math.min(asset.low||price,asset.price);
    room.fills.unshift({id:rand(6),userId,username,source:"AI",symbol,side:buy?"buy":"sell",price,quantity,total,at:now,impact:change,style:profile.style});
-   if([4,5,6].includes(g)&&total>=1000000&&Math.abs(change)>=.012){
+   if([4,5,6].includes(g)&&total>=Math.max(5e8,base*8e5)&&
+      (Math.abs(change)>=.005||total>=base*2.5e6)&&
+      !room.flows?.some(e=>now-e.t<12000&&e.text.startsWith(symbol+" · "))){
     room.flows??=[];room.flows.unshift({id:rand(6),text:symbol+" · "+username+" 대량 "+(buy?"매수":"매도")+" · "+Math.round(total/10000)+"만원",t:now,impact:change,sentiment:buy?"positive":"negative"});
     room.flows.length=Math.min(40,room.flows.length);
    }

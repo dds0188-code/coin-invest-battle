@@ -28,7 +28,8 @@ try{
 const market=await result("state",host);
 assert.equal(market.events[0].sentiment,"negative");
 assert.ok(market.coins.filter(c=>c.price<created.coins.find(x=>x.symbol===c.symbol).price).length>=6,"negative news must spill negatively into five peers");
-assert.ok(market.coins.every(c=>c.volume>=0&&c.volume<1e9),"tick turnover must be realistic across price units");
+const prints=(await storage.get("room")).fills;
+assert.ok(market.coins.every(c=>c.volume>=0&&Math.abs(c.volume-prints.filter(f=>f.symbol===c.symbol).reduce((v,f)=>v+f.price*f.quantity,0))<.01),"turnover must equal actual prints per coin");
 assert.equal(market.playerHistory,undefined);
 assert.equal(market.playerFills,undefined);
 const order=await result("order",host,{symbol:"BTC",side:"buy",quantity:0.01,price:50000000});
@@ -245,7 +246,7 @@ const paid=net.cash;clearRisk(moved);await derivatives.matchOrders(moved);
 assert.equal(net.cash,paid);
 for(const side of ["long","short"]){
  const c=moved.coins[0];c.price=side==="long"?94:106;
- net.positions=[100,side==="long"?97:103].map((entry,i)=>({id:String(i),entry,margin:5760e6,leverage:20,side,symbol:"BTC"}));
+ net.positions=[100,side==="long"?97:103].map((entry,i)=>({id:String(i),entry,margin:5760e6*62/24,leverage:20,side,symbol:"BTC"}));
  clearRisk(moved);
  assert.equal(net.positions.length,0);
  assert.match(moved.events[0].text,/2차/);
@@ -329,12 +330,15 @@ console.log("PASS: 5-client cycle, protected deltas, sixth blocked, spot and fut
 
 // Deterministic 15-minute market sample. Compare funded executions across desks.
 const sampleRoom={tick:1,coins:structuredClone(created.coins),events:[],fills:[],orders:[],players:{}};
-let seed=7907;const counts={},gaps={},seen={},start=performance.now();let impact=0,peakWon=0,aiWon=0;
+const blocks={};let seed=7907;const counts={},gaps={},seen={},start=performance.now();let impact=0,peakWon=0,aiWon=0;
 try{
  Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
  for(let second=1;second<=900;second++){
   const t=second*1000;simulateTraders(sampleRoom,t,second<300?"bull":second<600?"sideways":"bear");
   for(const fill of sampleRoom.fills.filter(f=>f.at===t)){
+   const stat=blocks[fill.style]??={ten:0,hundred:0,max:0};
+   stat.ten+=Number(fill.total>=1e9);stat.hundred+=Number(fill.total>=1e10);stat.max=Math.max(stat.max,Math.round(fill.total));
+   assert.ok(Math.abs(fill.price*fill.quantity-fill.total)<.001);
    peakWon=Math.max(peakWon,fill.total);aiWon+=fill.total;counts[fill.style]=(counts[fill.style]||0)+1;impact=Math.max(impact,Math.abs(fill.impact));
    if(seen[fill.username])(gaps[fill.style]??=[]).push(second-seen[fill.username]);
    seen[fill.username]=second;
@@ -342,7 +346,10 @@ try{
  }
 }finally{Math.random=rng}
 assert.equal(new Set(roster.map(x=>x.name)).size,84);
-assert.ok(Object.keys(seen).length>=80);assert.ok(peakWon>=1e9);
+assert.ok(Object.keys(seen).length>=80);console.log("block stats",JSON.stringify(blocks),JSON.stringify(Object.fromEntries(sampleRoom.coins.map(c=>[c.symbol,+(c.volume/1e8).toFixed(2)]))));
+assert.ok(blocks["고래"].ten>10&&blocks["기관"].ten>10&&peakWon>=1e10);
+assert.ok(Math.abs(sampleRoom.coins.reduce((n,c)=>n+c.volume,0)-aiWon)<1);
+assert.ok(sampleRoom.coins.every(c=>c.volume>0&&c.price>0));
 console.log("AI won",Math.round(aiWon),Math.round(peakWon),sampleRoom.coins.map(c=>[c.symbol,Math.round(c.volume)]).slice(0,6));assert.ok(counts["단타"]>counts["고래"]*4&&impact>.018);
 console.log("AI sample",JSON.stringify({counts,meanSeconds:Object.fromEntries(Object.entries(gaps).map(([k,v])=>[k,+(v.reduce((a,b)=>a+b)/v.length).toFixed(1)])),peakImpact:impact,msPerStep:(performance.now()-start)/900}));
 const barsTest=vm.runInContext('candles([{t:1000,prices:{BTC:10},volumes:{BTC:0}},{t:2000,prices:{BTC:15},volumes:{BTC:20}},{t:3000,prices:{BTC:9},volumes:{BTC:30}}],"BTC",5)',context);
@@ -630,7 +637,8 @@ const lastShib=sold.coins.find(c=>c.symbol==="ARB");
 assert.ok(lastShib.price<thin.price&&lastShib.price>thin.price*.99);
 assert.equal(lastShib.price,sold.history.at(-1).prices.ARB);
 assert.equal(sold.me.positions.length,1);assert.equal(sold.me.positions[0].price,thin.price);
-assert.ok(sold.books.find(b=>b.symbol==="ARB").spot.length<entered.books.find(b=>b.symbol==="ARB").spot.length);
+const arbBidQty=view=>view.books.find(b=>b.symbol==="ARB").spot.reduce((n,[bid,,qty])=>n+bid*qty,0);
+assert.ok(Math.abs((arbBidQty(entered)-arbBidQty(sold))*thin.price-425000000)<.01);
 console.log("PASS: 100k/1m margin x 2/20/100, multi-level full closes, spot depth and liquidation");
 
 // Isolated operator fixture. Exercise the public Worker entry point with a separate identity verifier.
