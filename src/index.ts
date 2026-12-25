@@ -712,6 +712,19 @@ function bankrupt(room:Room,p:Player){
  p.realizedPnl=-room.settings.startingCash;
  p.out=true;
 }
+// Invoked inside the serialized room request, before its single persist.
+function restartPlayer(room:Room,p:Player,legacy=false){
+ if(!room.publicMarket&&(p.retries||0)>=1)return fail("코드방 재도전은 한 번만 가능합니다.",409);
+ if(legacy){
+  if(!p.out)return fail("파산 후에만 재참가할 수 있습니다.",409);
+ }else{
+  const total=equity(p,room.coins);
+  if(p.out||!Number.isFinite(total)||total>=room.settings.startingCash*.1)return fail("순자산이 시작 자금의 10% 미만일 때만 신청할 수 있습니다.",409);
+  bankrupt(room,p);
+ }
+ p.out=false;p.retries=(p.retries||0)+1;
+ p.cash=room.settings.startingCash;p.realizedPnl=0;p.lastBuys={};
+}
 export function periodBaseline(room:Room,now:number){
  if(!room.publicMarket)return;
  const day=Math.floor((now+32400000)/86400000);
@@ -1696,18 +1709,8 @@ export class GameRoom {
   const participant=room.players[identity.userId];
   if(path==="/bankrupt"||path==="/retry"){
    if(room.status!=="running"||body.round!==room.startedAt||body.attempt!==(participant.retries||0)||body.confirm!==true)return fail("현재 경기와 재도전 횟수를 확인하세요.",409);
-   if(path==="/bankrupt"){
-    if(participant.out||equity(participant,room.coins)>=room.settings.startingCash*.1)return fail("순자산이 시작 자금의 10% 미만일 때만 신청할 수 있습니다.",409);
-    bankrupt(room,participant);
-   }else{
-    if(!room.publicMarket&&(participant.retries||0)>=1)return fail("코드방 재도전은 한 번만 가능합니다.",409);
-    if(!participant.out)return fail("파산 후에만 재참가할 수 있습니다.",409);
-    participant.out=false;
-    participant.retries=(participant.retries||0)+1;
-    participant.cash=room.settings.startingCash;
-    participant.realizedPnl=0;
-    participant.lastBuys={};
-   }
+   const denied=restartPlayer(room,participant,path==="/retry");
+   if(denied)return denied;
    await this.persist(room);
    return json({room:await this.publicRoom(room,participant.userId)});
   }
@@ -1980,8 +1983,7 @@ export class GameRoom {
    const value=equity(p,room.coins);
    if(!Number.isFinite(value))return fail("자산 계산 오류");
    if(kind==="bankruptcy"){
-    if(value>=room.settings.startingCash*.1)return fail("순자산 10% 미만만 가능합니다.",409);
-    bankrupt(room,p);
+    const denied=restartPlayer(room,p);if(denied)return denied;
    }else{
     const held=reservedContracts(room,target)+room.orders.filter(o=>o.userId===target&&o.side==="buy").reduce((v,o)=>v+o.price*o.remaining*(1+rate(room)),0);
     if(!Number.isSafeInteger(amount)||!amount||Math.abs(amount)>1e12||!Number.isSafeInteger((p.adjustment||0)+amount)||
