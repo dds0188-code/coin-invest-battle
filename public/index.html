@@ -527,6 +527,10 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <div class="boardHead"><button id="versionBack" hidden>‹ 목록으로</button><h2 id="patchTitle">패치노트</h2><form method="dialog"><button autofocus>닫기</button></form></div>
 <div class="boardBody">
 <div id="versionList"></div>
+<article hidden><h3><span>v2.1.9</span>시장 유동성과 실시간 봉 개선<time>2026.12.26 KST</time></h3>
+<p>주요 종목을 중심으로 호가 물량을 늘리고 강제 청산이 시장에 주는 충격을 줄였습니다. 대형 투자자의 자금과 주문 규모를 늘리고 상장·상폐 일정 전후에는 관련 종목에도 주문이 분산됩니다.</p>
+<p>과열·급락은 최근 1분 이내에 현물 거래가 있고 관측 가격이 8% 이상 움직일 때 표시합니다. 최소 관측 시간은 10초입니다.</p>
+<p>실시간 연결이 5개 이하일 때 시세 전송 간격을 단축했습니다. 진행 중인 봉에는 갱신 사이의 현물 체결 가격 범위도 반영합니다.</p></article>
 <article hidden><h3><span>v2.1.8</span>파산 신청 즉시 재도전과 PC 공통 채팅<time>2026.12.26 KST</time></h3>
 <p>순자산이 시작 자금의 10% 미만이고 재도전이 가능하면 파산 신청 확인과 함께 보유 자산·포지션·주문을 정리하고 시작 자금을 즉시 지급합니다. 코드방은 1회만 가능하며 추가 지급액은 누적 순위에서 차감됩니다. 이미 파산 처리된 참가자는 재참가 버튼을 사용하세요.</p>
 <p>PC에서 채팅을 펼치면 거래·자산·종목·뉴스·순위로 이동해도 오른쪽에 채팅이 남습니다. 모바일은 별도 채팅 탭을 유지합니다.</p></article>
@@ -875,7 +879,7 @@ function connectFeed(){
    room.books=[...(room.books||[]).filter(b=>b.symbol!==data.book.symbol),data.book];
    room.orders=[...(room.orders||[]).filter(o=>o.symbol!==data.book.symbol),...data.orders];
   }
-  const point={t:data.t,amounts:data.amounts,units:data.units,prices:{},volumes:{}};
+  const point={t:data.t,ranges:data.ranges,amounts:data.amounts,units:data.units,prices:{},volumes:{}};
   for(const [symbol,price,volume,change,units,activity,index] of data.marks){
    const c=room.coins.find(x=>x.symbol===symbol);if(!c){refresh();return}
    c.index=index;if(activity)c.activity=activity;
@@ -893,7 +897,7 @@ function connectFeed(){
    value+=pos.margin+pos.pnl;
   }
   me.total=value;me.unrealizedPnl=Object.entries(me.holdings).reduce((total,[s,q])=>total+q*((point.prices[s]||0)-(me.avgCost?.[s]||0)),0)+(me.positions||[]).reduce((a,p)=>a+p.pnl,0);
-  priceHeader();updateBreadth();marketInfo();drawChart();renderTape();renderBook();
+  priceHeader();updateBreadth();marketInfo();queueLiveChart();renderTape();renderBook();
   balanceUI(me);
   const profit=(value/room.settings.startingCash-1)*100;
   $("profit").textContent=(profit>=0?"+":"")+groupPercent(profit.toFixed(2))+"%";$("profit").className=pnlClass(profit);
@@ -1426,8 +1430,12 @@ function upcoming(query){
 function marketRisks(c){
  const flags=[];
  if(c.scheduled)flags.push("상폐 예정");else if(c.warning)flags.push("상폐 주의");
- if(c.change>=.25)flags.push("과열");
- if(c.change<=-.25)flags.push("급락");
+ const history=room.history||[],last=history.at(-1),base=last&&history.find(s=>s.t>=last.t-60000&&s.prices[c.symbol]>0);
+ if(base&&last.t-base.t>=10000&&last.volumes?.[c.symbol]>base.volumes?.[c.symbol]){
+  const move=c.price/base.prices[c.symbol]-1;
+  if(move>=.08)flags.push("최근 1분 내 과열");
+  if(move<=-.08)flags.push("최근 1분 내 급락");
+ }
  const levels=[...(room.books?.find(b=>b.symbol===c.symbol)?.spot.map(([bid,price,remaining])=>({symbol:c.symbol,price,remaining,side:bid?"buy":"sell"}))||room.quotes||[]),...(room.orders||[])].filter(q=>q.symbol===c.symbol&&Math.abs(q.price/c.price-1)<=.01);
  const depth=side=>levels.filter(q=>q.side===side).reduce((sum,q)=>sum+q.price*q.remaining,0);
  if(Math.min(depth("buy"),depth("sell"))<100000)flags.push("저유동성");
@@ -1590,10 +1598,11 @@ function candles(samples,symbol,seconds){
   const amount=s.amounts?s.amounts[symbol]||0:Math.max(0,volume-(prev?.volume??volume));
   let b=output.at(-1);
   if(!b||b.t!==t){
-   const open=value;
+   const open=s.ranges?.[symbol]?.[0]??value;
    b={t,open,close:value,high:open,low:open,amount:0};output.push(b);
   }
-  b.high=Math.max(b.high,value);b.low=Math.min(b.low,value);b.close=value;b.amount+=amount;
+  const r=s.ranges?.[symbol];
+  b.high=Math.max(b.high,value,r?.[1]??value);b.low=Math.min(b.low,value,r?.[2]??value);b.close=value;b.amount+=amount;
   if(s.units&&b.units!==null)b.units=(b.units||0)+(s.units[symbol]||0);
   else if(!s.units)b.units=null;
   prev={volume,value};
@@ -1694,6 +1703,11 @@ function inspectBar(e){
  const {shown,plot,slot}=chartHit,x=e.clientX-$("chart").getBoundingClientRect().left;
  const stamp=shown[shown.length-Math.ceil((plot-x)/slot)]?.t??null;
  if(inspected!==stamp){inspected=stamp;drawChart()}
+}
+let chartFrame=0;
+function queueLiveChart(){
+ if(chartFrame||document.hidden||pinned!==null)return;
+ chartFrame=requestAnimationFrame(()=>{chartFrame=0;drawChart()});
 }
 function drawChart(){
  const cv=$("chart"),w=cv.clientWidth,h=cv.clientHeight;

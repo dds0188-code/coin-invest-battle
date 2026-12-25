@@ -3,14 +3,14 @@ type Account = {version?:number;observed?:number;lastSeen?:number; id:string; us
 type Session = {version?:number; userId:string; expiresAt:number };
 type RoomVisit = { code:string; isHost:boolean; startingCash:number; duration:number; maxPlayers:number; visitedAt:number };
 type Identity = {pin?:string;admin?:boolean;userId:string;username:string};
-type Coin = { pressureWon?:number; index?:number; fundingRate?:number; recentWon?:number;trackedWon?:number; activity?:number[]; pool?:LimitOrder[]; spotUnits?:number; sampledUnits?:number; futuresDepth?:{price:number;side:string;remaining:number}[]; depth?:{buy:number;sell:number}; symbol:string; name:string; price:number; change:number; open?:number; high?:number; low?:number; volume?:number; tickTrades?:number };
+type Coin = { printRange?:number[]; pressureWon?:number; index?:number; fundingRate?:number; recentWon?:number;trackedWon?:number; activity?:number[]; pool?:LimitOrder[]; spotUnits?:number; sampledUnits?:number; futuresDepth?:{price:number;side:string;remaining:number}[]; depth?:{buy:number;sell:number}; symbol:string; name:string; price:number; change:number; open?:number; high?:number; low?:number; volume?:number; tickTrades?:number };
 type Results=Record<string,{net:number;capital:number;fees:number;funding:number;missing:boolean}>;
 type Player = { spotResults?:Results; contractResults?:Results; entries?:{at:number;symbol:string;side:string;price:number;quantity:number;margin:number;fee:number}[]; lastChat?:number; fundingLog?:{at:number;symbol:string;side:string;amount:number;rate:number}[]; buyFees?:Record<string,number>; adjustment?:number; publicPolicy?:number; lastWave?:string; out?:boolean; periods?:{day:number;week:number;daily:number;weekly:number}; retries?:number; lastFill?:number; admitted?:number; nextAt?:number;lastAt?:number;newsId?:string;target?:string;holdUntil?:number; lastBuys?:Record<string,number>;quick?:number; seed?:number;floor?:number;futuresCount?:number; fees?:number;liquidations?:number;requests?:string[]; positions?:Position[];settlements?:{entry?:number;entryFee?:number;funding?:number;orderId?:string;released?:number;credit?:number;cost?:number;left?:number;quantity?:number;price?:number;levels?:number;symbol:string;side:string;profit:number;reason:string;at:number}[]; userId:string; username:string; cash:number; holdings:Record<string,number>; avgCost?:Record<string,number>; realizedPnl?:number; joinedAt:number; trades:number };
 type LimitOrder = Stops & { automatic?:boolean; id:string; userId:string; symbol:string; side:"buy"|"sell"; price:number; quantity:number; remaining:number; createdAt:number };
 type Fill = { order?:string;fee?:number;basis?:number;entryFee?:number; source?:string; contract?:string; style?:string;impact?:number; id:string; userId:string; username:string; symbol:string; side:"buy"|"sell"; price:number; quantity:number; total:number; at:number };
 type Operation={moves?:{symbol:string;old:number;next:number}[];detail?:string;id:string;at:number;actor:string;code:string;symbol:string;kind:string;before:number;after:number;total:number;quantity:number};
 type Plan={reason?:string;id:string;symbol:string;kind:"list"|"delist";announced:number;due:number;at:number;done?:number};
-type Room = { lastFundingTick?:number; chat?:{id:string;name:string;text:string;at:number}[]; regimeUntil?:number;manualRegime?:string;theme?:string;themeUntil?:number;priorBTC?:number;cycleStart?:number;nextCycle?:number;phase?:number;surge?:{symbol:string;remaining:number}; fundingSeconds?:number; fundingReserve?:number; controlVersion?:number; plans?:Plan[];lastStep?:number;retired?:string[];finalBars?:Record<string,Series>;signalId?:string; legacyChart?:boolean;archived?:boolean;archiveFull?:number;clearArchive?:boolean;blocks?:Block[];carry?:Series; reaction?:{id:string;symbol:string;at:number;direction:number;remaining:number};operator?:string;audit?:Operation[]; indexed?:boolean; activityAt?:number; publicMarket?:boolean; contracts?:Contract[]; listing?:string; listingStep?:number; used?:string[]; review?:string; echo?:{symbol:string;move:number;tick:number}[]; flows?:Room["events"]; bars?:Record<string,number[][]>; revision?:number; bots?:Record<string,Player>; quotes?:LimitOrder[]; regime?:string; tick?:number; deleteAt?:number; stopped?:boolean; code:string; hostId:string; settings:{mode?:string;difficulty?:number;volatility?:number;aiRace?:boolean;feeBps?:number;allowFutures?:boolean;maxLeverage?:number;startingCash:number; duration:number; allowLateJoin:boolean; maxPlayers:number}; status:"waiting"|"running"|"finished"; createdAt:number; startedAt:number; endsAt:number|null; coins:Coin[]; players:Record<string,Player>; history:{t:number;amounts?:Record<string,number>;units?:Record<string,number>;volumes?:Record<string,number>;prices:Record<string,number>}[]; events:{id:string;text:string;t:number;sentiment?:"positive"|"negative";impact?:number}[]; orders:LimitOrder[]; fills:Fill[]; playerHistory?:{t:number;values:Record<string,number>}[]; playerFills?:Record<string,Fill[]> };
+type Room = { lastFundingTick?:number; chat?:{id:string;name:string;text:string;at:number}[]; regimeUntil?:number;manualRegime?:string;theme?:string;themeUntil?:number;priorBTC?:number;cycleStart?:number;nextCycle?:number;phase?:number;surge?:{symbol:string;remaining:number}; fundingSeconds?:number; fundingReserve?:number; controlVersion?:number; plans?:Plan[];lastStep?:number;retired?:string[];finalBars?:Record<string,Series>;signalId?:string; legacyChart?:boolean;archived?:boolean;archiveFull?:number;clearArchive?:boolean;blocks?:Block[];carry?:Series; reaction?:{id:string;symbol:string;at:number;direction:number;remaining:number};operator?:string;audit?:Operation[]; indexed?:boolean; activityAt?:number; publicMarket?:boolean; contracts?:Contract[]; listing?:string; listingStep?:number; used?:string[]; review?:string; echo?:{symbol:string;move:number;tick:number}[]; flows?:Room["events"]; bars?:Record<string,number[][]>; revision?:number; bots?:Record<string,Player>; quotes?:LimitOrder[]; regime?:string; tick?:number; deleteAt?:number; stopped?:boolean; code:string; hostId:string; settings:{mode?:string;difficulty?:number;volatility?:number;aiRace?:boolean;feeBps?:number;allowFutures?:boolean;maxLeverage?:number;startingCash:number; duration:number; allowLateJoin:boolean; maxPlayers:number}; status:"waiting"|"running"|"finished"; createdAt:number; startedAt:number; endsAt:number|null; coins:Coin[]; players:Record<string,Player>; history:{t:number;ranges?:Record<string,number[]>;amounts?:Record<string,number>;units?:Record<string,number>;volumes?:Record<string,number>;prices:Record<string,number>}[]; events:{id:string;text:string;t:number;sentiment?:"positive"|"negative";impact?:number}[]; orders:LimitOrder[]; fills:Fill[]; playerHistory?:{t:number;values:Record<string,number>}[]; playerFills?:Record<string,Fill[]> };
 const START_COINS:Coin[] = [
  {symbol:"BTC",name:"비트코인",price:95000000,change:0},{symbol:"ETH",name:"이더리움",price:3500000,change:0},
  {symbol:"SOL",name:"솔라나",price:215000,change:0},{symbol:"XRP",name:"리플",price:3200,change:0},
@@ -77,7 +77,7 @@ export function clearRisk(room:Room,only?:string){
    waves++;
    // Forced flow affects the mark but is not a spot trade.
    const old=c.price;
-   c.price=Math.max(.000001,Math.min(1e12,old*(1+.075*Math.tanh(forced/depthModel(room,c).depth*.55))));
+   c.price=Math.max(.000001,Math.min(1e12,old*(1+.075*Math.tanh(forced/depthModel(room,c).depth*(c.symbol==="BTC" ? .24 : .48)))));
    if(c.index)c.index=clamp(c.index*c.price/old,.000001,1e12);
    delete c.futuresDepth;
    c.change=(1+c.change)*c.price/old-1;
@@ -114,7 +114,7 @@ function depthModel(room:Room,c:Coin){
  const crowd=Math.max(0,members(room).filter(p=>p.userId!=="market-maker").length-1);
  const flow=Math.log1p((c.recentWon||0)/(base*1e6));
  const shock=room.reaction?.symbol===c.symbol&&room.reaction.remaining>0;
- const depth=base*62e6*(1+.18*Math.max(0,Math.log2(capital))+.09*Math.sqrt(crowd)+.22*Math.min(2,flow))*(shock ? .72 : 1);
+ const depth=base*(base>=2400?290e6:base>=900?195e6:base>=400?160e6:125e6)*(1+.18*Math.max(0,Math.log2(capital))+.09*Math.sqrt(crowd)+.22*Math.min(2,flow))*(shock ? .72 : 1);
  const spread=Math.min(3.8,Math.pow(4600/base,.44)*(shock?1.5:1));
  return {depth,spread};
 }
@@ -775,7 +775,7 @@ const baseRoster=desks.flatMap(([style,delay,size,react,horizon,names],group)=>n
  style,name,group,delay:delay*(.7+j*.12),size:size*(.65+j*.14),react:react*(.8+j*.09),horizon:horizon*(.7+j*.13)
 })));
 const secondDesk="호가 질주|장초 매복|틱 수집가|단기 돌파|낙폭 사냥꾼|반등 탐정|쌍방 호가|균형 추|유동성 항구|입찰 장인|차익 연구소|시세 나침반|저금통|공포 탈출|열혈 수진|불꽃 추격|신중한 보리|초록 새싹|느린 적립|산길 연금|장기 농부|묵묵한 나무|인내의 돌|겨울잠 곰|남해 혹등고래|심해 잠수함|대양 지배자|검은 돌고래|빙하 범고래|극지 대왕|도시 매집단|자정 돌격대|역풍 기획단|심야 분할단|은하 상단|매물 탐사대|백두 펀드|대륙 자산|가치 운용단|금강 전략|북극성 투자|인덱스 연구원".split("|");
-export const roster=[...baseRoster,...baseRoster.map((p,i)=>({...p,name:secondDesk[i],delay:p.delay*1.23,size:p.size*1.32}))].map(p=>({...p,size:p.size*[16,40,7,26,112,45,320][p.group],delay:p.delay*.76}));
+export const roster=[...baseRoster,...baseRoster.map((p,i)=>({...p,name:secondDesk[i],delay:p.delay*1.23,size:p.size*1.32}))].map(p=>({...p,size:p.size*[28,88,7,52,245,145,720][p.group],delay:p.delay*.76}));
 const clamp=(n:number,min:number,max:number)=>Math.min(max,Math.max(min,n));
 export function simulateTraders(room:Room,now:number,regime:string){
  room.regime=regime;
@@ -810,7 +810,14 @@ export function simulateTraders(room:Room,now:number,regime:string){
  const pool=room.coins;
  // Share a finite directional budget across autonomous prints until the next quote refresh.
  const used=new Map<string,number>();
- const quiet=pool.reduce((a,b)=>(a.recentWon||0)/(liquidityKRW[a.symbol]||230)<=(b.recentWon||0)/(liquidityKRW[b.symbol]||230)?a:b,pool[0]);
+ // Only live symbols can trade. Before listing, related assets can attract interest.
+ const plans=(room.plans||[]).filter(p=>p.done?now-p.done<90000:p.at-now<120000||now-p.announced<60000);
+ const event=plans.length?plans[Math.floor(now/4000)%plans.length]:undefined;
+ const eventCoin=event&&pool.find(c=>c.symbol===event.symbol);
+ const peers=event?pool.filter(c=>c!==eventCoin&&sector(c.symbol)===sector(event.symbol)):[];
+ const quietPool=pool.filter(c=>Math.abs(c.change)<.5);
+
+ const quiet=(quietPool.length?quietPool:pool).reduce((a,b)=>(a.recentWon||0)/(liquidityKRW[a.symbol]||230)<=(b.recentWon||0)/(liquidityKRW[b.symbol]||230)?a:b,quietPool[0]||pool[0]);
  for(const [i,profile] of roster.entries()){
   const {group:g,delay,size,react,horizon}=profile;
   const userId="bot:"+i,username="AI "+profile.name;
@@ -852,8 +859,10 @@ export function simulateTraders(room:Room,now:number,regime:string){
   if(!reacts&&bot.nextAt>now&&!(breaking&&Math.random()<react*.26&&now-(bot.lastAt||0)>delay*200)){quote(book);continue}
   const inCycle=bot.target&&now<(bot.holdUntil||0)?pool.find(c=>c.symbol===bot.target):undefined;
   const follows=focusTrend&&!reacts&&!breaking&&[0,2,3,5].includes(g)&&Math.random()<Math.min(.46,Math.abs(move)*6);
-  const asset=reacts?target:follows?focusTrend!:breaking&&Math.random()<Math.min(.92,react*.52)?fresh[Math.floor(Math.random()*fresh.length)]:
-   quiet&&[1,5,6].includes(g)&&Math.random()<.12?quiet:thematic.length&&[5,6].includes(g)&&Math.random()<.28?thematic[Math.floor(Math.random()*thematic.length)]:inCycle||(Math.random()<.38?pool[Math.floor(Math.random()*pool.length)]:Math.random()<.46?root:focus);
+  const rotate=event&&[0,1,2,4,5,6].includes(g)&&Math.random()<(g===4 ? .14 : .26);
+  const rotation=rotate?(eventCoin&&(!peers.length||Math.random()<.74)?eventCoin:peers[Math.floor(Math.random()*peers.length)]):undefined;
+  const asset=reacts?target:rotation?rotation:follows?focusTrend!:breaking&&Math.random()<Math.min(.92,react*.52)?fresh[Math.floor(Math.random()*fresh.length)]:
+   quiet&&[1,5,6].includes(g)&&Math.random()<.17?quiet:thematic.length&&[5,6].includes(g)&&Math.random()<.28?thematic[Math.floor(Math.random()*thematic.length)]:inCycle||(Math.random()<.38?pool[Math.floor(Math.random()*pool.length)]:Math.random()<.46?root:focus);
   if(!inCycle||bot.target!==asset.symbol){bot.target=asset.symbol;bot.holdUntil=now+horizon*(650+Math.random()*700)}
   const price=asset.price,symbol=asset.symbol,held=bot.holdings[symbol]||0;
   const anchor=asset.open||price,dist=Math.log(price/anchor);
@@ -870,7 +879,8 @@ export function simulateTraders(room:Room,now:number,regime:string){
    (bot.holdUntil!-now>horizon*430?1:-1)+jitter*.3,
    signal+(.1-inventory)*5+mood*.25+jitter*.35-dist
   ][g];
-  const buy=reacts&&g!==3&&g!==1?wave.direction>0:follows?(g===3?move<0:move>0):score>0;
+  const reducing=rotation===eventCoin&&eventCoin&&asset===eventCoin&&event?.kind==="delist"&&held>0&&g!==3&&Math.random()<.58;
+  const buy=reducing?false:rotation===asset&&g===1?(!held||Math.random()<.42):reacts&&g!==3&&g!==1?wave.direction>0:follows?(g===3?move<0:move>0):score>0;
   if(reacts){bot.lastWave=wave.id;wave.remaining--}
   const burst=g===5&&Math.random()<.56||g===2&&Math.abs(signal)>.3;
   bot.nextAt=now+1000*Math.max(.7,delay*(burst ? .13 : .3-Math.log(Math.max(.001,Math.random()))*.75)/Math.sqrt(difficulty));
@@ -879,7 +889,7 @@ export function simulateTraders(room:Room,now:number,regime:string){
   const base=liquidityKRW[symbol]||230;
   const scale=Math.pow(base/1600,.36);
   const block=big&&Math.random()<(g===4 ? .045 : .025);
-  const requested=size*(.22+Math.random()*.95)*(block?(g===4?19:32):big?3.6:1)*difficulty*scale;
+  const requested=size*(rotation===asset&&g!==2?1.35:1)*(.22+Math.random()*.95)*(block?(g===4?19:32):big?3.6:1)*difficulty*scale;
   const depth=depthModel(room,asset).depth,key=symbol+(buy?"+":"-"),spent=used.get(key)||0;
   const total=Math.min(requested,buy?bot.cash/(1+fee):held*price,Math.max(0,depth*.35-spent));
   if(total>=1){
@@ -888,17 +898,17 @@ export function simulateTraders(room:Room,now:number,regime:string){
    bot.cash+=buy?-total:total;charge(bot,total*fee);
    bot.holdings[symbol]=Math.max(0,held+(buy?quantity:-quantity));bot.trades++;
    const liquidity=Math.max(MARKET_LIQUIDITY[symbol]||6000000,(depth-spent)*.2)+room.orders.filter(o=>o.symbol===symbol&&o.side===(buy?"sell":"buy")&&!o.stop&&!o.take&&Math.abs(o.price/price-1)<.015).reduce((v,o)=>v+o.price*o.remaining,0);
-   const raw=Math.pow(total/liquidity,.78)*(big ? .039 : g===5 ? .018 : .012);
+   const raw=Math.pow(total/liquidity,.78)*(big ? .039 : g===5 ? .018 : .012)*(base>=2400 ? .65 : 1);
    const impact=(buy?1:-1)*Math.min(big ? .085 : .024,raw)*clamp(1-(buy?1:-1)*dist*.55,.18,1.55);
    asset.price=clamp(price*(1+impact),Math.max(.000001,anchor*.005),Math.min(1e12,anchor*40));
    const change=asset.price/price-1;
    asset.change=(1+asset.change)*(1+change)-1;
-   activity(asset,2,quantity,total);
+   spotRange(asset,price);activity(asset,2,quantity,total);
    asset.spotUnits=(asset.spotUnits||0)+quantity;asset.volume=(asset.volume||0)+total;asset.tickTrades=(asset.tickTrades||0)+1;
    asset.high=Math.max(asset.high||price,asset.price);asset.low=Math.min(asset.low||price,asset.price);
    room.fills.unshift({id:rand(6),userId,username,source:"AI",symbol,side:buy?"buy":"sell",price,quantity,total,at:now,impact:change,style:profile.style});
-   if([4,5,6].includes(g)&&total>=Math.max(5e8,base*8e5)&&
-      (Math.abs(change)>=.005||total>=base*2.5e6)&&
+   if([4,5,6].includes(g)&&total>=Math.max(1e9,base*1.4e6)&&
+      (Math.abs(change)>=.005||total>=base*4e6)&&
       !room.flows?.some(e=>now-e.t<12000&&e.text.startsWith(symbol+" · "))){
     room.flows??=[];room.flows.unshift({id:rand(6),text:symbol+" · "+username+" 대량 "+(buy?"매수":"매도")+" · "+Math.round(total/10000)+"만원",t:now,impact:change,sentiment:buy?"positive":"negative"});
     room.flows.length=Math.min(40,room.flows.length);
@@ -933,7 +943,8 @@ function seconds(history:Room["history"],rows:Series={},only?:string){
   for(const symbol of only?[only]:Object.keys(tick.prices)){
    const v=tick.prices[symbol];if(!(v>0))continue;
    const amount=tick.amounts?tick.amounts[symbol]||0:Math.max(0,(tick.volumes?.[symbol]||0)-(prev?.volumes?.[symbol]??tick.volumes?.[symbol]??0));
-   fold(rows[symbol]??=[],[tick.t,v,v,v,v,amount,tick.units?tick.units[symbol]||0:-1],1000);
+   const r=tick.ranges?.[symbol];
+   fold(rows[symbol]??=[],[tick.t,r?.[0]??v,Math.max(v,r?.[1]??v),Math.min(v,r?.[2]??v),v,amount,tick.units?tick.units[symbol]||0:-1],1000);
   }
   prev=tick;
  }
@@ -1047,17 +1058,25 @@ function chartPage(sql:SqlStorage,room:Room,symbol:string,period:number,before:n
  return json({bars:all.slice(-96).map(b=>b[6]<0?b.slice(0,6):b),more:more||all.length>96,round:room.startedAt,through:room.history.at(-1)?.t,full:room.archiveFull,legacy:room.legacyChart||!!room.history.length&&!room.history[0].amounts});
 }
 
+function spotRange(c:Coin,price:number){
+ const r=c.printRange??=[price,price,price];
+ r[1]=Math.max(r[1],price);r[2]=Math.min(r[2],price);
+}
 export function sample(room:Room,t:number){
+ const ranges:Record<string,number[]>={};
  t=Math.max(t,(room.history.at(-1)?.t??-1)+1);
  room.bars??={};
  const prior=room.history.at(-1);
  const units:Record<string,number>={},amounts:Record<string,number>={};
  if(prior&&!prior.amounts)room.legacyChart=true;
  for(const coin of room.coins){
-  const qty=Math.max(0,(coin.spotUnits||0)-(coin.sampledUnits??(prior?coin.spotUnits||0:0)));
+  const range=coin.printRange;
+  if(range){ranges[coin.symbol]=range;delete coin.printRange}
+  const open=range?.[0]??coin.price,high=Math.max(coin.price,range?.[1]??coin.price),low=Math.min(coin.price,range?.[2]??coin.price);
+  const qty=Math.max(0,(coin.spotUnits||0)-(coin.sampledUnits??(prior?.prices[coin.symbol]!=null?coin.spotUnits||0:0)));
   coin.sampledUnits=coin.spotUnits||0;
   if(qty)units[coin.symbol]=qty;
-  const delta=Math.max(0,(coin.volume||0)-(prior?.volumes?.[coin.symbol]??coin.volume??0));
+  const delta=Math.max(0,(coin.volume||0)-(prior?.volumes?.[coin.symbol]??(prior&&!prior.prices[coin.symbol]?0:coin.volume??0)));
   if(delta)amounts[coin.symbol]=delta;
   for(const minutes of [1,3,5,10,30,60,1440]){
    const span=minutes*60000,offset=minutes===1440?32400000:0;
@@ -1065,14 +1084,14 @@ export function sample(room:Room,t:number){
    const key=coin.symbol+"/"+minutes;
    const series=room.bars[key]??=[];
    let b=series.at(-1);
-   if(!b||b[0]!==stamp){b=[stamp,coin.price,coin.price,coin.price,coin.price,0,0];series.push(b)}
-   b[2]=Math.max(b[2],coin.price);b[3]=Math.min(b[3],coin.price);b[4]=coin.price;b[5]+=delta;if(b.length>6)b[6]+=qty;
+   if(!b||b[0]!==stamp){b=[stamp,open,high,low,coin.price,0,0];series.push(b)}
+   b[2]=Math.max(b[2],high);b[3]=Math.min(b[3],low);b[4]=coin.price;b[5]+=delta;if(b.length>6)b[6]+=qty;
 
   }
  }
  for(const key of Object.keys(room.bars))if(!room.coins.some(c=>key.startsWith(c.symbol+"/")))delete room.bars[key];
 
- room.history.push({t,units,amounts,prices:Object.fromEntries(room.coins.map(c=>[c.symbol,c.price])),volumes:Object.fromEntries(room.coins.map(c=>[c.symbol,c.volume||0]))});
+ room.history.push({t,ranges,units,amounts,prices:Object.fromEntries(room.coins.map(c=>[c.symbol,c.price])),volumes:Object.fromEntries(room.coins.map(c=>[c.symbol,c.volume||0]))});
  spill(room);
 }
 const tape=(f:Fill)=>({source:f.source,contract:f.contract,symbol:f.symbol,side:f.side,price:f.price,quantity:f.quantity,at:f.at,username:f.source==="유저"?"유저":f.username,style:f.style,impact:f.impact});
@@ -1267,7 +1286,7 @@ export class GameRoom {
    this.pulseTimer=undefined;
    const task=this.queue.then(()=>this.pulse());
    this.queue=task.catch(e=>{console.error("Market feed",e);this.disconnect()}).then(()=>this.schedule());
-  },1000);
+  },this.watchers.size>5?1000:800);
  }
  private connect(room:Room,id:string){
   if(room.status!=="running"||this.watchers.size>=(room.publicMarket?60:20))return fail("실시간 연결 불가",409);
@@ -1332,7 +1351,7 @@ export class GameRoom {
   const end=room.fills.findIndex(f=>f.id===before);
   const trades=room.fills.slice(0,end<0?16:end).map(f=>f.userId===room.operator?{...tape(f),username:"AI 심해 대왕고래"}:tape(f));
   const changed=new Set(trades.map(f=>f.symbol));
-  const frame={previous:old?.t,t:room.history.at(-1)!.t,amounts:room.history.at(-1)?.amounts,units:room.history.at(-1)?.units,round:room.startedAt,settled,trades,
+  const frame={ranges:room.history.at(-1)?.ranges,previous:old?.t,t:room.history.at(-1)!.t,amounts:room.history.at(-1)?.amounts,units:room.history.at(-1)?.units,round:room.startedAt,settled,trades,
     marks:room.coins.map(c=>[c.symbol,c.price,c.volume||0,c.change,c.spotUnits||0,changed.has(c.symbol)?c.activity:null,c.index])};
   const packets=new Map<string,string>();
   for(const ws of this.watchers)try{
@@ -2147,7 +2166,7 @@ export class GameRoom {
      const source=human?"유저":"AI 심해 대왕고래";
      if(buyer!==reserve)recordFill(room,{id:rand(8),source,order:buy.id,userId:buyer.userId,username:buyer.username,symbol:buy.symbol,side:"buy",price,quantity:qty,total:amount,at},maker===sell);
      if(seller!==reserve)recordFill(room,{id:rand(8),source,order:sell.id,basis,entryFee,fee:amount*(room.publicMarket&&sell.automatic ? .0012 : rate(room)),userId:seller.userId,username:seller.username,symbol:sell.symbol,side:"sell",price,quantity:qty,total:amount,at},maker===buy);
-     const tradedCoin=room.coins.find(c=>c.symbol===buy.symbol);if(tradedCoin){if(human)activity(tradedCoin,0,qty,amount);tradedCoin.open??=tradedCoin.price;if(tradedCoin.price!==price||tradedCoin.index){tradedCoin.index??=tradedCoin.price;tradedCoin.pressureWon=(tradedCoin.pressureWon||0)+amount;}tradedCoin.price=price;tradedCoin.change=price/tradedCoin.open-1;tradedCoin.high=Math.max(price,tradedCoin.high??price);tradedCoin.low=Math.min(price,tradedCoin.low??price);tradedCoin.spotUnits=(tradedCoin.spotUnits||0)+qty;tradedCoin.volume=(tradedCoin.volume||0)+amount;tradedCoin.tickTrades=(tradedCoin.tickTrades||0)+1;}matched=true;break outer;
+     const tradedCoin=room.coins.find(c=>c.symbol===buy.symbol);if(tradedCoin){spotRange(tradedCoin,price);if(human)activity(tradedCoin,0,qty,amount);tradedCoin.open??=tradedCoin.price;if(tradedCoin.price!==price||tradedCoin.index){tradedCoin.index??=tradedCoin.price;tradedCoin.pressureWon=(tradedCoin.pressureWon||0)+amount;}tradedCoin.price=price;tradedCoin.change=price/tradedCoin.open-1;tradedCoin.high=Math.max(price,tradedCoin.high??price);tradedCoin.low=Math.min(price,tradedCoin.low??price);tradedCoin.spotUnits=(tradedCoin.spotUnits||0)+qty;tradedCoin.volume=(tradedCoin.volume||0)+amount;tradedCoin.tickTrades=(tradedCoin.tickTrades||0)+1;}matched=true;break outer;
     }
    }
   }

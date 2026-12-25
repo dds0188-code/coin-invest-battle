@@ -246,7 +246,7 @@ const paid=net.cash;clearRisk(moved);await derivatives.matchOrders(moved);
 assert.equal(net.cash,paid);
 for(const side of ["long","short"]){
  const c=moved.coins[0];c.price=side==="long"?94:106;
- net.positions=[100,side==="long"?97:103].map((entry,i)=>({id:String(i),entry,margin:5760e6*62/24,leverage:20,side,symbol:"BTC"}));
+ net.positions=[100,side==="long"?97:103].map((entry,i)=>({id:String(i),entry,margin:5760e6*290/24*.55/.24,leverage:20,side,symbol:"BTC"}));
  clearRisk(moved);
  assert.equal(net.positions.length,0);
  assert.match(moved.events[0].text,/2차/);
@@ -556,7 +556,7 @@ assert.equal(await transferStore.get("owner-id"),originalOwner.id);
 assert.equal(depthFill.room.coins.find(c=>c.symbol==="BTC").spotUnits,depthFill.executed.quantity);
 const risks=readFileSync(new URL("../public/index.html",import.meta.url),"utf8").split("function marketRisks(c){")[1].split("function marketInfo()")[0];
 const riskTest=vm.runInNewContext("(function(c){"+risks+")",{room:{quotes:[],orders:[]}});
-assert.equal(riskTest({symbol:"BTC",change:.26,warning:true,price:100}),"상폐 주의 · 과열 · 저유동성");
+assert.equal(riskTest({symbol:"BTC",change:.26,warning:true,price:100}),"상폐 주의 · 저유동성");
 
 const leaveRequest=()=>venue.fetch(new Request("https://do/leave",{method:"POST",body:JSON.stringify({identity:{userId:"u0"},confirm:true,round:venueView.startedAt})}));
 assert.equal((await leaveRequest()).status,200);
@@ -853,7 +853,7 @@ console.log("PASS: 100k/1m margin x 2/20/100, multi-level full closes, spot dept
  }
 }
 
-for(const symbol of ["BTC","DOT","ZIL","FIL"])for(const leverage of [20,100])for(const amount of [1e8,2e8]){
+for(const symbol of ["BTC","DOT","ZIL","FIL"])for(const leverage of [20,100])for(const amount of (symbol==="BTC"&&leverage===100?[1e8,2e8,1e10,5e10]:[1e8,2e8])){
  const mem=new Storage(),desk=new GameRoom({storage:mem},{});
  const send=async(action,data={})=>{
   const response=await desk.fetch(new Request("https://do/"+action,{method:"POST",body:JSON.stringify({identity:host,...data})}));
@@ -861,15 +861,20 @@ for(const symbol of ["BTC","DOT","ZIL","FIL"])for(const leverage of [20,100])for
  };
  await send("public",{policy:1});
  const r=await mem.get("room"),p=r.players.host;
- p.cash=1e9;r.quotes=[];
+ const capital=amount>=1e10?1e11:1e9,margin=amount>=1e10?amount/leverage:1e7;p.cash=capital;r.quotes=[];
  let c=r.coins.find(c=>c.symbol===symbol);
  if(!c){c={symbol,name:symbol,price:100,open:100,volume:0,change:0};r.coins.push(c)}
  const start=c.price,quantity=amount/start;
  await mem.put("room",r);
  let maxMove=0,last;
  for(let pass=0;pass<2;pass++)for(const side of ["long","short"]){
-  const opened=await send("futures",{action:"open",symbol,margin:1e7,leverage,side});
-  assert.equal(opened.remaining,0);assert.ok(Math.abs(opened.room.me.cash-(last??1e9)+1e7+1e7*leverage*.0005)<.001);
+  const opened=await send("futures",{action:"open",symbol,margin,leverage,side});
+  assert.equal(opened.remaining,0);assert.ok(Math.abs(opened.room.me.cash-(last??capital)+margin+margin*leverage*.0005)<.001);
+  if(amount>=1e10&&!pass&&side==="long"){
+   const book=opened.room.books.find(b=>b.symbol==="BTC");
+   console.log("BTC bid depth",book.spot.reduce((v,[bid,p,q])=>v+bid*p*q,0),"notional",amount);
+   assert.equal(opened.room.coins.find(c=>c.symbol===symbol).price,start);
+  }
   const fill=await send("trade",{symbol,quantity,side:side==="long"?"buy":"sell"});
   assert.ok(fill.executed.remaining<1e-7);
   const quote=fill.room.coins.find(x=>x.symbol===symbol);
@@ -882,12 +887,12 @@ for(const symbol of ["BTC","DOT","ZIL","FIL"])for(const leverage of [20,100])for
    const me=close.room.me,spot=me.spotResults[symbol],contracts=Object.values(me.contractResults);
    assert.equal(me.entries.length,2*(pass+1));
    assert.ok(!spot.missing&&contracts.every(x=>!x.missing));
-   assert.ok(Math.abs(spot.net+contracts.reduce((n,x)=>n+x.net,0)-(last-1e9))<.01,"net must reconcile to cash");
+   assert.ok(Math.abs(spot.net+contracts.reduce((n,x)=>n+x.net,0)-(last-capital))<.01,"net must reconcile to cash");
    assert.ok(Math.abs(spot.fees+contracts.reduce((n,x)=>n+x.fees,0)-me.fees)<.01,"fees counted once");
   }
  }
- assert.ok(last<1e9&&maxMove<.01);
- console.log("cycle",symbol,leverage,amount,Math.round(last-1e9),+(maxMove*100).toFixed(4));
+ assert.ok(last<capital&&maxMove<.01);
+ console.log("cycle",symbol,leverage,amount,Math.round(last-capital),+(maxMove*100).toFixed(4));
 }
 {
  const r={status:"running",publicMarket:true,settings:{allowFutures:true},coins:[{symbol:"BTC",price:100}],players:{},fundingSeconds:465};
@@ -925,4 +930,25 @@ for(const symbol of ["BTC","DOT","ZIL","FIL"])for(const leverage of [20,100])for
  const sale=r.playerFills.host[0];
  assert.equal(sale.fee,sale.total*.0012);
  console.log("PASS: public resting/immediate futures, automatic exit and spot fees");
+}
+
+{
+ const run=(kind)=>{
+  const sim={tick:1,coins:structuredClone(created.coins),events:[],history:[],fills:[],orders:[],players:{},plans:kind?[{kind,symbol:"PEPE",announced:1000,at:91000,done:kind==="list"?1000:undefined}]:[]};
+  let seed=173,buys=0,sells=0,related=0;
+  try{
+   Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+   for(let i=1;i<=80;i++){
+    simulateTraders(sim,i*1000,"sideways");
+    for(const f of sim.fills)if(f.at===i*1000){
+     if(f.symbol==="PEPE")f.side==="buy"?buys++:sells++;
+     if(["DOGE","SHIB"].includes(f.symbol))related++;
+    }
+   }
+  }finally{Math.random=rng}
+  return {buys,sells,related};
+ };
+ const baseline=run(""),listing=run("list"),delist=run("delist");
+ console.log("event fills",JSON.stringify({baseline,listing,delist}));
+ for(const e of [listing,delist])assert.ok(e.buys>0&&e.sells>0&&e.buys+e.sells>baseline.buys+baseline.sells);
 }
