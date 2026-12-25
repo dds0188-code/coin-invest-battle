@@ -4,7 +4,7 @@ type Session = {version?:number; userId:string; expiresAt:number };
 type RoomVisit = { code:string; isHost:boolean; startingCash:number; duration:number; maxPlayers:number; visitedAt:number };
 type Identity = {admin?:boolean;userId:string;username:string};
 type Coin = { pool?:LimitOrder[]; spotUnits?:number; sampledUnits?:number; futuresDepth?:{price:number;side:string;remaining:number}[]; depth?:{buy:number;sell:number}; symbol:string; name:string; price:number; change:number; open?:number; high?:number; low?:number; volume?:number; tickTrades?:number };
-type Player = { out?:boolean; periods?:{day:number;week:number;daily:number;weekly:number}; retries?:number; lastFill?:number; admitted?:number; nextAt?:number;lastAt?:number;newsId?:string;target?:string;holdUntil?:number; lastBuys?:Record<string,number>;quick?:number; seed?:number;floor?:number;futuresCount?:number; fees?:number;liquidations?:number;requests?:string[]; positions?:Position[];settlements?:{quantity?:number;price?:number;levels?:number;symbol:string;side:string;profit:number;reason:string;at:number}[]; userId:string; username:string; cash:number; holdings:Record<string,number>; avgCost?:Record<string,number>; realizedPnl?:number; joinedAt:number; trades:number };
+type Player = { out?:boolean; periods?:{day:number;week:number;daily:number;weekly:number}; retries?:number; lastFill?:number; admitted?:number; nextAt?:number;lastAt?:number;newsId?:string;target?:string;holdUntil?:number; lastBuys?:Record<string,number>;quick?:number; seed?:number;floor?:number;futuresCount?:number; fees?:number;liquidations?:number;requests?:string[]; positions?:Position[];settlements?:{orderId?:string;released?:number;credit?:number;cost?:number;left?:number;quantity?:number;price?:number;levels?:number;symbol:string;side:string;profit:number;reason:string;at:number}[]; userId:string; username:string; cash:number; holdings:Record<string,number>; avgCost?:Record<string,number>; realizedPnl?:number; joinedAt:number; trades:number };
 type LimitOrder = Stops & { id:string; userId:string; symbol:string; side:"buy"|"sell"; price:number; quantity:number; remaining:number; createdAt:number };
 type Fill = { style?:string;impact?:number; id:string; userId:string; username:string; symbol:string; side:"buy"|"sell"; price:number; quantity:number; total:number; at:number };
 type Room = { indexed?:boolean; activityAt?:number; publicMarket?:boolean; contracts?:Contract[]; listing?:string; listingStep?:number; used?:string[]; review?:string; echo?:{symbol:string;move:number;tick:number}[]; flows?:Room["events"]; bars?:Record<string,number[][]>; revision?:number; bots?:Record<string,Player>; quotes?:LimitOrder[]; regime?:string; tick?:number; deleteAt?:number; stopped?:boolean; code:string; hostId:string; settings:{mode?:string;difficulty?:number;volatility?:number;aiRace?:boolean;feeBps?:number;allowFutures?:boolean;maxLeverage?:number;startingCash:number; duration:number; allowLateJoin:boolean; maxPlayers:number}; status:"waiting"|"running"|"finished"; createdAt:number; startedAt:number; endsAt:number|null; coins:Coin[]; players:Record<string,Player>; history:{t:number;units?:Record<string,number>;volumes?:Record<string,number>;prices:Record<string,number>}[]; events:{id:string;text:string;t:number;sentiment?:"positive"|"negative";impact?:number}[]; orders:LimitOrder[]; fills:Fill[]; playerHistory?:{t:number;values:Record<string,number>}[]; playerFills?:Record<string,Fill[]> };
@@ -152,10 +152,11 @@ function matchContracts(room:Room){
   if(order.close){
    const fraction=quantity>=size*(1-1e-12)?1:quantity/size;
    const reason=fraction===1?"전체 종료":"일부 종료";
+   const beforeCash=p.cash,beforeFees=p.fees||0,released=lots.reduce((n,l)=>n+l.margin*fraction,0);
    const prior=p.realizedPnl||0,previous=p.settlements||[];
    for(const lot of lots)settle(p,lot,price,fraction,reason);
    const profit=(p.realizedPnl||0)-prior;
-   p.settlements=[{symbol:order.symbol,side:order.side,price,quantity,levels:levelCount,profit,reason,at:Date.now()},...previous].slice(0,20);
+   p.settlements=[{orderId:order.id,released,credit:p.cash-beforeCash,cost:(p.fees||0)-beforeFees,left:fraction===1?0:size-quantity,symbol:order.symbol,side:order.side,price,quantity,levels:levelCount,profit,reason,at:Date.now()},...previous].slice(0,20);
    order.remaining=Math.max(0,order.remaining-quantity);
    if(order.remaining<=size*1e-12)order.remaining=0;
   }else{
@@ -189,7 +190,7 @@ function groupedPositions(p:Player,coins:Coin[]){
   const quantity=lots.reduce((sum,x)=>sum+x.margin*x.leverage/x.entry,0);
   const pos={...first,id:first.symbol+"/"+first.side,entry:notional/quantity,margin,leverage:notional/margin};
   return {...mark(pos,price),quantity,notional,lots:lots.length,pnl:lots.reduce((sum,x)=>sum+mark(x,price).pnl,0),
-   levels:lots.map(x=>({stop:x.stop,take:x.take,liquidation:mark(x,price).liquidation}))};
+   levels:lots.map(x=>({margin:x.margin,entry:x.entry,leverage:x.leverage,fee:x.fee||0,stop:x.stop,take:x.take,liquidation:mark(x,price).liquidation}))};
  });
 }
 function mark(pos:Position,price:number){
@@ -1293,7 +1294,7 @@ export class GameRoom {
    matchContracts(room);
    if(!limit&&order.remaining===requested)return fail("선물 호가가 부족합니다.",409);
    await this.persist(room);
-   return json({requested,limit,filled:requested-order.remaining,close:order.close,leverage:order.leverage,remaining:order.remaining,room:await this.publicRoom(room,p.userId)});
+   return json({receipt:order.close?p.settlements?.find(x=>x.orderId===order.id):undefined,requested,limit,filled:requested-order.remaining,close:order.close,leverage:order.leverage,remaining:order.remaining,room:await this.publicRoom(room,p.userId)});
   }
   if(path==="/trade"){
    const p=room.players[identity.userId];if(!p)return fail("방 참가자가 아닙니다.",403);if(room.status!=="running")return fail("경기가 진행 중이 아닙니다.",409);
