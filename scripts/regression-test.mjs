@@ -852,6 +852,13 @@ for(const symbol of ["BTC","DOT","ZIL","FIL"])for(const leverage of [20,100])for
   const close=await send("futures",{action:"close",id:symbol+"/"+side,fraction:1});
   assert.equal(close.room.me.positions.length,0);assert.ok(close.receipt.profit<0);
   last=close.room.me.cash;
+  if(side==="short"){
+   const me=close.room.me,spot=me.spotResults[symbol],contracts=Object.values(me.contractResults);
+   assert.equal(me.entries.length,2*(pass+1));
+   assert.ok(!spot.missing&&contracts.every(x=>!x.missing));
+   assert.ok(Math.abs(spot.net+contracts.reduce((n,x)=>n+x.net,0)-(last-1e9))<.01,"net must reconcile to cash");
+   assert.ok(Math.abs(spot.fees+contracts.reduce((n,x)=>n+x.fees,0)-me.fees)<.01,"fees counted once");
+  }
  }
  assert.ok(last<1e9&&maxMove<.01);
  console.log("cycle",symbol,leverage,amount,Math.round(last-1e9),+(maxMove*100).toFixed(4));
