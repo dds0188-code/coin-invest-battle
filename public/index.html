@@ -545,6 +545,49 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
  #game #closeResult .cardStats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
  #game .positionRow .closeActions button{font-size:12px}
 }
+/* The terminal sizes from available space after docking chat. */
+@media(min-width:801px){
+ #roomMain{container:terminal / inline-size}
+ #game[data-view=trade] #exchangeGrid{
+  --desk-height:clamp(596px,77dvh,824px);
+  grid-template-columns:clamp(236px,19%,310px) minmax(0,1fr) clamp(226px,17%,306px) clamp(292px,22%,365px)!important;
+  grid-template-areas:"market chart flow trade" "ledger ledger ledger ledger"!important;
+  grid-template-rows:var(--desk-height) auto;align-items:stretch;gap:8px
+ }
+ #game[data-view=trade] :is(#tradepanel,#marketpanel,#pricepanel,#flow){
+  height:100%;min-height:0;box-sizing:border-box;overflow:auto;scrollbar-width:thin;align-self:stretch
+ }
+ #game[data-view=trade] #marketpanel .market-table{max-height:none;overflow:auto}
+ #game[data-view=trade] #tradepanel{align-content:start;grid-auto-rows:max-content;scroll-padding:10px 0 65px}
+ #game[data-view=trade] #tradepanel :is(#submittrade,.row:has(>#openLong)){position:sticky;bottom:0;z-index:1;box-shadow:0 10px 0 var(--panel)}
+ #game[data-view=trade] #tradepanel .row:has(>#openLong){background:var(--panel);padding-top:5px}
+ #game[data-view=trade] #pricepanel{display:flex;flex-direction:column;gap:2px}
+ #game[data-view=trade] #pricepanel>*{flex:none}
+ #game[data-view=trade] #pricepanel #chart{flex:1 0 210px;min-height:210px;height:0;min-width:0}
+ #game[data-view=trade] #flow{
+  display:grid;grid-template-columns:minmax(0,1fr)!important;
+  grid-template-rows:minmax(0,1.12fr) minmax(0,1fr);overflow:hidden;gap:6px
+ }
+ #game[data-view=trade] #flow>.panel{min-height:0;overflow:hidden;grid-template-rows:30px minmax(0,1fr);padding:8px}
+ #game[data-view=trade] #flow :is(#orderbook,#fills){height:auto;min-height:0;max-height:none;overflow:auto;align-self:stretch;scrollbar-width:thin}
+ #game[data-view=trade] #flow #orderbook .level{min-height:29px;padding:4px 2px;font-size:13px}
+ #game[data-view=trade] #flow #fills .listrow{padding:6px 2px;font-size:13px}
+ #game[data-view=trade] #flow #fills .listrow small{line-height:1.4}
+ #game[data-view=trade] #flow #tape>label{font-size:11px;gap:3px}
+ #game[data-view=trade] #ledger{align-self:start;margin:0}
+ @container terminal (width < 1220px){
+  #game[data-view=trade] #exchangeGrid{grid-template-columns:minmax(0,1fr) clamp(215px,22cqw,260px) clamp(268px,28cqw,316px)!important;grid-template-areas:"chart flow trade" "ledger ledger ledger"!important}
+  #game[data-view=trade] #marketpanel{display:none}
+ }
+ @container terminal (width < 927px){
+  #game[data-view=trade] #exchangeGrid{grid-template-columns:minmax(0,1fr) 276px!important;grid-template-areas:"chart trade" "flow trade" "ledger ledger"!important;grid-template-rows:clamp(550px,68dvh,660px) 238px auto}
+  #game[data-view=trade] #flow{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:minmax(0,1fr)}
+ }
+ @container terminal (width < 688px){
+  #game[data-view=trade] #exchangeGrid{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"chart" "flow" "trade" "ledger"!important;grid-template-rows:550px 245px 510px auto}
+ }
+}
+@media(min-width:801px) and (max-width:1251px){#game #views [data-page=market]{display:block} #game[data-view=market] #exchangeGrid{display:block} #game[data-view=market] #exchangeGrid>:not(#marketpanel){display:none} #game[data-view=market] #marketpanel{display:block}}
 </style></head><body><main class="wrap">
 <header class="top"><div class="brand">COIN<span>⚡</span>BATTLE <small class="muted">가상 투자 리그</small></div><div id="userbar" class="row hidden"><span id="who" class="pill"></span><button id="noticeOpen" aria-haspopup="dialog" aria-controls="noticeBoard">공지사항</button><button id="patchOpen" aria-haspopup="dialog" aria-controls="releaseNotes">패치노트</button><button id="logout">로그아웃</button></div></header>
 <dialog class="bulletins" id="noticeBoard" aria-labelledby="noticeTitle">
@@ -565,6 +608,12 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <div class="boardHead"><button id="versionBack" hidden>‹ 목록으로</button><h2 id="patchTitle">패치노트</h2><form method="dialog"><button autofocus>닫기</button></form></div>
 <div class="boardBody">
 <div id="versionList"></div>
+<article hidden><h3><span>v2.3.0</span>길어진 시장 흐름과 테마 순환<time>2026.12.26 KST</time></h3>
+<p><b>시작가에서 벗어나는 시세</b> 이전에는 비트코인이 오르거나 내릴수록 처음 가격으로 돌아가려는 힘이 커졌습니다. 이제 최근 시세를 따라 움직이는 기준으로 단기 과열과 낙폭을 판단합니다. 상승 뒤 높아진 가격대에서 횡보하거나 하락 뒤 낮은 가격대에서 거래가 이어질 수 있습니다. 누적 등락률은 계속 기존 시작가와 비교합니다.</p>
+<p><b>강세장 안에서도 조정이 찾아옵니다</b> 몇 분 만에 장세를 다시 뽑던 방식에서 더 긴 흐름 안에 매수세 확산, 과열, 조정이나 반등이 섞이는 방식으로 바꿨습니다. 공개 거래소는 시장이 움직이는 동안에만 장세가 진행됩니다. 짧은 코드방에서는 경기 길이에 맞게 전환이 빨라집니다.</p>
+<p><b>테마와 투자 심리</b> 거래 중인 종목이 있는 테마를 중심으로 수급이 순환합니다. 예를 들어 비트코인이 쉬는 동안 밈 코인에 매수가 몰리거나 약세장에서도 일부 종목이 반등할 수 있습니다. AI도 시장 분위기와 보유 상황에 따라 매매 방향을 달리합니다.</p>
+<p><b>PC 거래 화면</b> 최근 체결이 많으면 호가와 체결 열이 길어져 차트 아래가 비고 보유 내역이 밀렸습니다. 거래 영역 안에서 목록을 따로 스크롤하도록 정리했습니다. 주문창을 스크롤해도 주문 버튼이 아래에 보입니다. 채팅을 열어 폭이 좁아지면 종목은 마켓 메뉴에서 고르고 호가와 체결은 차트 옆이나 바로 아래에서 볼 수 있습니다.</p>
+<p><b>시황 읽기</b> 마켓 상단에 장세와 현재 수급 단계를 함께 표시합니다. 상승장에서도 매도와 악재가 겹치면 가격이 내릴 수 있습니다. 표시는 모의 시장의 현재 분위기를 설명하며 다음 가격을 예측하지 않습니다. 기존 방은 그대로 이어지며 화면을 열어 두셨다면 새로고침해 주세요.</p></article>
 <article hidden><h3><span>v2.2.1</span>주문 전 비교와 종료 정산을 한눈에<time>2026.12.26 KST</time></h3>
 <p><b>선물 주문 미리보기</b> 기준가와 주문 가능 금액, 계약 명목액, 즉시 진입 수수료를 한 줄씩 정리했습니다. 같은 증거금이라도 매수·매도 호가에 따라 달라지는 체결 가능 증거금, 예상 평단과 청산가를 롱·숏 두 열에서 비교할 수 있습니다.</p>
 <p><b>시장가와 지정가</b> 시장가에서는 지정가 입력란이 보이지 않습니다. 지정가를 선택한 뒤 가격을 지워도 시장가로 바뀌지 않습니다. 가격을 다시 입력하거나 호가를 눌러 채워 주세요. 현물 예상 체결가, 슬리피지와 수수료도 항목별로 나눴습니다.</p>
@@ -886,6 +935,12 @@ function renderBook(){
  const spread=bids.length&&asks.length?won(asks[0].price-bids[0].price):"—";
  $("orderbook").innerHTML=`<div class="listrow"><span>${futuresMode?"선물":"현물"} 가격 (원)</span><span>대기 수량 (${selected})</span></div>`+
   asks.slice(0,6).reverse().map(row).join("")+`<div class="mid">호가 스프레드 ${spread}</div>`+bids.slice(0,6).map(row).join("");
+ const book=$("orderbook"),key=selected+(futuresMode?"-perp":"-spot");
+ if(window.innerWidth>800&&book.clientHeight&&book.dataset.centered!==key){
+  book.dataset.centered=key;
+  const mid=book.querySelector(".mid");
+  book.scrollTop+=mid.getBoundingClientRect().top-book.getBoundingClientRect().top+(mid.offsetHeight-book.clientHeight)/2;
+ }
  $("orderbook").onclick=e=>{
   const level=e.target.closest("[data-price]");if(!level)return;
   if(futuresMode){futureLimitMode=true;$("futureLimit").value=level.dataset.price}
@@ -903,7 +958,7 @@ function renderVolume(c){
  const row=(label,q,v)=>'<div><span>'+label+'</span><b>'+(q==null?"—":fmtUnits(q)+" "+esc(c.symbol)+" · "+money(v))+'</b></div>';
  $("turnover").innerHTML=row("현물 전체",c.spotUnits??0,c.volume||0)+row("↳ 유저 참여",a?.[0],a?.[1])+row("↳ AI만",a?.[2],a?.[3])+row("선물 유저 · 진입·종료·청산",a?.[4],a?.[5])+"<small>구분 집계는 업데이트 이후부터 · AI만은 자율 매매 · 차트는 현물</small>";
 }
-function updateBreadth(){const breadth=room.marketSummary||{};$("marketpulse").textContent=({bull:"상승장",bear:"하락장",sideways:"횡보장",alt:"알트 시즌"}[room.regime]||"장 시작")+" · 테마 "+(room.theme||"분산")+" · BTC 현물 거래대금 비중 "+groupPercent((100*(room.coins.find(c=>c.symbol==="BTC")?.volume||0)/Math.max(1,room.coins.reduce((a,c)=>a+(c.volume||0),0))).toFixed(1))+"% · 시장 평균 "+(breadth.marketChange>=0?"+":"")+groupPercent((breadth.marketChange||0).toFixed(2))+"% · 상승 "+(breadth.advancers||0)+" / 하락 "+(breadth.decliners||0)+" · 전체 거래대금 "+money(room.coins.reduce((n,c)=>n+turnover(c),0))+" · 유저 "+money(room.coins.reduce((n,c)=>n+(c.activity?.[1]||0)+(c.activity?.[5]||0),0))+" · AI만 "+money(room.coins.reduce((n,c)=>n+(c.activity?.[3]||0),0))+(wire?.readyState===1?" · 실시간 체결":room.settings.mode==="speed"?" · 시세 5초 / 동기화 5초":" · 시세 15초 / 동기화 5초");}
+function updateBreadth(){const breadth=room.marketSummary||{};$("marketpulse").textContent=({bull:"상승장",bear:"하락장",sideways:"횡보장",alt:"알트 시즌"}[room.regime]||"장 시작")+(room.marketPhase?" · "+room.marketPhase:"")+" · 테마 "+(room.theme||"분산")+" · BTC 현물 거래대금 비중 "+groupPercent((100*(room.coins.find(c=>c.symbol==="BTC")?.volume||0)/Math.max(1,room.coins.reduce((a,c)=>a+(c.volume||0),0))).toFixed(1))+"% · 시장 평균 "+(breadth.marketChange>=0?"+":"")+groupPercent((breadth.marketChange||0).toFixed(2))+"% · 상승 "+(breadth.advancers||0)+" / 하락 "+(breadth.decliners||0)+" · 전체 거래대금 "+money(room.coins.reduce((n,c)=>n+turnover(c),0))+" · 유저 "+money(room.coins.reduce((n,c)=>n+(c.activity?.[1]||0)+(c.activity?.[5]||0),0))+" · AI만 "+money(room.coins.reduce((n,c)=>n+(c.activity?.[3]||0),0))+(wire?.readyState===1?" · 실시간 체결":room.settings.mode==="speed"?" · 시세 5초 / 동기화 5초":" · 시세 15초 / 동기화 5초");}
 $("onlyUsers").onchange=renderTape;
 function renderTape(){
  $("fills").innerHTML=(room.fills||[]).filter(f=>!$("onlyUsers").checked||f.source==="유저").slice(0,14).map(f=>`<div class="listrow"><span><strong class="${f.side==="buy"?"up":"down"}">${f.symbol} ${f.side==="buy"?"매수":"매도"}</strong> <small>${esc(f.source==="AI"?f.username:f.source||f.style||"기존")} · ${f.contract?"선물 "+esc(f.contract):"현물"}</small><br><small class="muted">${new Date(f.at).toTimeString().slice(0,8)} · ${fmtUnits(f.quantity)}개</small></span><b>${won(f.price)}<br><small class="muted" title="${won(f.quantity*f.price)}">${compact(f.quantity*f.price)}원</small></b></div>`).join("")||'<span class="muted">체결 대기 중</span>';
