@@ -83,7 +83,7 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 .tools{gap:4px;margin:7px 0}
 .tools button{font-size:13px;padding:6px 9px}
 .tools button.on,.tools button:hover{background:#233651;border-radius:5px;color:white}
-#zoomOut{margin-left:auto}#liveEdge{color:var(--green)}
+#zoomOut{margin-left:auto}#liveEdge{color:var(--green);touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;min-height:40px;min-width:74px}
 #game #chart{touch-action:pan-y;cursor:grab;width:100%;height:clamp(238px,32vh,385px);display:block}
 #game #chart:active{cursor:grabbing}
 #game #flow .panel{padding:12px 10px;overflow:hidden}
@@ -834,7 +834,7 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <label>한 번에 변동 (%)<input id="moveAlert" type="number" min="0" step="any"></label>
 <button id="saveAlert">알림 저장</button><button id="clearAlert">알림 해제</button></details>
 <div id="marketWarning" role="status"></div><div id="notice" aria-live="polite"></div>
-<div id="upcoming"></div><button id="marketPlans" hidden></button><div class="market-table"><table class="coinlist"><thead><tr><th>자산</th><th>현재가<br>(원)</th><th>변동</th><th>전체 / 유저<br>거래대금</th></tr></thead><tbody id="coins"></tbody></table></div></div><div class="panel" id="pricepanel"><div class="instrument"><h3 id="selectedname">BTC · 비트코인</h3><span id="planBadge"></span><span id="agentCount"></span><b id="feed"></b></div><div class="quoteLine"><b id="lastPrice"></b><span id="move"></span><button id="watchPair">☆ 관심</button></div><div id="selectedMarketStats" class="market-range"><div class="metric-card"><span class="muted">시가</span><b>-</b></div><div class="metric-card"><span class="muted">고가</span><b>-</b></div><div class="metric-card"><span class="muted">저가</span><b>-</b></div><div class="metric-card"><span class="muted">누적 거래대금</span><b>-</b></div></div><details id="volumeDetails"><summary id="volumeLine">거래량 상세</summary><div id="turnover"></div></details><div class="tools"><button data-period="1">1초</button><button data-period="5">5초</button><button data-period="15">15초</button><button data-period="60">60초</button><select id="minutes" aria-label="분봉"><option value="">분봉</option><option value="1">1분</option><option value="3">3분</option><option value="5">5분</option><option value="10">10분</option><option value="30">30분</option><option value="60">60분</option></select><button data-period="86400">일봉</button><button id="zoomOut" aria-label="축소">−</button><button id="zoomIn" aria-label="확대">+</button><button id="liveEdge">실시간</button></div><small id="barInfo"></small><canvas id="chart" class="chart"></canvas><div id="timeNav"><button id="olderBars">‹ 이전</button><small id="archiveNote"></small><button id="newerBars">다음 ›</button></div></div>
+<div id="upcoming"></div><button id="marketPlans" hidden></button><div class="market-table"><table class="coinlist"><thead><tr><th>자산</th><th>현재가<br>(원)</th><th>변동</th><th>전체 / 유저<br>거래대금</th></tr></thead><tbody id="coins"></tbody></table></div></div><div class="panel" id="pricepanel"><div class="instrument"><h3 id="selectedname">BTC · 비트코인</h3><span id="planBadge"></span><span id="agentCount"></span><b id="feed"></b></div><div class="quoteLine"><b id="lastPrice"></b><span id="move"></span><button id="watchPair">☆ 관심</button></div><div id="selectedMarketStats" class="market-range"><div class="metric-card"><span class="muted">시가</span><b>-</b></div><div class="metric-card"><span class="muted">고가</span><b>-</b></div><div class="metric-card"><span class="muted">저가</span><b>-</b></div><div class="metric-card"><span class="muted">누적 거래대금</span><b>-</b></div></div><details id="volumeDetails"><summary id="volumeLine">거래량 상세</summary><div id="turnover"></div></details><div class="tools"><button data-period="1">1초</button><button data-period="5">5초</button><button data-period="15">15초</button><button data-period="60">60초</button><select id="minutes" aria-label="분봉"><option value="">분봉</option><option value="1">1분</option><option value="3">3분</option><option value="5">5분</option><option value="10">10분</option><option value="30">30분</option><option value="60">60분</option></select><button data-period="86400">일봉</button><button id="zoomOut" aria-label="축소">−</button><button id="zoomIn" aria-label="확대">+</button><button type="button" id="liveEdge">실시간</button></div><small id="barInfo"></small><canvas id="chart" class="chart"></canvas><div id="timeNav"><button id="olderBars">‹ 이전</button><small id="archiveNote"></small><button id="newerBars">다음 ›</button></div></div>
 <aside class="list"><div class="panel tradebox" id="tradepanel"><section id="operatorPanel"><h3>시장 운영 · 모의 전용</h3>
 <small>운영 자금·재고 무제한 · 순위 제외</small>
 <label>대상 종목<select id="whaleSymbol"></select></label>
@@ -1243,7 +1243,7 @@ function syncTimer(){connectFeed();
  else if(room.deleteAt)timer=setTimeout(refresh,Math.max(1000,room.deleteAt-Date.now()+300));
 }
 function startSync(){syncTimer();}
-document.addEventListener("visibilitychange",()=>{if(document.hidden){catExit();stopFeed();clearInterval(timer);timer=null;}else if(roomCode){syncTimer();if($("flight").open)catEnter();else refresh();}});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){catHits=[];catExit();stopFeed();clearInterval(timer);timer=null;}else if(roomCode){syncTimer();if($("flight").open)catEnter();else refresh();}});
 function enter(data){for(const id of ["spotCoin","spotSide","perpCoin","perpSide","perpKind"])$(id).value="";latestDialog="";archiveKey="";$("closeResult").textContent="";futureLimitMode=false;$("futureLimit").value="";nextTry=0;view("trade");$("game").querySelector("details").open=window.innerWidth>800;resetStops();futuresMode=false;$("margin").value="100000";epoch++;roomCode=data.code;room=data;selected="BTC";side="buy";$("coinsearch").value="";$("ordertype").value="market";$("quantity").value="0.01";$("limitprice").value="";$("trademsg").textContent="";if(roomCode!=="PUBLIC")writePending([...readPending(),roomCode]);const u=new URL(location.href);u.searchParams.set("room",roomCode);u.hash="";history.replaceState(null,"",u);show("game");$("roomtag").textContent=roomCode==="PUBLIC"?"공개 거래소":"ROOM "+roomCode;render();startSync();}
 async function lobbyAction(action){if(busy||roomListLoading)return;busy=true;["create","join"].forEach(id=>$(id).disabled=true);renderRoomHistory();try{await action()}catch(e){if(e.status===404)await loadRoomHistory();msg(e.message)}finally{busy=false;["create","join"].forEach(id=>$(id).disabled=false);if(room)render();else renderRoomHistory();}}
 async function listVenues(cursor=""){
@@ -2062,7 +2062,7 @@ function drawChart(){
  $("archiveNote").textContent=room.archiveFull?"저장 여유 부족 · "+kstBar(room.archiveFull)+" KST부터 추가 보관 중단":chartError||(loading?"조회 중…":oldest?"보관 시작점"+(legacy?" · 이전에 삭제된 봉은 복원 불가":""):pinned===null?"드래그하여 과거 보기":"과거 조회 · 최신으로 복귀 가능");
  const last=pinned===null?list.length:Math.max(1,list.findLastIndex(x=>x.t<=pinned)+1);
  const shown=list.slice(Math.max(0,last-bars),last);
- $("liveEdge").textContent=pinned===null?"● 실시간":"복귀 →";
+ const edgeLabel=pinned===null?"● 실시간":"복귀 →";if($("liveEdge").textContent!==edgeLabel)$("liveEdge").textContent=edgeLabel;
  const key=[room.code,room.startedAt,selected,period].join("/");
  if(chartKey!==key){chartKey=key;inspected=null}
  if(!shown.length){chartHit=null;$("barInfo").textContent="시세 대기 중";return}
@@ -2196,13 +2196,28 @@ function catClose(){catExit();
  if($("flight").open)$("flight").close();
 }
 $("flight").onclose=()=>{catExit();cancelAnimationFrame(catFrame)};
-$("liveEdge").onclick=()=>{
- goLive();
- if(roomCode!=="PUBLIC"||!room?.publicMarket||selected!=="BTC"||room.operator||$("game").dataset.view!=="trade")return;
+const edgeButton=$("liveEdge");
+let edgeTouch,edgeHandled=-Infinity;
+function edgeTap(){
  const now=performance.now();
- catHits=catHits.filter(t=>now-t<1800);catHits.push(now);
+ goLive();
+ if(roomCode!=="PUBLIC"||!room?.publicMarket||selected!=="BTC"||room.operator||$("game").dataset.view!=="trade"||$("flight").open){catHits=[];return}
+ catHits=catHits.filter(t=>now-t<=3000);catHits.push(now);
  if(catHits.length<5)return;
  catHits=[];$("flight").showModal();catEnter();catDraw();
+}
+// Consume a physical touch once, even on iOS versions that synthesize a delayed click.
+edgeButton.ontouchstart=e=>{edgeTouch=e.touches.length===1?e.touches[0]:null};
+edgeButton.ontouchcancel=()=>{edgeTouch=null};
+edgeButton.ontouchend=e=>{
+ const t=e.changedTouches[0],start=edgeTouch;edgeTouch=null;
+ if(e.cancelable)e.preventDefault();
+ edgeHandled=performance.now();
+ if(start&&t&&t.identifier===start.identifier&&!e.touches.length&&Math.hypot(t.clientX-start.clientX,t.clientY-start.clientY)<18)edgeTap();
+};
+edgeButton.onclick=e=>{
+ if(performance.now()-edgeHandled<700&&e?.detail!==0)return;
+ edgeTap();
 };
 function catDraw(){
  if(!$("flight").open||!room?.me)return;
