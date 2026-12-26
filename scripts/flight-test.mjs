@@ -9,7 +9,7 @@ rows.clear();
 await call("a","public",{policy:1});
 await call("b","public",{policy:1});
 assert.equal(rows.get("room").launch,undefined);
-const viewer=crypto.randomUUID();
+let viewer=crypto.randomUUID();
 const watch=async u=>(await (await call(u,"state",{viewer})).json()).room;
 const exit=u=>call(u,"flight",{viewer,action:"exit"});
 const start=await watch("a");
@@ -19,13 +19,34 @@ assert.equal(rows.get("room").players.a.cash,start.me.cash);
 assert.equal(rows.get("room").players.a.flights[0].refund,true);
 await call("b","state");
 assert.equal(rows.get("room").launch,undefined);
+assert.equal((await (await call("a","state",{viewer})).json()).audience,undefined); // late renewal
+viewer=crypto.randomUUID();
 const first={room:await watch("a")};
 assert.notEqual(first.room.launch.id,start.launch.id);
 assert.ok(first.room.launch&&!('end' in first.room.launch));
-const {id}=first.room.launch;
+let {id}=first.room.launch;
 assert.equal((await watch("b")).launch.id,id);
+const list=async (u,v)=>(await (await call(u,"state",{viewer:v})).json()).audience?.names;
+assert.equal(await list("a"),undefined);
+const other=crypto.randomUUID();
+assert.deepEqual(await list("a",other),["a","b"]);
+const packets=[],ws={bufferedAmount:0,send:s=>packets.push(JSON.parse(s).audience.names)};
+worker.leases.set(ws,{id:"a",viewer,until:Date.now()+18000});
+await exit("b");assert.deepEqual(packets.at(-1),["a"]);
+await call("a","flight",{viewer:other,action:"exit"});
+assert.deepEqual(await list("a",viewer),["a"]);
+await call("b","state",{viewer:other});
+worker.viewers.set("b:"+other,Date.now()-1);
+assert.deepEqual(await list("a",viewer),["a"]);
+rows.get("room").operator="b";
+assert.equal(await list("b",crypto.randomUUID()),undefined);
+delete rows.get("room").operator;
+worker.leases.delete(ws);
+await exit("a");
+viewer=crypto.randomUUID();
+await watch("a");await watch("b");
 const r=rows.get("room"),seed=r.players.a.cash;
-r.launch.start=Date.now()+5000;r.launch.end=r.launch.start+15000;
+id=r.launch.id;r.launch.start=Date.now()+5000;r.launch.end=r.launch.start+15000;
 const act=(user,action="join",stake=100000)=>call(user,"flight",{viewer,id,action,stake,factor:99999});
 r.orders=[{userId:"a",side:"buy",price:seed-100,remaining:1}];
 for(const n of [100000,-1,null,1.2,"123",seed+1])assert.equal((await act("a","join",n)).ok,false);
@@ -69,7 +90,7 @@ for(const end of [1,2450,18000,59000])for(const delay of [0,600,2000,7200]){
  const terminal={id:"B",seq:2,previous:"A",start:end+12000,at:end,confirmed:100,recent:[final]};
  frames.push([end+delay,terminal],[end+delay+100,snap(end-1)]);
  frames.sort((a,b)=>a[0]-b[0]);
- for(let t=0;t<end+delay+500;t+=16){
+ for(let t=0;t<end+delay+1200;t+=16){
   while(frames.length&&frames[0][0]<=t)cursor=flightSample(cursor,frames.shift()[1],t);
   const v=flightDisplay(cursor,t).factor;
   assert.ok(v>=shown&&v<=final&&v<=(cursor.result||cursor.confirmed));
@@ -79,3 +100,43 @@ for(const end of [1,2450,18000,59000])for(const delay of [0,600,2000,7200]){
  assert.equal(flightDisplay(flightSample(null,terminal,0),0).factor,final);
 }
 console.log("16 flight timelines, no overshoot or reversal:",samples);
+
+// A terminal observation locks input immediately but must not jump the rendered path.
+for(const [elapsed,result] of [[1600,133],[42000,18000],[53000,100000]]){
+ const prior=flightSample(null,{seq:1,id:"A",start:0,at:elapsed,confirmed:mult(elapsed),recent:[]},0);
+ const packet={seq:2,id:"B",previous:"A",at:70000,start:82000,confirmed:100,recent:[result]};
+ const end=flightSample(prior,packet,100,elapsed);
+ assert.equal(flightDisplay(end,100).ms,elapsed);
+ assert.ok(flightDisplay(end,100).finishing);
+ const repeated=flightSample(end,{...packet,at:70100},200);
+ assert.equal(repeated.blendAt,end.blendAt);
+ assert.equal(flightDisplay(repeated,1100).factor,result);
+}
+
+import {flightDuration,flightTransfer} from "../src/index.ts";
+const cap=flightDuration(1/4294967296);
+assert.equal(cap,Math.ceil(8500*Math.log(10000)));
+const wallet={cash:1};
+assert.ok(flightTransfer(wallet,999999999999999999n));
+assert.equal(wallet.cash,1e16);
+assert.ok(Math.abs(wallet.flightCarry-.99)<1e-8);
+assert.ok(flightTransfer(wallet,-1000000000000000000n));
+assert.ok(Math.abs(wallet.cash-.99)<1e-8);
+const big=await watch("a");
+const state=rows.get("room");
+state.players.a.cash=1000000000001;
+const joinLarge=stake=>call("a","flight",{viewer,id:big.launch.id,action:"join",stake});
+assert.equal((await joinLarge(1000000000001)).ok,false);
+assert.ok((await joinLarge(1000000000000)).ok);
+const realNow=Date.now,clock=realNow();
+try{
+ const launch=rows.get("room").launch;
+ launch.start=clock-cap+1;launch.end=clock+1;Date.now=()=>clock;
+ const result=await (await call("a","flight",{viewer,id:launch.id,action:"claim"})).json();
+ const paid=result.room.me.flights[0];
+ assert.equal(paid.paidCents,String(1000000000000n*BigInt(paid.factor)));
+ assert.ok(paid.factor>999800&&paid.factor<1000000);
+ assert.ok(Number.isFinite(result.room.me.total)&&result.room.me.total>9e15);
+ assert.equal((await call("a","flight",{viewer,id:launch.id,action:"claim"})).status,409);
+ console.log("ceiling",cap,paid.factor,paid.paidCents,result.room.me.total);
+}finally{Date.now=realNow}

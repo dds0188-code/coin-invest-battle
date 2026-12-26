@@ -882,10 +882,13 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 #flight .readout{position:absolute;top:30%;left:50%;transform:translate(-50%,-50%);text-align:center;text-shadow:0 3px 14px #061021;white-space:nowrap;color:#67ffcf;pointer-events:none}
 #flight .readout strong{display:block;font-size:clamp(38px,5.7vw,76px);letter-spacing:-.045em;line-height:1.2}
 #flight .readout span{font-weight:700;letter-spacing:.06em}
+#flight .sky[data-phase=finish] .readout{color:#ffd6a3}
+#flight .sky[data-phase=finish] span{font-size:14px}
+#flight .sky[data-phase=end] #catBody{animation-play-state:paused}
 #flight .sky[data-phase=end] .readout{color:#ff7187}
 #flight .sky[data-phase=end] #rocket{animation:catDive 1s ease-in forwards}
 #flight .sky[data-phase=end] .fire{display:none}
-#flight .sky[data-phase=fly] .fire{animation:catBurn .15s infinite alternate;transform-origin:48px 76px}
+#flight .sky:is([data-phase=fly],[data-phase=finish]) .fire{animation:catBurn .15s infinite alternate;transform-origin:48px 76px}
 #flight .tail{transform-origin:85px 55px;animation:catWave .65s alternate infinite}
 #flight .eyes{transform-origin:106px 43px;animation:catBlink 3s infinite}
 #flight .smoke{animation:catPuff 1s infinite}
@@ -899,26 +902,26 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
  55%{transform:translate(-20%,-19%) rotate(106deg)}
  100%{transform:translate(5%,550%) rotate(152deg);opacity:0}
 }
-#flight .sky[data-phase=fly] .stars{animation:catStars var(--pace,7s) linear infinite}
+#flight .sky .stars{animation:catStars 4.5s linear infinite}
 #flight .stars{position:absolute;inset:-140px;background:radial-gradient(circle at 25% 48%,#d3fff7 1px,transparent 1.6px) 0 0/140px 100px,radial-gradient(circle at 77% 89%,#8ff6e8 1px,transparent 1.3px) 0 0/70px 100px;opacity:.55}
 @keyframes catStars{to{transform:translate(-140px,100px)}}
-#flight .sky[data-phase=fly] .orb{animation:catOrbit 16s ease-in-out infinite alternate}
+#flight .sky .orb{animation:catOrbit 16s ease-in-out infinite alternate}
 @keyframes catOrbit{to{transform:translate(-20px,32px) rotate(-12deg)}}
-#flight .sky[data-phase=fly] #catBody{animation:catFloat 1.9s ease-in-out infinite alternate;transform-origin:90px 55px}
+#flight .sky #catBody{animation:catFloat 1.9s ease-in-out infinite alternate;transform-origin:90px 55px}
 @keyframes catFloat{from{transform:translateY(2px) rotate(-1deg)}to{transform:translateY(-3px) rotate(2deg)}}
 #flight .sky[data-phase=end] .eyes,#flight .sky[data-phase=end] .grin,#flight .sky:not([data-phase=end]) .startled{display:none}
 #flight .sky[data-phase=end] #catCurve{stroke:#ff7892}
 #flight .sky[data-phase=end] #catShade{opacity:.24}
 #flight .sky[data-phase=wait] .fire{opacity:.45;transform-origin:48px 76px;transform:scale(.4)}
-#flight .sky[data-phase=fly] .exhaust{animation:catJet .65s linear infinite}
+#flight .sky:is([data-phase=fly],[data-phase=finish]) .exhaust{animation:catJet .65s linear infinite}
 #flight .exhaust{opacity:0}
 @keyframes catJet{0%{opacity:1}100%{opacity:0;transform:translate(-50px,6px)}}
 #flight .sky[data-phase=end] .sparks{animation:catBurst .52s ease-out both;transform-origin:91px 66px}
 #flight .sparks{opacity:0}
 @keyframes catBurst{from{opacity:.95;transform:scale(.45)}to{opacity:0;transform:scale(1.7)}}
-#flight .sky .readout{top:24%}
-#flight .sky .readout strong{font-size:clamp(34px,5vw,68px)}
-@media(max-width:740px){#flight .sky .readout{top:19%}#flight .sky .readout strong{font-size:30px}#flight .sky .orb{left:0}}
+#flight .sky .readout{top:24%}#flight .sky .readout span{display:block;height:22px;line-height:22px}
+#flight .sky .readout strong{font-size:clamp(32px,4.1vw,56px)}
+@media(max-width:740px){#flight .sky .readout{top:19%}#flight .sky .readout strong{font-size:27px}#flight .sky .orb{left:0}}
 
 #flight .board{padding:20px;min-width:0}
 #flight .board input,#flight .board button{width:100%;height:46px;font-size:16px;margin:6px 0}
@@ -926,9 +929,12 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 #flight .board button:disabled{background:#25374d;color:#b6c7db;opacity:1}
 #flight .fline{margin:8px 0;font-size:14px;flex-wrap:wrap}
 #flight .fline b{overflow-wrap:anywhere}
+#flight .catPeople{display:flex;align-items:center;gap:14px;padding:0 15px;height:42px;border-top:1px solid #293b55;font-size:13px;white-space:nowrap}
+#catCount{color:#65f6c5}
+#catNames{color:#dbe6f7;min-width:0;overflow-x:auto;scrollbar-width:thin;line-height:28px}
 #flight #catLog{max-height:245px;overflow:auto}
-#flight #catRecent{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
-#flight #catRecent b{font-size:13px;padding:4px 7px;border-radius:6px;background:#1d304c;color:#b6f7eb}
+#flight #catRecent{display:flex;overflow-x:auto;gap:5px;margin-top:6px;min-height:38px;align-items:start;white-space:nowrap;scrollbar-width:thin}
+#flight #catRecent b{flex:none;font-size:13px;padding:4px 7px;border-radius:6px;background:#1d304c;color:#b6f7eb}
 #flight details{padding:13px 18px;border-top:1px solid #293b55;font-size:14px;line-height:1.65}
 #flight summary{cursor:pointer;font-weight:700}
 #catMsg{min-height:24px;color:#ffca94}
@@ -958,13 +964,14 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <g fill="#ffdfaf"><ellipse cx="86" cy="61" rx="8" ry="6"/><ellipse cx="122" cy="61" rx="8" ry="6"/></g></g></g></svg>
 <div class="readout"><span id="catPhase"></span><strong id="catX"></strong></div></div>
 <div class="board"><div class="fline"><small>참가 가능 현금</small><b id="catFree"></b></div>
-<label>참가액 (원)<input id="catStake" type="text" inputmode="numeric" maxlength="10" value="10000"></label>
+<label>참가액 (원)<input id="catStake" type="text" inputmode="numeric" maxlength="13" value="10000"></label>
 <small id="catAmount"></small><div class="fline"><small id="catPayLabel">예상 지급액</small><b id="catPay"></b></div>
 <button id="catAction" disabled>동기화 중</button><small id="catMsg" role="status"></small>
 <small>종료 전 정산하지 못하면 참가액 전액 손실<br>표시 배율은 서버 확인 후 따라옵니다. 실제 정산은 서버 처리 시점 기준입니다.</small>
 <hr><small>최근 종료 배율 · 최신순</small><div id="catRecent"></div></div></div>
+<div class="catPeople"><b id="catCount">입장 확인 중</b><span id="catNames" tabindex="0"></span></div>
 <details><summary>내 참가·정산 기록 · 최근 20건 (KST)</summary><div id="catLog"></div></details>
-<details><summary>라운드 규칙과 확률</summary>8초간 100원~10억 원을 직접 참가할 수 있습니다. 결과는 공개 순위에 반영됩니다. 참가액은 공개 거래소 현금에서 즉시 빠지며, 미체결 주문 예약금은 사용할 수 없습니다. 자동 참가는 없습니다. 비행 중 정산하면 참가액 × 서버 배율을 받습니다. 마지막 이용자가 발사 전에 화면을 나가면 서버가 이탈을 확인한 시점에 참가액을 반환합니다. 발사 후에는 창을 닫거나 연결이 끊겨도 비행은 계속되며, 화면과 서버 간 지연으로 정산에 실패할 수 있습니다.<br>참가 전 서버가 모든 참가자에게 동일한 종료 시점을 무작위로 정합니다. 배율은 1.00배부터 0.01배 단위로 표시합니다. x배까지 생존할 확률은 약 1/x¹·⁰⁸입니다. 2배 약 47.3%, 100배 약 0.69%, 1,000배 약 0.058%이며 2,000배에서 강제 종료됩니다. 종료 후 4초간 결과를 표시합니다. 실제 돈을 사용하거나 환전할 수 없습니다.</details>
+<details><summary>라운드 규칙과 확률</summary>8초간 100원~1조 원을 직접 참가할 수 있습니다. 결과는 공개 순위에 반영됩니다. 참가액은 공개 거래소 현금에서 즉시 빠지며, 미체결 주문 예약금은 사용할 수 없습니다. 자동 참가는 없습니다. 비행 중 정산하면 참가액 × 서버 배율을 받습니다. 마지막 이용자가 발사 전에 화면을 나가면 서버가 이탈을 확인한 시점에 참가액을 반환합니다. 발사 후에는 창을 닫거나 연결이 끊겨도 비행은 계속되며, 화면과 서버 간 지연으로 정산에 실패할 수 있습니다.<br>참가 전 서버가 모든 참가자에게 동일한 종료 시점을 무작위로 정합니다. 배율은 1.00배부터 0.01배 단위로 표시합니다. 종료 배율은 1.5배 미만 33.6%, 1.5~3배 미만 35.4%, 3~10배 미만 25.2%, 10배 이상 5.8%입니다. 100배 이상 약 0.291%, 1,000배 이상 약 0.0146%, 10,000배 약 0.00073%이며 10,000배에서 강제 종료됩니다. 1.00배에 바로 끝날 수도 있습니다.<br>각 구간에서 생존 확률은 거듭제곱으로 감소합니다. 3배를 목표로 하면 약 31%가 도달하며, 지연을 제외한 평균 지급액은 참가액의 약 93%입니다. 나머지 약 69%는 전액 손실입니다. 수익은 보장되지 않습니다. 참가액과 무관하게 모두 같은 결과입니다.<br>지급 기록은 0.01원 단위로 계산합니다. 거래소 잔액과 순위는 큰 금액에서 표시 가능한 가장 가까운 값으로 반올림됩니다(1경 원 부근은 2원 간격). 미니게임 입출금에서 발생한 차이는 다음 입출금으로 이월합니다. 종료 후 4초간 결과를 표시합니다. 실제 돈을 사용하거나 환전할 수 없습니다.</details>
 </dialog>
 <script>
 const $=id=>document.getElementById(id);let token=localStorage.getItem("cb_token"),user=null,roomCode=null,room=null,selected="BTC",side="buy",timer=null,refreshing=false,busy=false,epoch=0,savedRooms=[],roomListLoading=false,roomListGeneration=0;
@@ -1179,13 +1186,14 @@ function connectFeed(){
  lastPulse=Date.now();
  clearInterval(heartbeat);
  heartbeat=setInterval(()=>{if(!document.hidden&&wire===ws&&ws.readyState===1)ws.send("visible")},8000);
- ws.onopen=()=>subscribeBook();
+ ws.onopen=()=>{subscribeBook();if(catViewer)ws.send("watch:"+catViewer)};
  ws.onclose=e=>{if(wire!==ws)return;clearInterval(heartbeat);wire=null;nextTry=Date.now()+15000;if(room){priceHeader();if(e.code===1000)refresh()}};
  ws.onmessage=event=>{
   if(wire!==ws||!room||document.hidden||room.status!=="running")return;
   lastPulse=Date.now();
   const data=JSON.parse(event.data);
   if(data.round===room.startedAt)catSync(data.launch);
+  if(data.audience){catAudience(data.audience);return}
   if(data.chat){if(data.round===room.startedAt)receiveChat(data.chat);return}
   if(data.round!==room.startedAt||data.settled||data.marks.length!==room.coins.length){refresh();return}
   if(busy||data.t<=(room.history.at(-1)?.t||0))return;
@@ -1355,6 +1363,7 @@ async function refresh(){if(!roomCode||refreshing||document.hidden)return;if(bus
  const viewer=catViewer;const d=await api("/rooms/"+code+cursor+(viewer?(cursor?"&":"?")+"viewer="+viewer:""));
  if(viewer!==catViewer)return;
  if(code===roomCode&&version===epoch){
+  if(d.audience)catAudience(d.audience);
   if(d.unchanged){catSync(d.launch);
    if(d.online&&JSON.stringify(d.online)!==JSON.stringify(room.online)){room.online=d.online;renderPresence();renderRanks()}
    if(room.status==="finished")syncTimer();return;}
@@ -2107,40 +2116,74 @@ function zoom(step){
  else drawChart()
 }
 $("zoomIn").onclick=()=>zoom(-6);$("zoomOut").onclick=()=>zoom(6);let catViewer="",catHits=[],catRound,catFrame,catWaiting=false,catHistory="";
-// v2.4.1: time advances only between received observations, even after tab suspension.
-function flightSample(prev,sample,now){
+// v2.4.2: settlement locks on receipt. Only the already confirmed path is animated.
+function flightSample(prev,sample,now,painted){
  if(!sample||!Number.isFinite(sample.at)||!Number.isSafeInteger(sample.confirmed))return prev;
  const same=prev?.id===sample.id;
  if(prev&&(sample.seq<prev.seq||sample.seq===prev.seq&&(!same||sample.at<=prev.at||prev.finished||sample.confirmed<prev.confirmed)))return prev;
  const elapsed=sample.at-sample.start;
- const end=sample.finished?sample.confirmed:elapsed< -8000?sample.recent[0]:0;
- const target=end?Math.max(prev&&(same||sample.previous===prev.id)&&!prev.result?flightPosition(prev,now):0,8500*Math.log(end/100)):Math.max(0,elapsed);
- const from=!same||end||prev.result?target:flightPosition(prev,now);
+ const closing=sample.finished?sample.id:sample.previous;
+ const linked=prev&&closing===prev.id&&!prev.result;
+ const final=sample.finished?sample.confirmed:elapsed<0&&(elapsed< -8000||linked||prev&&prev.closing===closing&&now<prev.holdUntil)?sample.recent[0]:0;
+ if(final){
+  // WS and HTTP can each report the same ending, including across the ID change.
+  if(prev?.result&&prev.closing===closing)return {...prev,...sample,received:now};
+  const prior=linked?(painted??flightPosition(prev,now)):0;
+  const target=Math.max(prior,8500*Math.log(final/100));
+  const from=linked?prior:target,gap=target-from;
+  const span=gap>0?Math.min(950,140+gap*.48):0;
+  const slope=gap>0?Math.min(1.4,span/gap):0;
+  return {...sample,closing,from,target,span,slope,result:final,blendAt:now,
+    holdUntil:linked?now+span+1050:0,received:now};
+ }
+ const target=Math.max(0,elapsed);
+ const from=!same||prev.result?target:flightPosition(prev,now);
  const span=Math.min(1150,Math.max(120,(target-from)*1.08));
- return {...sample,target,from,span,result:end,received:now};
+ return {...sample,target,from,span,result:0,received:now};
 }
 function flightPosition(s,now){
+ if(s.result){
+  if(!s.span||now>=s.blendAt+s.span)return s.target;
+  const u=Math.max(0,(now-s.blendAt)/s.span);
+  // Match the incoming speed, then brake to zero at the final coordinate.
+  return s.from+(s.target-s.from)*(u*u*(3-2*u)+s.slope*u*(1-u)*(1-u));
+ }
  return s.from+(s.target-s.from)*Math.min(1,Math.max(0,now-s.received)/s.span);
 }
 function flightDisplay(s,now){
  const ms=flightPosition(s,now);
- const factor=s.result||Math.min(s.confirmed,Math.floor(100*Math.exp(ms/8500)));
- return {ms,factor};
+ const finishing=!!s.result&&now<s.blendAt+s.span;
+ const factor=s.result&&!finishing?s.result:Math.min(s.result||s.confirmed,Math.floor(100*Math.exp(ms/8500)));
+ return {ms,factor,finishing};
 }
 function catSync(l){
  if(!catViewer||!room?.publicMarket)return;
- const next=flightSample(catRound,l,performance.now());
+ const next=flightSample(catRound,l,performance.now(),catDraw.painted===catRound?.id?catDraw.ms:undefined);
  if(!next||next===catRound)return;
- if(catRound?.id!==next.id){
-  $("catRecent").innerHTML=next.recent.map(x=>"<b>"+(x/100).toFixed(2)+"×</b>").join("")||"첫 비행 준비 중";
-  $("catMsg").textContent="";
+ if(next.result){
+  $("catAction").disabled=true;
+  if(!catRound?.result)$("catAction").textContent="정산 마감";
  }
  catRound=next;
- if(next.result){$("catAction").disabled=true;catDraw.id=null;}
+}
+let catRosterAt=-1;
+function flightWon(cents){
+ const n=BigInt(cents),whole=n/100n,frac=n%100n;
+ if(n<=9007199254740991n&&whole<10000000000000n)return money(Number(n)/100);
+ return whole.toLocaleString("ko-KR")+(frac?"."+String(frac).padStart(2,"0"):"")+"원";
+}
+const flightPaid=f=>f.paidCents?flightWon(f.paidCents):money(f.paid||0);
+function catAudience(data){
+ if(!catViewer||data.at<=catRosterAt)return;
+ catRosterAt=data.at;
+ $("catCount").textContent="입장 "+data.names.length+"명";
+ $("catNames").textContent=data.names.join("  ·  ");
 }
 function catEnter(){
  if(document.hidden||catViewer||!$("flight").open)return;
- catViewer=crypto.randomUUID();catRound=null;catDraw.id=null;
+ catRosterAt=-1;$("catCount").textContent="입장 확인 중";$("catNames").textContent="";
+ catViewer=crypto.randomUUID();catRound=null;catDraw.id=null;catDraw.painted=null;
+ if(wire?.readyState===1)wire.send("watch:"+catViewer);
  if(!refreshing&&!busy)refresh();else setTimeout(()=>{if(catViewer&&!catRound)refresh()},350);
 }
 function catExit(){
@@ -2169,13 +2212,15 @@ function catDraw(){
   $("catPhase").textContent="서버 동기화 중";$("catX").textContent="—";$("catAction").disabled=true;return;
  }
  const age=frameTime-l.received,slow=age>1800,stale=age>6000;
- const phase=l.result?"end":l.at<l.start?"wait":"fly";
+ const {ms,factor,finishing}=flightDisplay(l,frameTime);
+ const phase=finishing?"finish":l.result?"end":l.at<l.start?"wait":"fly";
+ catDraw.painted=l.id;
  const remain=Math.max(0,l.start-l.at-age);
- const {ms,factor}=flightDisplay(l,frameTime);
+
  const f=me.flights?.[0],ticket=f?.id===l.id?f:null;
  const put=(id,str)=>{if($(id).textContent!==str)$(id).textContent=str};
  if($("catSky").dataset.phase!==phase)$("catSky").dataset.phase=phase;
- put("catPhase",phase==="end"?"비행 종료":stale?"연결 확인 중":slow?"서버 응답 대기":phase==="fly"?"비행 중":!remain?"발사 확인 중":"참가 마감 "+(remain/1000).toFixed(1)+"초");
+ put("catPhase",finishing?"라운드 종료 · 결과 표시 중":phase==="end"?"비행 종료":stale?"연결 확인 중":slow?"서버 응답 대기":phase==="fly"?"비행 중":!remain?"발사 확인 중":"참가 마감 "+(remain/1000).toFixed(1)+"초");
  put("catX",(factor/100).toFixed(2)+"×");
  if(catDraw.ms!==ms){
   catDraw.ms=ms;
@@ -2184,7 +2229,16 @@ function catDraw(){
   $("catCurve").setAttribute("d",d);$("catShade").setAttribute("d",d+"V100H0Z");
   $("rocket").style.left=x+"%";$("rocket").style.top=y+"%";
   $("catTilt").setAttribute("transform","rotate("+(-8-38*t)+" 90 58)");
-  $("catSky").style.setProperty("--pace",(7-5*t).toFixed(1)+"s");
+
+ }
+ if(finishing){
+  put("catAction","정산 마감");put("catPayLabel","라운드 종료");put("catPay","결과 표시 중");
+  return;
+ }
+ if(catDraw.list!==l.id){
+  catDraw.list=l.id;
+  $("catRecent").innerHTML=l.recent.map(x=>"<b>"+(x/100).toFixed(2)+"×</b>").join("")||"첫 비행 준비 중";
+  if(!l.result)$("catMsg").textContent="";
  }
  // Keep expensive ledger formatting out of the animation path.
  if(catDraw.me===me&&catDraw.factor===factor&&catDraw.phase===phase&&catDraw.busy===(busy||catWaiting)&&catDraw.input===$("catStake").value&&catDraw.slow===stale&&catDraw.open===(remain>0)&&catDraw.id===l.id)return;
@@ -2198,12 +2252,12 @@ function catDraw(){
   catHistory=key;
   put("catFree",money(me.availableCash));
   put("catAmount",(ticket?"참가 완료 · ":"")+(Number.isSafeInteger(stake)?money(stake):"정수 금액 입력"));
-  $("catLog").innerHTML=(me.flights||[]).map(a=>'<div class="fline"><small>'+kstBar(a.at)+' · 참가 '+money(a.stake)+'</small><b class="'+(a.paid?"up":"down")+'">'+(a.refund?"발사 취소 · 반환 "+money(a.paid):a.paid==null?"진행 중":(a.factor/100).toFixed(2)+"× · "+(a.paid?"지급 "+money(a.paid):"전액 손실"))+'</b></div>').join("")||"참가 기록이 없습니다.";
+  $("catLog").innerHTML=(me.flights||[]).map(a=>'<div class="fline"><small>'+kstBar(a.at)+' · 참가 '+money(a.stake)+'</small><b class="'+(a.paid?"up":"down")+'">'+(a.refund?"발사 취소 · 반환 "+money(a.paid):a.paid==null?"진행 중":(a.factor/100).toFixed(2)+"× · "+(a.paid?"지급 "+flightPaid(a):"전액 손실"))+'</b></div>').join("")||"참가 기록이 없습니다.";
  }
  const receipt=phase==="end"&&f&&!f.refund&&(l.finished?ticket:f.id===l.previous?f:null);
  put("catPayLabel",receipt?"종료 · 지급액":ticket?.paid!=null?"지급 완료":"표시 배율 기준");
- put("catPay",receipt?money(receipt.paid||0):ticket?money(ticket.paid??ticket.stake*factor/100):"—");
- btn.disabled=catWaiting||busy||!(claim||canJoin&&/^\d+$/.test(input.value)&&stake>=100&&stake<=1e9&&stake<=me.availableCash);
+ put("catPay",receipt?flightPaid(receipt):ticket?ticket.paid!=null?flightPaid(ticket):flightWon(BigInt(ticket.stake)*BigInt(factor)):"—");
+ btn.disabled=!!l.locked||catWaiting||busy||!(claim||canJoin&&/^\d+$/.test(input.value)&&stake>=100&&stake<=1e12&&stake<=me.availableCash);
  put("catAction",catWaiting?"서버 처리 중…":phase==="end"?"비행 종료":stale?"연결 확인 중":claim?"지금 정산":ticket?.paid!=null?"정산 완료":ticket?"참가 완료":me.out?"재참가 필요":canJoin?"이번 비행 참가":"다음 참가 대기");
  if(btn.dataset.round!==l.id)btn.dataset.round=l.id;btn.dataset.action=claim?"claim":"join";
 }
@@ -2217,10 +2271,10 @@ $("catAction").onclick=async()=>{
   if(epoch!==version||roomCode!=="PUBLIC")return;
   room=d.room;render();
   const f=room.me.flights[0];
-  $("catMsg").textContent=action==="join"?"참가액 차감 완료":(f.factor/100).toFixed(2)+"× · "+money(f.paid)+" 지급";
+  $("catMsg").textContent=action==="join"?"참가액 차감 완료":(f.factor/100).toFixed(2)+"× · "+flightPaid(f)+" 지급";
  }catch(e){
   $("catMsg").textContent=e.message;
-  if(e.status===409){btn.disabled=true;catRound=null;catDraw.id=null;setTimeout(refresh,0)}
+  if(e.status===409){btn.disabled=true;if(catRound?.id===id)catRound.locked=true;setTimeout(refresh,0)}
  }
  finally{busy=false;catWaiting=false}
 };

@@ -5,7 +5,7 @@ type RoomVisit = { code:string; isHost:boolean; startingCash:number; duration:nu
 type Identity = {pin?:string;admin?:boolean;userId:string;username:string};
 type Coin = { trendBase?:number; mid?:number; previousSpot?:number; imbalance?:number; impulseAt?:number; printRange?:number[]; pressureWon?:number; index?:number; fundingRate?:number; recentWon?:number;trackedWon?:number; activity?:number[]; pool?:LimitOrder[]; spotUnits?:number; sampledUnits?:number; futuresDepth?:{price:number;side:string;remaining:number}[]; depth?:{buy:number;sell:number}; symbol:string; name:string; price:number; change:number; open?:number; high?:number; low?:number; volume?:number; tickTrades?:number };
 type Results=Record<string,{net:number;capital:number;fees:number;funding:number;missing:boolean}>;
-type Player = { flights?:Flight[]; spotResults?:Results; contractResults?:Results; entries?:{at:number;symbol:string;side:string;price:number;quantity:number;margin:number;fee:number}[]; lastChat?:number; fundingLog?:{at:number;symbol:string;side:string;amount:number;rate:number}[]; buyFees?:Record<string,number>; adjustment?:number; publicPolicy?:number; lastWave?:string; out?:boolean; periods?:{day:number;week:number;daily:number;weekly:number}; retries?:number; lastFill?:number; admitted?:number; nextAt?:number;lastAt?:number;newsId?:string;target?:string;holdUntil?:number; lastBuys?:Record<string,number>;quick?:number; seed?:number;floor?:number;futuresCount?:number; fees?:number;liquidations?:number;requests?:string[]; positions?:Position[];settlements?:{entry?:number;entryFee?:number;funding?:number;orderId?:string;released?:number;credit?:number;cost?:number;left?:number;quantity?:number;price?:number;levels?:number;symbol:string;side:string;profit:number;reason:string;at:number}[]; userId:string; username:string; cash:number; holdings:Record<string,number>; avgCost?:Record<string,number>; realizedPnl?:number; joinedAt:number; trades:number };
+type Player = { flightCarry?:number;flights?:Flight[]; spotResults?:Results; contractResults?:Results; entries?:{at:number;symbol:string;side:string;price:number;quantity:number;margin:number;fee:number}[]; lastChat?:number; fundingLog?:{at:number;symbol:string;side:string;amount:number;rate:number}[]; buyFees?:Record<string,number>; adjustment?:number; publicPolicy?:number; lastWave?:string; out?:boolean; periods?:{day:number;week:number;daily:number;weekly:number}; retries?:number; lastFill?:number; admitted?:number; nextAt?:number;lastAt?:number;newsId?:string;target?:string;holdUntil?:number; lastBuys?:Record<string,number>;quick?:number; seed?:number;floor?:number;futuresCount?:number; fees?:number;liquidations?:number;requests?:string[]; positions?:Position[];settlements?:{entry?:number;entryFee?:number;funding?:number;orderId?:string;released?:number;credit?:number;cost?:number;left?:number;quantity?:number;price?:number;levels?:number;symbol:string;side:string;profit:number;reason:string;at:number}[]; userId:string; username:string; cash:number; holdings:Record<string,number>; avgCost?:Record<string,number>; realizedPnl?:number; joinedAt:number; trades:number };
 type LimitOrder = Stops & { automatic?:boolean; id:string; userId:string; symbol:string; side:"buy"|"sell"; price:number; quantity:number; remaining:number; createdAt:number };
 type Fill = { order?:string;fee?:number;basis?:number;entryFee?:number; source?:string; contract?:string; style?:string;impact?:number; id:string; userId:string; username:string; symbol:string; side:"buy"|"sell"; price:number; quantity:number; total:number; at:number };
 type Operation={moves?:{symbol:string;old:number;next:number}[];detail?:string;id:string;at:number;actor:string;code:string;symbol:string;kind:string;before:number;after:number;total:number;quantity:number};
@@ -829,9 +829,26 @@ export function exchangeEvents(room:Room,now:number){
 }
 const modes=["normal","risk","chaos","spot","speed"];
 const interval=(room:Room)=>room.settings?.mode==="speed"?5000:15000;
-type Flight={id:string;stake:number;at:number;paid?:number;factor?:number;done?:number;refund?:boolean};
+type Flight={id:string;stake:number;at:number;paid?:number;paidCents?:string;factor?:number;done?:number;refund?:boolean};
 type Launch={previous?:string;id:string;start:number;end:number;recent:number[]};
-function multiple(ms:number){return Math.min(200000,Math.floor(100*Math.exp(Math.max(0,ms)/8500)))}
+function multiple(ms:number){return Math.min(1000000,Math.floor(100*Math.exp(Math.max(0,ms)/8500)))}
+// Continuous power-law survival curve, joined at 1.5, 3 and 10.
+const near=Math.log(1/.664)/Math.log(1.5), midSlope=Math.log(.664/.31)/Math.log(2), farSlope=Math.log(.31/.058)/Math.log(10/3);
+export function flightDuration(u:number){
+ const logX=u>=.664?-Math.log(u)/near:u>=.31?Math.log(1.5)+Math.log(.664/u)/midSlope:
+  u>=.058?Math.log(3)+Math.log(.31/u)/farSlope:Math.log(10)+Math.log(.058/u)/1.3;
+ return Math.ceil(8500*Math.min(Math.log(10000),logX));
+}
+// Do not put BigInt into room JSON. Add integer and fractional parts separately,
+// retaining the error of binary wallet additions for subsequent flight transfers.
+export function flightTransfer(p:Player,cents:bigint){
+ const whole=Number(cents/100n),fraction=Number(cents-BigInt(whole)*100n)/100;
+ const sum=p.cash+whole,part=sum-p.cash;
+ const remainder=(p.cash-(sum-part))+(whole-part)+fraction+(p.flightCarry||0);
+ const cash=sum+remainder;
+ if(!Number.isFinite(cash)||cash<0)return false;
+ p.flightCarry=remainder-(cash-sum);p.cash=cash;return true;
+}
 function pendingFlight(p:Player){return p.flights?.[0]?.paid===undefined?p.flights?.[0]:undefined}
 // The deadline stays private. No participants or market inputs enter the draw.
 function advanceLaunch(room:Room,now:number,active:boolean){
@@ -841,7 +858,7 @@ function advanceLaunch(room:Room,now:number,active:boolean){
  if(last&&!active&&now<last.start){
   for(const p of Object.values(room.players)){
    const f=pendingFlight(p);
-   if(f?.id===last.id){p.cash+=f.stake;Object.assign(f,{paid:f.stake,refund:true,done:now})}
+   if(f?.id===last.id){flightTransfer(p,BigInt(f.stake)*100n);Object.assign(f,{paid:f.stake,refund:true,done:now})}
   }
   delete room.launch;return true;
  }
@@ -859,7 +876,7 @@ function advanceLaunch(room:Room,now:number,active:boolean){
  if(!active){delete room.launch;return true}
  const start=now+(last?12000:8000),u=(crypto.getRandomValues(new Uint32Array(1))[0]+1)/4294967296;
  room.launchSeq=(room.launchSeq||0)+1;
- room.launch={previous:last?.id,id:crypto.randomUUID(),start,end:start+Math.ceil(8500*Math.min(Math.log(2000),-Math.log(u)/1.08)),recent};
+ room.launch={previous:last?.id,id:crypto.randomUUID(),start,end:start+flightDuration(u),recent};
  return true;
 }
 function launchView(room:Room){
@@ -875,7 +892,7 @@ function bankrupt(room:Room,p:Player){
  if(p.out)return;
  room.orders=room.orders.filter(o=>o.userId!==p.userId);
  room.contracts=room.contracts?.filter(o=>o.owner!==p.userId);
- delete p.buyFees;p.positions=[];p.holdings={};p.avgCost={};p.cash=0;
+ delete p.buyFees;p.positions=[];p.holdings={};p.avgCost={};p.cash=0;delete p.flightCarry;
  p.realizedPnl=-room.settings.startingCash;
  p.out=true;
 }
@@ -1406,11 +1423,30 @@ export class GameRoom {
  private checkpoint=0;
  // Renew per visible game tab on the existing state request. Never wake the market.
  private viewers=new Map<string,number>();
+ private departed=new Map<string,number>();
+ private rosterAt=0;
+ private audience(room:Room){
+  const ids=new Set(Array.from(this.viewers.keys(),key=>key.split(":")[0]));
+  return {at:this.rosterAt,names:members(room).filter(p=>ids.has(p.userId)&&p.userId!==room.operator).map(p=>p.username)};
+ }
+ private announceAudience(room:Room){
+  this.rosterAt=Math.max(Date.now(),this.rosterAt+1);
+  if(!this.viewers.size)return;
+  const packet=JSON.stringify({audience:this.audience(room)});
+  for(const [ws,lease] of this.leases){
+   if(lease.viewer&&lease.until>Date.now()&&this.viewers.has(lease.id+":"+lease.viewer)&&ws.bufferedAmount<65536){
+    try{ws.send(packet)}catch{/* state refresh also carries the list */}
+   }
+  }
+ }
  private watching(room:Room,now:number){
-  for(const [key,until] of this.viewers)if(until<=now||!room.players[key.split(":")[0]])this.viewers.delete(key);
+  const size=this.viewers.size;
+  for(const [key,until] of this.departed)if(until<=now)this.departed.delete(key);
+  for(const [key,until] of this.viewers)if(until<=now||key.split(":")[0]===room.operator||!room.players[key.split(":")[0]])this.viewers.delete(key);
+  if(size!==this.viewers.size)this.announceAudience(room);
   return this.viewers.size>0;
  }
- private leases=new Map<WebSocket,{id:string;until:number;symbol?:string}>();
+ private leases=new Map<WebSocket,{id:string;until:number;symbol?:string;viewer?:string}>();
  private async pruneMembers(room:Room){
   const threshold=Date.now()-7*86400000;
   const expired=members(room).filter(p=>!pendingFlight(p)&&Math.max(p.admitted||p.joinedAt,p.lastFill||0)<=threshold);
@@ -1489,6 +1525,7 @@ export class GameRoom {
   server.addEventListener("message",event=>{
    const lease=this.leases.get(server);
    if(event.data==="visible"&&lease)lease.until=Date.now()+18000;
+   else if(lease&&typeof event.data==="string"&&/^watch:[a-f0-9-]{36}$/.test(event.data))lease.viewer=event.data.slice(6);
    else if(lease&&typeof event.data==="string"&&/^book:[A-Z0-9]{1,16}$/.test(event.data))lease.symbol=event.data.slice(5);
    else server.close(1008,"read only");
   });
@@ -1819,8 +1856,13 @@ export class GameRoom {
    const visible=room.players[uid]&&uid!==room.operator&&typeof body.viewer==="string"&&/^[a-f0-9-]{36}$/.test(body.viewer);
    const active=this.watching(room,now);
    if(!active&&room.launch&&advanceLaunch(room,now,false))await this.persist(room);
-   if(visible&&path==="/state"&&(this.viewers.size<90||this.viewers.has(key)))this.viewers.set(key,now+18000);
-   if(visible&&path==="/flight"&&body.action==="exit")this.viewers.delete(key);
+   const count=this.viewers.size;
+   if(visible&&path==="/state"&&!this.departed.has(key)&&(this.viewers.size<90||this.viewers.has(key)))this.viewers.set(key,now+18000);
+   if(visible&&path==="/flight"&&body.action==="exit"){
+    this.viewers.delete(key);
+    if(this.departed.size<256)this.departed.set(key,now+18000);
+   }
+   if(this.viewers.size!==count)this.announceAudience(room);
    if(advanceLaunch(room,now,this.viewers.size>0))await this.persist(room);
    if(visible&&path==="/flight"&&body.action==="exit")return json({ok:true});
    await this.pruneMembers(room);
@@ -1851,14 +1893,14 @@ export class GameRoom {
    if(body.action==="join"){
     if(now<l.start-8000||now>=l.start||f?.id===l.id)return fail("참가 대기 중 한 번만 신청할 수 있습니다.",409);
     const stake=body.stake,free=p.cash-reservedContracts(room,p.userId)-room.orders.filter(o=>o.userId===p.userId&&o.side==="buy").reduce((n,o)=>n+o.price*o.remaining*(1+rate(room)),0);
-    if(!Number.isSafeInteger(stake)||stake<100||stake>1e9||!Number.isFinite(free)||stake>free)return fail("예약금을 제외한 가상 원화 잔액과 참가액을 확인하세요.");
-    p.cash-=stake;
+    if(!Number.isSafeInteger(stake)||stake<100||stake>1e12||!Number.isFinite(free)||stake>free)return fail("예약금을 제외한 가상 원화 잔액과 참가액을 확인하세요.");
+    if(!flightTransfer(p,-BigInt(stake)*100n))return fail("잔액 부족");
     p.flights=[{id:l.id,at:now,stake},...p.flights||[]].slice(0,20);
    }else if(body.action==="claim"){
     if(now<l.start||!f||f.id!==l.id||f.paid!==undefined)return fail("정산 가능한 참가 기록이 없습니다.",409);
-    const factor=multiple(now-l.start),paid=f.stake*factor/100;
-    if(!Number.isFinite(p.cash+paid)||p.cash+paid>Number.MAX_SAFE_INTEGER)return fail("지급 범위 초과");
-    Object.assign(f,{paid,factor,done:now});p.cash+=paid;
+    const factor=multiple(now-l.start),cents=BigInt(f.stake)*BigInt(factor);
+    if(!flightTransfer(p,cents))return fail("지급 범위 초과");
+    Object.assign(f,{paid:Number(cents/100n)+Number(cents%100n)/100,paidCents:String(cents),factor,done:now});
    }else return fail("잘못된 요청");
    await this.persist(room);
    return json({room:await this.publicRoom(room,p.userId)});
@@ -1918,19 +1960,20 @@ export class GameRoom {
    }
    await this.wake(room);
    if(typeof body.chart==="string")return json({bars:room.bars?.[body.chart]||[],round:room.startedAt});
+   const presence=room.publicMarket&&body.viewer&&this.viewers.has(identity.userId+":"+body.viewer)?{audience:this.audience(room)}:{};
    if(room.revision&&body.since===String(room.revision)){
     this.seenUntil.set(identity.userId,Date.now()+18000);
-    return json({unchanged:true,...(room.publicMarket&&body.viewer?{launch:launchView(room),serverTime:Date.now()}:{}),online:this.onlineNames(room)});
+    return json({unchanged:true,...presence,...(room.publicMarket&&body.viewer?{launch:launchView(room),serverTime:Date.now()}:{}),online:this.onlineNames(room)});
    }
    const view=await this.publicRoom(room,identity.userId);
    if(body.after&&room.startedAt===body.started){
     const cursor=view.history.findIndex(x=>x.t===body.after);
     if(cursor>=0){
      view.history=view.history.slice(cursor+1);
-     return json({room:view,append:true});
+     return json({room:view,append:true,...presence});
     }
    }
-   return json({room:view});
+   return json({room:view,...presence});
   }
   const participant=room.players[identity.userId];
   if(path==="/bankrupt"||path==="/retry"){
