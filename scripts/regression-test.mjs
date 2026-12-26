@@ -48,14 +48,14 @@ const context=vm.createContext({document:{getElementById:get,querySelectorAll:()
 vm.runInContext(script,context);
 context.snapshot={...order,orders:[{symbol:"BTC",side:"buy",price:50000000,remaining:.01},{symbol:"BTC",side:"sell",price:100000000,remaining:.01}]};
 vm.runInContext("room=snapshot;user={id:'host'};render()",context);
-assert.match(get("estimate").textContent,/500,000원/);
+assert.match(get("estimate").innerHTML,/500,000원.*50만 원/);
 assert.equal(get("orderbadge").textContent,"지정가");
 assert.match(get("orderbook").innerHTML,/매수 BTC/);
 assert.match(get("orderbook").innerHTML,/매도 BTC/);
 assert.doesNotMatch(get("orderbook").innerHTML,/undefined/);
 get("limitprice").value="60000000";
 vm.runInContext("updateOrder()",context);
-assert.match(get("estimate").textContent,/600,000원/);
+assert.match(get("estimate").innerHTML,/600,000원.*60만 원/);
 get("quantity").value="100";
 vm.runInContext("updateOrder()",context);
 assert.equal(get("submittrade").disabled,true);
