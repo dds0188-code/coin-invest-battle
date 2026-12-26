@@ -184,3 +184,35 @@ for(const offset of [-1,0,1]){
   assert.equal(rows.get("room").players.a.cash,9990000+first.paid);
  }finally{Date.now=realNow}
 }
+
+// Audience snapshots and pushed events are restricted to this round and visible viewers.
+rows.clear();worker=new GameRoom({storage},{});viewer=crypto.randomUUID();
+for(const u of ["a","b","observer","outside","hidden"])await call(u,"public",{policy:1});
+rows.get("room").operator="hidden";
+const roster=async u=>(await (await call(u,"state",{viewer})).json()).audience;
+await watch("a");await watch("b");
+const observing=await roster("observer");
+assert.deepEqual(observing.names,["a","b","observer"]);
+assert.equal((await (await call("outside","state")).json()).audience,undefined);
+assert.equal(observing.entries.length,0);
+const updates=[];
+const observerSocket={bufferedAmount:0,send:msg=>updates.push(JSON.parse(msg).audience)};
+worker.leases.set(observerSocket,{id:"observer",viewer,until:Date.now()+18000});
+const play=(u,action,stake)=>call(u,"flight",{id:observing.round,action,stake,viewer,requestId:crypto.randomUUID()});
+await play("a","join",123456);await play("b","join",999);
+assert.deepEqual(updates.at(-1).entries,[{name:"a",stake:123456,state:"active"},{name:"b",stake:999,state:"active"}]);
+const live=rows.get("room").launch;
+live.start=Date.now()-64000;live.end=Date.now()+5000;
+const payout=(await (await play("a","claim")).json()).receipt;
+assert.deepEqual(updates.at(-1).entries[0],{name:"a",stake:payout.stake,state:"paid",factor:payout.factor,paidCents:payout.paidCents});
+await exit("a");
+assert.deepEqual(updates.at(-1).names,["b","observer"]);
+assert.equal(updates.at(-1).entries[0].state,"paid");
+rows.get("room").launch.end=Date.now()-1;
+const ended=await roster("observer");
+assert.deepEqual(ended.entries[1],{name:"b",stake:999,state:"loss"});
+assert.equal(ended.round,observing.round);
+assert.deepEqual(ended.entries,updates.at(-1).entries);
+rows.get("room").launch.start=Date.now()+4000;
+assert.deepEqual((await roster("observer")).entries,[]);
+console.log("audience: active, paid, spectator, loss, exit, privacy, round isolation OK");

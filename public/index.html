@@ -934,9 +934,29 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 #flight .board button:disabled{background:#25374d;color:#b6c7db;opacity:1}
 #flight .fline{margin:8px 0;font-size:14px;flex-wrap:wrap}
 #flight .fline b{overflow-wrap:anywhere}
-#flight .catPeople{display:flex;align-items:center;gap:14px;padding:0 15px;height:42px;border-top:1px solid #293b55;font-size:13px;white-space:nowrap}
+#flight .catPeople{border-top:1px solid #293b55;padding:10px 16px;font-size:13px}
+#flight .catPeople .crewHead{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
 #catCount{color:#65f6c5}
-#catNames{color:#dbe6f7;min-width:0;overflow-x:auto;scrollbar-width:thin;line-height:28px}
+#flight .crewHead small{font-size:12px}
+#catNames{height:clamp(108px,17dvh,175px);overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain}
+#flight .crewLine{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr) minmax(0,1.5fr);gap:10px;align-items:center;line-height:1.45;padding:8px;border-bottom:1px solid #25354c;color:#deebff;text-align:right}
+#flight .crewLine>*{min-width:0;overflow-wrap:anywhere}
+#flight .crewLine>:first-child{text-align:left}
+#flight .crewLine small{display:none}
+#flight .crewLine.labels,#flight .departed{background:#192841;color:#bdd0e4;font-size:12px;padding:6px 8px}
+#flight .crewLine.labels{position:sticky;top:0}
+#flight .crewLine .paid{color:#61ecc4}
+#flight .crewLine .loss{color:#ff8393}
+#flight .crewLine .watch{color:#a9bbd2;font-weight:500}
+@media(max-width:740px){
+ #flight .catPeople{padding:9px 12px}
+ #flight .crewLine.labels{display:none}
+ #flight .crewLine{grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);gap:3px 6px;padding:8px 2px}
+ #flight .crewLine>:nth-child(3){grid-area:1/2}
+ #flight .crewLine>:nth-child(2){text-align:left}
+ #flight .crewLine small{display:inline;font-size:11px;margin-right:4px}
+ #flight .crewLine .blank{display:none}
+}
 #flight #catLog{max-height:245px;overflow:auto}
 #flight #catRecent{display:flex;overflow-x:auto;gap:5px;margin-top:6px;min-height:38px;align-items:start;white-space:nowrap;scrollbar-width:thin}
 #flight #catRecent b{flex:none;font-size:13px;padding:4px 7px;border-radius:6px;background:#1d304c;color:#b6f7eb}
@@ -971,10 +991,11 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <div class="board"><div class="fline"><small>참가 가능 현금</small><b id="catFree"></b></div>
 <label>참가액 (원)<input id="catStake" type="text" inputmode="numeric" maxlength="13" value="10000"></label>
 <small id="catAmount"></small><div class="fline"><small id="catPayLabel">예상 지급액</small><b id="catPay"></b></div>
+<small>참가 시 닉네임·참가액·하차 배율·지급 결과가 이번 판 입장자에게 공개됩니다.</small>
 <button id="catAction" disabled>동기화 중</button><small id="catMsg" role="status"></small>
 <small>종료 전 정산하지 못하면 참가액 전액 손실<br>버튼을 누른 시각이 아닌 방 서버 접수 시각으로 판정합니다. 통신 중 마감되면 전액 손실됩니다.</small>
 <hr><small>최근 종료 배율 · 최신순</small><div id="catRecent"></div></div></div>
-<div class="catPeople"><b id="catCount">입장 확인 중</b><span id="catNames" tabindex="0"></span></div>
+<section class="catPeople"><div class="crewHead"><b id="catCount">입장 확인 중</b><small>이번 판 · 지급액은 원금 포함</small></div><div id="catNames" tabindex="0" aria-label="이번 라운드 참가 현황"></div></section>
 <details><summary>내 참가·정산 기록 · 최근 20건 (KST)</summary><div id="catLog"></div></details>
 <details><summary>라운드 규칙과 확률</summary>8초간 100원~1조 원을 직접 참가할 수 있습니다. 결과는 공개 순위에 반영됩니다. 참가액은 공개 거래소 현금에서 즉시 빠지며, 미체결 주문 예약금은 사용할 수 없습니다. 자동 참가는 없습니다. 비행 중 정산하면 참가액 × 서버 배율을 받습니다. 마지막 이용자가 발사 전에 화면을 나가면 서버가 이탈을 확인한 시점에 참가액을 반환합니다. 발사 후에는 창을 닫거나 연결이 끊겨도 비행은 계속되며, 화면과 서버 간 지연으로 정산에 실패할 수 있습니다.<br>참가 전 서버가 모든 참가자에게 동일한 종료 시점을 무작위로 정합니다. 배율은 1.00배부터 0.01배 단위로 표시합니다. 초반에는 천천히 출발한 뒤 점차 빨라집니다. 비행 시작 후 2배까지 약 8.3초, 최대 10,000배까지 약 82초입니다. 첫 순간에도 종료될 수 있고 같은 결과가 연속으로 나올 수 있습니다.<br>종료 확률은 1.00~1.49배 13%, 1.50~1.99배 16%, 2.00~4.99배 51.5%, 5.00~9.99배 11%, 10배 이상 8.5%입니다. 100배 이상 약 0.536%, 1,000배 이상 약 0.0338%, 10,000배 약 0.00214%이며 상한에서 자동 종료됩니다. 자동 정산은 없습니다.<br>각 구간에서 생존 확률은 거듭제곱으로 감소합니다. 목표 순간에 정확히 정산한다고 가정한 평균 지급액(원금 포함)은 참가액 대비 2배 목표 약 142%, 5배 목표 약 97.5%, 10배 목표 약 85%입니다. 2배 전에도 약 29%는 전액 손실입니다. 실제 정산은 방 서버 접수 시점에 따라 달라지며 수익이 보장되지 않습니다. 반복 참여로 가상 자산과 순위가 크게 달라질 수 있습니다.<br>지급 기록은 0.01원 단위로 계산합니다. 거래소 잔액과 순위는 큰 금액에서 표시 가능한 가장 가까운 값으로 반올림됩니다(1경 원 부근은 2원 간격). 미니게임 입출금에서 발생한 차이는 다음 입출금으로 이월합니다. 종료 후 4초간 결과를 표시합니다. 실제 돈을 사용하거나 환전할 수 없습니다.</details>
 </dialog>
@@ -2162,11 +2183,12 @@ function catSync(l){
   if(!catRound?.result){
    if(room.me?.flights?.[0]?.paid==null&&room.me?.flights?.[0]?.id===next.closing&&!catPending){$("catMsg").textContent="최종 정산 내역 확인 중";setTimeout(refresh,50)}
    $("catAction").textContent=catPending?"정산 접수 확인 중":"정산 마감";
-   $("catResult").textContent="최종 "+(next.result/100).toFixed(2)+"×";
+   $("catResult").textContent="최종 "+flightFactor(next.result);
    $("catSky").dataset.phase="end";
   }
  }
  catRound=next;
+ drawCrew();
 }
 let catRosterAt=-1;
 function flightWon(cents){
@@ -2175,15 +2197,46 @@ function flightWon(cents){
  return whole.toLocaleString("ko-KR")+(frac?"."+String(frac).padStart(2,"0"):"")+"원";
 }
 const flightPaid=f=>f.paidCents?flightWon(f.paidCents):money(f.paid||0);
+let crew=null,crewKey="";
+const flightDigits=new Intl.NumberFormat("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+function flightFactor(n){return flightDigits.format(n/100)+"×"}
+function crewAmount(cents){
+ const n=BigInt(cents),whole=n/100n,frac=n%100n;
+ const digits=whole.toString(),parts=[];
+ for(let end=digits.length,i=0;end>0;end-=4,i++){
+  const v=Number(digits.slice(Math.max(0,end-4),end));
+  if(v||(!i&&frac))parts.unshift(v.toLocaleString("ko-KR")+(!i&&frac?"."+String(frac).padStart(2,"0"):"")+["","만","억","조","경"][i]);
+ }
+ return (parts.join(" ")||"0")+"원";
+}
+function drawCrew(){
+ if(!crew||!catViewer||!catRound)return;
+ const round=catRound.result?catRound.closing:catRound.id;
+ const phase=catRound.result?"결과 확인 중":catRound.at<catRound.start?"대기":"비행 중";
+ const key=[crew.at,round,phase].join("|");
+ if(key===crewKey)return;
+ crewKey=key;
+ const tickets=new Map((crew.round===round?crew.entries:[]).map(f=>[f.name,f]));
+ const live=new Set(crew.names);
+ const past=[...tickets.keys()].filter(name=>!live.has(name)&&tickets.get(name).state!=="active");
+ const row=name=>{
+  const f=tickets.get(name),state=f?.state||"watch";
+  const label=state==="paid"?"하차 "+flightFactor(f.factor):state==="loss"?"추락 손실":state==="refund"?"취소":f?phase:"관전";
+  const value=state==="paid"?crewAmount(f.paidCents):state==="loss"?"0원":state==="refund"?money(f.stake)+" 반환":"";
+  return '<div class="crewLine"><b>'+esc(name)+'</b><span class="'+(f?"":"blank")+'">'+(f?'<small>참가</small>'+money(f.stake):"—")+'</span><b class="'+state+'">'+label+'</b><span class="'+(value?state:"blank")+'">'+(value?'<small>지급</small>'+value:"—")+'</span></div>';
+ };
+ $("catCount").textContent="입장 "+live.size+"명 · 참가 "+crew.names.filter(n=>tickets.has(n)).length+"명";
+ const host=$("catNames"),scroll=host.scrollTop;
+ host.innerHTML='<div class="crewLine labels"><span>닉네임</span><span>참가액</span><span>상태 · 하차 배율</span><span>지급액</span></div>'+crew.names.map(row).join("")+(past.length?'<div class="departed">퇴장한 참가자 · 이번 판 확정 결과</div>'+past.map(row).join(""):"");
+ host.scrollTop=scroll;
+}
 function catAudience(data){
  if(!catViewer||data.at<=catRosterAt)return;
- catRosterAt=data.at;
- $("catCount").textContent="입장 "+data.names.length+"명";
- $("catNames").textContent=data.names.join("  ·  ");
+ catRosterAt=data.at;crew=data;drawCrew();
 }
 function catEnter(){
  if(document.hidden||catViewer||!$("flight").open)return;
- catRosterAt=-1;$("catCount").textContent="입장 확인 중";$("catNames").textContent="";
+ crew=null;crewKey="";catRosterAt=-1;$("catCount").textContent="입장 확인 중";$("catNames").textContent="";
  catViewer=crypto.randomUUID();catRound=null;catDraw.id=null;catDraw.painted=null;
  if(wire?.readyState===1)wire.send("watch:"+catViewer);
  catRecover();if(!refreshing&&!busy)refresh();else setTimeout(()=>{if(catViewer&&!catRound)refresh()},350);
@@ -2238,7 +2291,7 @@ function catDraw(){
  const put=(id,str)=>{if($(id).textContent!==str)$(id).textContent=str};
  if($("catSky").dataset.phase!==phase)$("catSky").dataset.phase=phase;
  put("catPhase",phase==="end"?"비행 종료":stale?"연결 확인 중":slow&&phase==="fly"?"시세 지연 · 마감 가능":phase==="fly"?"비행 중 · 서버 접수 기준":!remain?"발사 확인 중":"참가 마감 "+(remain/1000).toFixed(1)+"초");
- if(!l.result)put("catX",(factor/100).toFixed(2)+"×");
+ if(!l.result)put("catX",flightFactor(factor));
  if(catDraw.ms!==ms){
   catDraw.ms=ms;
   const t=ms/(ms+6300),x=14+78*t,y=77-64*t*t;
@@ -2250,7 +2303,7 @@ function catDraw(){
  }
  if(catDraw.list!==l.id){
   catDraw.list=l.id;
-  $("catRecent").innerHTML=l.recent.map(x=>"<b>"+(x/100).toFixed(2)+"×</b>").join("")||"첫 비행 준비 중";
+  $("catRecent").innerHTML=l.recent.map(x=>"<b>"+flightFactor(x)+"</b>").join("")||"첫 비행 준비 중";
   if(!catPending&&f?.paid!=null)catReceipt(f);
  }
  // Keep expensive ledger formatting out of the animation path.
@@ -2265,7 +2318,7 @@ function catDraw(){
   catHistory=key;
   put("catFree",money(me.availableCash));
   put("catAmount",(ticket?"참가 완료 · ":"")+(Number.isSafeInteger(stake)?money(stake):"정수 금액 입력"));
-  $("catLog").innerHTML=(me.flights||[]).map(a=>'<div class="fline"><small>'+kstBar(a.at)+' · 참가 '+money(a.stake)+'</small><b class="'+(a.paid?"up":"down")+'">'+(a.refund?"발사 취소 · 반환 "+money(a.paid):a.paid==null?"정산 대기":(a.factor/100).toFixed(2)+"× · "+(a.paid?"지급 "+flightPaid(a):(a.received?"마감 후 접수 · 손실":"미정산 · 손실")))+'</b></div>').join("")||"참가 기록이 없습니다.";
+  $("catLog").innerHTML=(me.flights||[]).map(a=>'<div class="fline"><small>'+kstBar(a.at)+' · 참가 '+money(a.stake)+'</small><b class="'+(a.paid?"up":"down")+'">'+(a.refund?"발사 취소 · 반환 "+money(a.paid):a.paid==null?"정산 대기":flightFactor(a.factor)+" · "+(a.paid?"지급 "+flightPaid(a):(a.received?"마감 후 접수 · 손실":"미정산 · 손실")))+'</b></div>').join("")||"참가 기록이 없습니다.";
  }
  const receipt=phase==="end"&&f&&f.paid!=null&&!f.refund&&(l.finished?ticket:f.id===l.previous?f:null);
  put("catPayLabel",catPending?"서버 확인 중":phase==="end"&&!receipt?"정산 내역":receipt?"종료 · 지급액":ticket?.paid!=null?"지급 완료":"표시 배율 기준");
@@ -2278,7 +2331,7 @@ let catPending=null;
 function claimKey(){return "flight:pending:"+user?.id}
 function catReceipt(f){
  const text=f.refund?"발사 취소 · 참가액 반환":f.paid?
-  "정산 확정 "+(f.factor/100).toFixed(2)+"× · "+flightPaid(f)+" 지급":
+  "정산 확정 "+flightFactor(f.factor)+" · "+flightPaid(f)+" 지급":
   (f.received?"마감 후 서버 접수":"마감 전 정산 기록 없음")+" · "+money(f.stake)+" 손실";
  if($("catMsg").textContent!==text)$("catMsg").textContent=text;
 }
@@ -2358,9 +2411,10 @@ $("catAction").onclick=async()=>{
  try{
   const d=await api("/rooms/PUBLIC/flight","POST",{id,action,viewer:catViewer,stake:Number($("catStake").value)});
   if(epoch!==version||roomCode!=="PUBLIC")return;
+  if(d.audience)catAudience(d.audience);
   room=d.room;render();
   const f=room.me.flights[0];
-  $("catMsg").textContent=action==="join"?"참가액 차감 완료":(f.factor/100).toFixed(2)+"× · "+flightPaid(f)+" 지급";
+  $("catMsg").textContent=action==="join"?"참가액 차감 완료":flightFactor(f.factor)+" · "+flightPaid(f)+" 지급";
  }catch(e){
   $("catMsg").textContent=e.message;
   if(e.status===409){btn.disabled=true;setTimeout(refresh,0)}

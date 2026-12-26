@@ -829,7 +829,7 @@ export function exchangeEvents(room:Room,now:number){
 }
 const modes=["normal","risk","chaos","spot","speed"];
 const interval=(room:Room)=>room.settings?.mode==="speed"?5000:15000;
-type Flight={requestId?:string;received?:number;id:string;stake:number;at:number;paid?:number;paidCents?:string;factor?:number;done?:number;refund?:boolean};
+type Flight={shared?:boolean;requestId?:string;received?:number;id:string;stake:number;at:number;paid?:number;paidCents?:string;factor?:number;done?:number;refund?:boolean};
 type Launch={paced?:boolean;previous?:string;id:string;start:number;end:number;recent:number[]};
 // v2.4.3. For new flights only: t = y + 4000 y/(y+4000), y = 8500 ln(x).
 // Initial speed is halved, smoothly converging to the old high-altitude pace.
@@ -1438,7 +1438,21 @@ export class GameRoom {
  private rosterAt=0;
  private audience(room:Room){
   const ids=new Set(Array.from(this.viewers.keys(),key=>key.split(":")[0]));
-  return {at:this.rosterAt,names:members(room).filter(p=>ids.has(p.userId)&&p.userId!==room.operator).map(p=>p.username)};
+  // Only the displayed round is shared. Never spread a Player or a private receipt.
+  const launch=room.launch,round=launch?.previous&&Date.now()<launch.start-8000?launch.previous:launch?.id;
+  const names:string[]=[],entries=[];
+  for(const p of members(room)){
+   const online=ids.has(p.userId);
+   if(online)names.push(p.username);
+   const f=round&&p.flights?.[0];
+   if(!f||!f.shared||f.id!==round||(!online&&f.paid===undefined))continue;
+   const row={name:p.username,stake:f.stake};
+   if(f.refund)entries.push({...row,state:"refund"});
+   else if(f.paid===0)entries.push({...row,state:"loss"});
+   else if(f.paid!==undefined&&f.paidCents)entries.push({...row,state:"paid",factor:f.factor,paidCents:f.paidCents});
+   else entries.push({...row,state:"active"});
+  }
+  return {at:this.rosterAt,names,round,entries};
  }
  private announceAudience(room:Room){
   this.rosterAt=Math.max(Date.now(),this.rosterAt+1);
@@ -1597,7 +1611,7 @@ export class GameRoom {
    this.leases.delete(ws);this.watchers.delete(ws);ws.close(1000,"idle");
   }
   if(room&&!this.watchers.size){await this.persist(room);this.working=undefined;return}
-  if(room?.publicMarket){if(advanceLaunch(room,received,this.watching(room,received)))await this.persist(room);await this.pruneMembers(room);}
+  if(room?.publicMarket){if(advanceLaunch(room,received,this.watching(room,received))){await this.persist(room);this.announceAudience(room)}await this.pruneMembers(room);}
   if(!this.watchers.size||!room||room.status!=="running")return;
   if(await this.expire(room,now)||room.status!=="running")return;
   periodBaseline(room,now);
@@ -1921,8 +1935,9 @@ export class GameRoom {
     this.viewers.delete(key);
     if(this.departed.size<256)this.departed.set(key,now+18000);
    }
-   if(this.viewers.size!==count)this.announceAudience(room);
-   if(advanceLaunch(room,now,this.viewers.size>0))await this.persist(room);
+   const advanced=advanceLaunch(room,now,this.viewers.size>0);
+   if(advanced)await this.persist(room);
+   if(advanced||this.viewers.size!==count)this.announceAudience(room);
    if(visible&&path==="/flight"&&body.action==="exit")return json({ok:true});
    await this.pruneMembers(room);
    periodBaseline(room,Date.now());
@@ -1964,7 +1979,7 @@ export class GameRoom {
     const stake=body.stake,free=p.cash-reservedContracts(room,p.userId)-room.orders.filter(o=>o.userId===p.userId&&o.side==="buy").reduce((n,o)=>n+o.price*o.remaining*(1+rate(room)),0);
     if(!Number.isSafeInteger(stake)||stake<100||stake>1e12||!Number.isFinite(free)||stake>free)return fail("예약금을 제외한 가상 원화 잔액과 참가액을 확인하세요.");
     if(!flightTransfer(p,-BigInt(stake)*100n))return fail("잔액 부족");
-    p.flights=[{id:l.id,at:now,stake},...p.flights||[]].slice(0,20);
+    p.flights=[{id:l.id,at:now,stake,shared:true},...p.flights||[]].slice(0,20);
    }else if(body.action==="claim"){
     if(now<l.start||!f||f.id!==l.id||f.paid!==undefined)return fail("정산 가능한 참가 기록이 없습니다.",409);
     const factor=multiple(now-l.start,!!l.paced),cents=BigInt(f.stake)*BigInt(factor);
@@ -1972,8 +1987,9 @@ export class GameRoom {
     Object.assign(f,{requestId,received,paid:Number(cents/100n)+Number(cents%100n)/100,paidCents:String(cents),factor,done:now});
    }else return fail("잘못된 요청");
    await this.persist(room);
+   this.announceAudience(room);
    if(requestId&&body.action==="claim"&&f)return this.claimReceipt(room,p,f);
-   return json({room:await this.publicRoom(room,p.userId)});
+   return json({room:await this.publicRoom(room,p.userId),audience:this.audience(room)});
   }
   if(path==="/chat"){
    const p=room.players[identity.userId],now=Date.now();
