@@ -507,6 +507,44 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
  #turnover b{text-align:right;overflow-wrap:anywhere}
  #game #chatText{font-size:16px}
 }
+#game #futureQuote,#game #estimate,#game #closeResult{font-size:13px;font-variant-numeric:tabular-nums;color:#eaf1fc}
+#game #estimate{display:grid;width:100%;gap:5px}
+#game .metric{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:baseline;text-align:left}
+#game .metric>span,#game .projection span{color:#afc0d6;font-size:12px}
+#game .metric>b{text-align:right;overflow-wrap:anywhere;word-break:keep-all}
+#game #futureQuote .projection{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid #30405a;padding-top:9px;gap:12px;margin-top:4px}
+#game .projection section{display:grid;grid-template-rows:auto auto 1fr auto 1fr auto 1fr;gap:2px;align-items:start}
+#game .projection section+section{border-left:1px solid #30405a;padding-left:10px}
+#game .projection strong{font-size:15px}
+#game .projection b{overflow-wrap:anywhere;word-break:keep-all}
+#game #closeResult:not(:empty){padding:14px;background:#101e32;border:1px solid #354762;border-radius:10px;margin:10px 0}
+#game #closeResult header{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;position:static;padding:0 0 10px;background:none;height:auto;font-size:14px}
+#game #closeResult .cardStats{grid-template-columns:repeat(auto-fit,minmax(min(100%,144px),1fr))}
+#game #closeResult .cardStats div{text-align:left}
+#game #closeResult small{display:block;color:#afc0d6;margin-top:10px}
+#game .positionRow .closeActions{max-width:none;grid-template-columns:repeat(4,minmax(0,1fr))}
+#game .positionRow .closeActions button{min-height:40px;white-space:normal;word-break:keep-all}
+#game .positionRow .cardStats b{word-break:keep-all}
+#game .exitQuote{display:grid;gap:5px;font-size:13px}
+#game #flow #fills .listrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);font-size:14px;gap:5px;padding:9px 3px;align-items:center;line-height:1.45}
+#game #fills .listrow b{text-align:right}
+#game #fills .listrow small{display:block;font-size:12px;word-break:keep-all}
+#game #fills .listrow br{display:none}
+#game #flow #orderbook .level{font-size:14px;min-height:36px;align-items:center;overflow-wrap:anywhere;grid-template-columns:repeat(2,minmax(0,1fr))}
+#game #flow #orderbook .listrow{font-size:12px;gap:3px}
+@media(min-width:801px){
+ #game #flow>.panel{display:grid;grid-template-rows:38px minmax(0,1fr);align-content:start;min-width:0;gap:6px;padding:10px}
+ #game #flow h3,#game #flow #tape>label{grid-area:1/1;margin:0;align-self:center}
+ #game #flow h3{font-size:15px;justify-self:start}
+ #game #flow #tape>label{justify-self:end;width:auto}
+ #game #flow #orderbook,#game #flow #fills{grid-area:2/1;min-width:0;height:clamp(365px,54vh,510px);max-height:none;overflow:auto;scrollbar-gutter:stable;font-variant-numeric:tabular-nums}
+}
+@media(max-width:800px){
+ html{scroll-padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+ #game #tradepanel,#game #positionsPanel{padding-bottom:20px}
+ #game #closeResult .cardStats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ #game .positionRow .closeActions button{font-size:12px}
+}
 </style></head><body><main class="wrap">
 <header class="top"><div class="brand">COIN<span>⚡</span>BATTLE <small class="muted">가상 투자 리그</small></div><div id="userbar" class="row hidden"><span id="who" class="pill"></span><button id="noticeOpen" aria-haspopup="dialog" aria-controls="noticeBoard">공지사항</button><button id="patchOpen" aria-haspopup="dialog" aria-controls="releaseNotes">패치노트</button><button id="logout">로그아웃</button></div></header>
 <dialog class="bulletins" id="noticeBoard" aria-labelledby="noticeTitle">
@@ -527,6 +565,12 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <div class="boardHead"><button id="versionBack" hidden>‹ 목록으로</button><h2 id="patchTitle">패치노트</h2><form method="dialog"><button autofocus>닫기</button></form></div>
 <div class="boardBody">
 <div id="versionList"></div>
+<article hidden><h3><span>v2.2.1</span>주문 전 비교와 종료 정산을 한눈에<time>2026.12.26 KST</time></h3>
+<p><b>선물 주문 미리보기</b> 기준가와 주문 가능 금액, 계약 명목액, 즉시 진입 수수료를 한 줄씩 정리했습니다. 같은 증거금이라도 매수·매도 호가에 따라 달라지는 체결 가능 증거금, 예상 평단과 청산가를 롱·숏 두 열에서 비교할 수 있습니다.</p>
+<p><b>시장가와 지정가</b> 시장가에서는 지정가 입력란이 보이지 않습니다. 지정가를 선택한 뒤 가격을 지워도 시장가로 바뀌지 않습니다. 가격을 다시 입력하거나 호가를 눌러 채워 주세요. 현물 예상 체결가, 슬리피지와 수수료도 항목별로 나눴습니다.</p>
+<p><b>호가와 최근 체결</b> PC에서 두 목록의 높이를 맞추고 숫자를 키웠습니다. 과거 체결을 스크롤하는 동안 옆 호가는 같은 위치에서 확인할 수 있습니다.</p>
+<p><b>포지션과 종료 결과</b> 포지션의 가격과 투자 규모를 구분하고 종료 버튼을 같은 폭으로 맞췄습니다. 예를 들어 50% 종료 후 요청한 수량의 체결률, 반환 증거금, 수수료, 실현손익과 실제 입금액을 따로 확인할 수 있습니다. 주문 잔량과 남은 포지션도 구분됩니다.</p>
+<p>거래 계산과 기존 보유 내역은 그대로입니다. 화면을 열어 두셨다면 새로고침해 주세요.</p></article>
 <article hidden><h3><span>v2.2.0</span>대량 체결 이후의 시세와 AI 투자 심리<time>2026.12.26 KST</time></h3>
 <p><b>체결 이후의 가격</b> 이전에는 대량 매수로 여러 매도 호가를 소진해도 다음 갱신에 시세가 이전 기준가 근처로 돌아가곤 했습니다. 이제 실제 체결 금액과 종목의 호가 깊이에 따라 다음 호가의 중심이 이동합니다. 뒤이어 매수가 몰리면 더 오를 수도 있고, 차익 매물이 나오면 밀릴 수도 있습니다. 대량 매도에도 같은 원리가 적용됩니다.</p>
 <p><b>호가와 평균 체결가</b> AI가 별도로 가격을 정하던 방식을 바꿔 참가자와 같은 현물 호가에서 거래합니다. 소진된 물량은 단계적으로 보충됩니다. 예를 들어 첫 매도 호가에 물량이 적으면 다음 가격까지 사게 되어 평균 체결가가 달라집니다. 호가가 얕은 종목은 같은 주문도 일부만 체결될 수 있습니다.</p>
@@ -647,7 +691,7 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <small>시세 조정은 거래량 없이 적용되며 청산이 발생할 수 있습니다.</small><output id="whaleNotice"></output></section><div class="row hidden" id="modeTabs"><button id="spotMode">현물</button><button id="futureMode">선물</button></div><div id="spotBox" class="tradebox"><h3>주문하기 <span class="pill" id="orderbadge">시장가</span></h3><div id="tradeasset" class="muted">BTC · 비트코인</div><div class="row"><button id="buy" class="primary" style="flex:1">매수</button><button id="sell" class="sell" style="flex:1">매도</button></div><nav class="orderTypes"><button data-kind="market">시장가</button><button data-kind="limit">지정가</button></nav><select id="ordertype" aria-label="현물 주문 유형" hidden><option value="market">시장가</option><option value="limit">지정가</option></select><div id="limitwrap" class="hidden"><label for="limitprice">지정 가격 (원/코인)</label><input id="limitprice" type="number" min="0" step="any" placeholder="가격 입력" aria-describedby="limitpriceUnit"><small class="unitHint" id="limitpriceUnit"></small></div><label for="quantity" id="quantityLabel">수량 (코인)</label><input id="quantity" type="number" min="0.00000001" step="any" value="0.01" aria-describedby="quantityUnit"><small class="unitHint" id="quantityUnit"></small><div class="quick" aria-label="주문 가능 수량 비율"><button data-portion="0.1">10%</button><button data-portion="0.25">25%</button><button data-portion="0.5">50%</button><button data-portion="1">100%</button></div><div class="quote"><div><span class="muted">주문 가능</span><b id="available">-</b></div><div><span class="muted">예약금</span><b id="reserved">-</b></div><div><span id="estimate">예상 금액 -</span></div></div><div id="orderhint" class="muted" aria-live="polite"></div><details class="protection"><summary>손절 · 익절 설정</summary><div id="spotStops" class="tradebox"><small>손절·익절 가격 (원/코인) · 선택 입력<br>먼저 도달한 조건으로 시세 갱신 시 시장가 정산 · 수수료 차감 후 손실 가능</small><input type="number" step="any" id="spotStop" aria-label="손절가 (원/코인)" placeholder="손절가 (원)"><input type="number" step="any" id="spotTake" aria-label="익절가 (원/코인)" placeholder="익절가 (원)"></div></details><button id="submittrade" class="primary">주문 실행</button></div><div id="futureBox" class="tradebox hidden">
 <h3>선물 · 격리 증거금</h3><small id="fundingInfo"></small><details><summary>기준가 · 펀딩 안내</summary>선물은 현물 마지막 체결과 별도의 모의 기준가로 평가합니다. 활성 시간 8분마다 명목가에 수급별 비율을 적용합니다. 양수는 롱이 지급하고 음수는 숏이 지급합니다. 격리 담보에 반영하며 청산가는 변동됩니다. 청산 시 남은 담보를 잃습니다.</details>
 <label for="leverage">레버리지 (×)</label><input id="leverage" type="number" min="2" max="100" step="1" value="2"><div class="row" id="leverButtons"></div><small>고위험 모의 거래 · 100배에서는 약 1% 역방향 변동으로 청산될 수 있습니다.</small>
-<nav class="orderTypes"><button data-fkind="market">시장가</button><button data-fkind="limit">지정가</button></nav><label for="futureLimit">지정가 (원/코인) · 비우면 시장가</label><input type="number" id="futureLimit" placeholder="비우면 시장가" min="0" step="any" aria-describedby="futureLimitUnit"><small class="unitHint" id="futureLimitUnit"></small>
+<nav class="orderTypes"><button data-fkind="market">시장가</button><button data-fkind="limit">지정가</button></nav><div id="limitFields" class="hidden"><label for="futureLimit">지정가 (원/코인)</label><input type="number" id="futureLimit" placeholder="가격 입력 또는 호가 선택" min="0" step="any" aria-describedby="futureLimitUnit"><small class="unitHint" id="futureLimitUnit"></small></div>
 <label for="margin">증거금 (원)</label><input type="number" id="margin" inputmode="numeric" aria-describedby="marginWords" min="1" value="100000"><small id="marginWords" style="display:block;color:#99ceff;margin:4px 0 10px"></small>
 <details class="protection"><summary>손절 · 익절 설정</summary><div id="futureStops" class="tradebox"><small>손절·익절 가격 (원/코인) · 선택 입력<br>먼저 도달한 조건으로 시세 갱신 시 시장가 정산 · 수수료 차감 후 손실 가능</small><input type="number" step="any" id="futureStop" aria-label="손절가 (원/코인)" placeholder="손절가 (원)"><input type="number" step="any" id="futureTake" aria-label="익절가 (원/코인)" placeholder="익절가 (원)"></div></details><div class="quote" id="futureQuote"></div>
 <div class="row"><button class="primary" id="openLong">롱 진입</button><button class="sell" id="openShort">숏 진입</button></div>
@@ -844,7 +888,7 @@ function renderBook(){
   asks.slice(0,6).reverse().map(row).join("")+`<div class="mid">호가 스프레드 ${spread}</div>`+bids.slice(0,6).map(row).join("");
  $("orderbook").onclick=e=>{
   const level=e.target.closest("[data-price]");if(!level)return;
-  if(futuresMode)$("futureLimit").value=level.dataset.price;
+  if(futuresMode){futureLimitMode=true;$("futureLimit").value=level.dataset.price}
   else{$("ordertype").value="limit";$("limitprice").value=level.dataset.price}
   updateOrder();renderDerivatives();deskTab("tradepanel");
  };
@@ -927,7 +971,7 @@ function syncTimer(){connectFeed();
 }
 function startSync(){syncTimer();}
 document.addEventListener("visibilitychange",()=>{if(document.hidden){stopFeed();clearInterval(timer);timer=null;}else if(roomCode){syncTimer();refresh();}});
-function enter(data){for(const id of ["spotCoin","spotSide","perpCoin","perpSide","perpKind"])$(id).value="";latestDialog="";archiveKey="";$("closeResult").textContent="";$("futureLimit").value="";nextTry=0;view("trade");$("game").querySelector("details").open=window.innerWidth>800;resetStops();futuresMode=false;$("margin").value="100000";epoch++;roomCode=data.code;room=data;selected="BTC";side="buy";$("coinsearch").value="";$("ordertype").value="market";$("quantity").value="0.01";$("limitprice").value="";$("trademsg").textContent="";if(roomCode!=="PUBLIC")writePending([...readPending(),roomCode]);const u=new URL(location.href);u.searchParams.set("room",roomCode);u.hash="";history.replaceState(null,"",u);show("game");$("roomtag").textContent=roomCode==="PUBLIC"?"공개 거래소":"ROOM "+roomCode;render();startSync();}
+function enter(data){for(const id of ["spotCoin","spotSide","perpCoin","perpSide","perpKind"])$(id).value="";latestDialog="";archiveKey="";$("closeResult").textContent="";futureLimitMode=false;$("futureLimit").value="";nextTry=0;view("trade");$("game").querySelector("details").open=window.innerWidth>800;resetStops();futuresMode=false;$("margin").value="100000";epoch++;roomCode=data.code;room=data;selected="BTC";side="buy";$("coinsearch").value="";$("ordertype").value="market";$("quantity").value="0.01";$("limitprice").value="";$("trademsg").textContent="";if(roomCode!=="PUBLIC")writePending([...readPending(),roomCode]);const u=new URL(location.href);u.searchParams.set("room",roomCode);u.hash="";history.replaceState(null,"",u);show("game");$("roomtag").textContent=roomCode==="PUBLIC"?"공개 거래소":"ROOM "+roomCode;render();startSync();}
 async function lobbyAction(action){if(busy||roomListLoading)return;busy=true;["create","join"].forEach(id=>$(id).disabled=true);renderRoomHistory();try{await action()}catch(e){if(e.status===404)await loadRoomHistory();msg(e.message)}finally{busy=false;["create","join"].forEach(id=>$(id).disabled=false);if(room)render();else renderRoomHistory();}}
 async function listVenues(cursor=""){
  const owner=user?.id;
@@ -1085,7 +1129,7 @@ function updateOrder(){
 const c=room?.coins.find(x=>x.symbol===selected),me=room?.me;const limit=!conditional&&$("ordertype").value==="limit",price=limit?Number($("limitprice").value):c?.price||0,qty=Number($("quantity").value),cash=me?.availableCash??me?.cash??0,availableQty=me?.availableHoldings?.[selected]??me?.holdings?.[selected]??0,enabled=room?.status==="running"&&!busy&&!me?.out;
 document.querySelectorAll("[data-kind]").forEach(b=>{b.disabled=!enabled;b.classList.toggle("active",!conditional&&b.dataset.kind===$("ordertype").value)});
  $("submittrade").classList.toggle("sell",side==="sell");
- $("orderbadge").textContent=conditional?"자동 매도":limit?"지정가":"시장가";$("limitwrap").classList.toggle("hidden",!limit);$("buy").classList.toggle("active-buy",side==="buy");$("sell").classList.toggle("active-sell",side==="sell");$("buy").classList.remove("primary");$("sell").classList.remove("primary");$("tradeasset").textContent=c?c.symbol+" · "+c.name+" · "+won(c.price):"종목을 선택하세요";$("available").textContent=side==="buy"?money(cash):availableQty.toLocaleString("ko-KR",{maximumFractionDigits:8})+" "+selected;$("reserved").textContent=money(Math.max(0,(me?.cash||0)-cash));$("estimate").textContent=price>0&&qty>0&&Number.isFinite(price*qty)?"예상 주문금액 "+wonHint(price*qty)+" · 수수료 "+money(price*qty*(room.publicMarket&&conditional?12:room.settings.feeBps||0)/10000):"예상 주문금액 (원) —";
+ $("orderbadge").textContent=conditional?"자동 매도":limit?"지정가":"시장가";$("limitwrap").classList.toggle("hidden",!limit);$("buy").classList.toggle("active-buy",side==="buy");$("sell").classList.toggle("active-sell",side==="sell");$("buy").classList.remove("primary");$("sell").classList.remove("primary");$("tradeasset").textContent=c?c.symbol+" · "+c.name+" · "+won(c.price):"종목을 선택하세요";$("available").textContent=side==="buy"?money(cash):availableQty.toLocaleString("ko-KR",{maximumFractionDigits:8})+" "+selected;$("reserved").textContent=money(Math.max(0,(me?.cash||0)-cash));$("estimate").innerHTML=price>0&&qty>0&&Number.isFinite(price*qty)?metrics([["예상 주문금액",money(price*qty)],["수수료",money(price*qty*(room.publicMarket&&conditional?12:room.settings.feeBps||0)/10000)]]):"예상 주문금액 (원) —";
 if(c&&!limit&&!conditional&&qty>0){
  const opposite=side==="buy"?"sell":"buy";
  const eligible=o=>o.symbol===selected&&o.side===opposite;
@@ -1101,7 +1145,7 @@ if(c&&!limit&&!conditional&&qty>0){
   if(left<=1e-10)break;
  }
  const average=total/(qty-left);
- $("estimate").textContent=total>0?"예상 체결가 "+won(average)+" · 슬리피지 "+groupPercent(((average/c.price-1)*100).toFixed(3))+"% · 예상 체결금액 "+wonHint(total)+" · 수수료 "+money(total*(room.settings.feeBps||0)/10000)+(left>1e-10?" · 일부 체결 예상":""):"체결 가능 호가 없음";
+ $("estimate").innerHTML=total>0?metrics([["예상 체결가",won(average)],["슬리피지",groupPercent(((average/c.price-1)*100).toFixed(3))+"%"],["예상 체결금액",money(total)],["수수료",money(total*(room.settings.feeBps||0)/10000)]])+(left>1e-10?"일부 체결 예상":""):"체결 가능 호가 없음";
 }
 const valid=!!c&&Number.isFinite(qty)&&qty>=1e-8&&qty<=1e13&&Number.isFinite(price)&&price>0&&(side==="buy"?price*qty*(1+(room.settings.feeBps||0)/10000)<=cash+1e-7:qty<=availableQty+1e-10);
 $("orderhint").textContent=!enabled?"":!c?"종목을 선택하세요.":!(price>0)?"가격을 입력하세요.":!(qty>=1e-8&&qty<=1e13)?"수량을 확인하세요.":!valid?(side==="buy"?"주문 가능 현금이 부족합니다.":"주문 가능 수량이 부족합니다."):"";$("submittrade").disabled=!enabled||!valid;$("submittrade").textContent=busy?"처리 중…":conditional?"자동 매도 예약":(side==="buy"?"매수":"매도")+" "+(limit?"지정가":"시장가")+" 주문";["buy","sell","ordertype","quantity","limitprice"].forEach(id=>$(id).disabled=!enabled);document.querySelectorAll("[data-portion]").forEach(b=>b.disabled=!enabled||!c||!(price>0));}
@@ -1174,11 +1218,19 @@ function exitQuote(p){
   const fee=Math.min(Math.max(0,margin+gross),margin*lot.leverage*avg/lot.entry*rate/100);
   cost+=fee;net+=gross-fee;
  }
- return label+(f<.999999999?" · "+groupPercent((100*f).toFixed(2))+"%만 가능":"")+"<br>평균 "+won(avg)+" · 종료 수수료 "+money(cost)+"<br>종료 순손익 "+signedMoney(net)+" · 반환 "+money(p.margin*f+net)+"<br>진입 수수료는 이미 차감 · 위 순손익에서 제외";
+ return label+(f<.999999999?" · "+groupPercent((100*f).toFixed(2))+"%만 가능":"")+metrics([["평균 종료가",won(avg)],["종료 수수료",money(cost)],["종료 순손익",signedMoney(net)],["반환 예상액",money(p.margin*f+net)]])+"진입 수수료는 이미 차감 · 위 순손익에서 제외";
 }
-function receiptText(x){
- if(x.left==null)return "";
- return x?.credit==null?"":"평균 "+won(x.price)+" · 반환 증거금 "+money(x.released)+" · 종료 수수료 "+money(x.cost)+" · 실현 "+signedMoney(x.profit)+" (진입비 제외) · 입금 "+money(x.credit)+" · 잔여 "+fmtUnits(x.left)+"개";
+let futureLimitMode=false;
+function metrics(rows){
+ return rows.map(([k,v])=>`<span class="metric"><span>${esc(k)}</span><b>${esc(v)}</b></span>`).join("");
+}
+function closedPanel(d,pct){
+ const x=d.receipt,unit=x?.symbol?" "+esc(x.symbol):"개";
+ const status=!d.remaining?"완료":d.limit?"지정가 대기":"호가 부족 · 잔량 취소";
+ const rows=[["종료 수량",fmtUnits(d.filled)+unit],["요청 대비 체결률",groupPercent(pct.toFixed(2))+"%"]];
+ if(d.remaining>0)rows.push(["주문 잔량",fmtUnits(d.remaining)+unit]);
+ if(x?.credit!=null)rows.push(["평균 종료가",won(x.price)],["반환 증거금",money(x.released)],["종료 수수료",money(x.cost)],["실현손익",`<strong class="${pnlClass(x.profit)}">${signedMoney(x.profit)}</strong>`],["입금액",money(x.credit)],["남은 포지션",fmtUnits(x.left)+unit]);
+ return `<header><b>${x?esc(x.symbol)+(x.side==="long"?" 롱":" 숏"):"선물"} 종료 결과</b><strong>${status}</strong></header>`+cardStats(rows)+(x?.credit!=null?"<small>실현손익은 종료 수수료를 반영합니다. 진입 수수료는 진입 시 이미 차감했습니다.</small>":"");
 }
 function gainBlock(n,base){
  const pct=base?(n>0?"+":"")+groupPercent((100*n/base).toFixed(2))+"%":"—";
@@ -1238,7 +1290,7 @@ function renderDerivatives(){
  $("marginWords").textContent=Number.isSafeInteger(margin)&&margin>0?won(margin)+(margin>=10000?" ("+words+" 원)":""):"원 단위 금액을 입력하세요.";
  const leverage=Number($("leverage").value);
  document.querySelectorAll("[data-lev]").forEach(b=>b.classList.toggle("active",+b.dataset.lev===leverage));
- document.querySelectorAll("[data-fkind]").forEach(b=>b.classList.toggle("active",b.dataset.fkind===($("futureLimit").value?"limit":"market")));
+ document.querySelectorAll("[data-fkind]").forEach(b=>b.classList.toggle("active",b.dataset.fkind===(futureLimitMode?"limit":"market")));
  const coin=room.coins.find(c=>c.symbol===selected);
  const locked=busy||room.me.out||room.status!=="running";
  function preview(side){
@@ -1252,22 +1304,27 @@ function renderDerivatives(){
    if(!(amount>0))break;
    value+=amount;units+=amount/level.price;
   }
-  if(!units)return (buy?"롱":"숏")+" 대기";
+  if(!units||futureLimitMode&&!(limit>0))return [];
   const total=(current?.notional||0)+value;
   const quantity=(current?.quantity||0)+units;
   if(!(total>0&&quantity>0))return "";
   const entry=total/quantity, effective=total/((current?.margin||0)+value/leverage);
   const threshold=entry*(1+(side==="long"?-1:1)*(1+((current?.carry||0)/((current?.margin||0)+value/leverage)))/effective)/(side==="long"?.999:1.001);
-  return (side==="long"?"롱":"숏")+" 체결 가능 증거금 "+money(value/leverage)+" · 평단 "+won(entry)+" / 예상 청산 "+won(threshold);
+  return [money(value/leverage),won(entry),won(threshold)];
  }
  $("fundingInfo").textContent="펀딩 "+groupPercent(((coin.fundingRate||0)*100).toFixed(5))+"% · 다음 정산 약 "+(room.fundingIn??480)+"초 (활성 시간)";
- $("futureQuote").textContent=selected+" · 기준가 "+won(coin.index??coin.price)+" · 주문 가능 "+money(room.me.availableCash)+" · 계약 규모 "+money(margin*leverage)+" · 즉시 진입 수수료 "+money(margin*leverage*(room.publicMarket?5:room.settings.feeBps||0)/10000)+" · "+preview("long")+" · "+preview("short");
- $("openLong").disabled=$("openShort").disabled=locked||!Number.isInteger(leverage)||leverage<Number($("leverage").min)||leverage>ceiling||margin<1||margin*(1+leverage*(room.publicMarket?5:room.settings.feeBps||0)/10000)>room.me.availableCash;
+ $("limitFields").classList.toggle("hidden",!futureLimitMode);
+ const projections=["long","short"].map(side=>{
+  const values=preview(side);
+  return `<section><strong class="${side==="long"?"up":"down"}">${side==="long"?"롱":"숏"}</strong>`+["체결 가능 증거금","예상 평단","예상 청산가"].map((label,i)=>`<span>${label}</span><b>${values[i]??(i?"—":"대기")}</b>`).join("")+"</section>";
+ });
+ $("futureQuote").innerHTML=metrics([[selected+" 기준가",won(coin.index??coin.price)],["주문 가능",money(room.me.availableCash)],["계약 명목액",money(margin*leverage)],["즉시 진입 수수료",money(margin*leverage*(room.publicMarket?5:room.settings.feeBps||0)/10000)]])+'<div class="projection">'+projections.join("")+'</div>';
+ $("openLong").disabled=$("openShort").disabled=locked||(futureLimitMode&&!(+$("futureLimit").value>0))||!Number.isInteger(leverage)||leverage<Number($("leverage").min)||leverage>ceiling||margin<1||margin*(1+leverage*(room.publicMarket?5:room.settings.feeBps||0)/10000)>room.me.availableCash;
  $("pendingFutures").innerHTML=(room.me.contracts||[]).map(o=>`<div>${esc(o.symbol)} ${o.side==="long"?"롱":"숏"} ${o.close?"종료":"진입"} · ${won(o.limit)} · 잔여 ${o.close?o.remaining.toFixed(8):money(o.remaining)} <button data-cancel-contract="${esc(o.id)}">취소</button></div>`).join("");
  document.querySelectorAll("[data-cancel-contract]").forEach(b=>b.onclick=()=>mutate("futures",{action:"cancel",id:b.dataset.cancelContract},"선물 주문 취소"));
  syncCards("positions",(room.me.positions||[]).map(p=>`<div class="positionRow">
  <div class="cardTop"><button class="ticker" data-position="${p.symbol}">${p.symbol} ›<span class="${p.side==="long"?"up":"down"}">${p.side==="long"?"롱":"숏"} · 유효 ${+p.leverage.toFixed(3)}×</span></button>${gainBlock(p.pnl,p.margin)}</div>
- ${cardStats([["진입 평단",won(p.entry)],["기준가",won(p.price)],["증거금",money(p.margin)],["진입 명목액",money(p.notional)],["청산가",p.lots>1?"개별 · 상세 보기":won(p.liquidation)],["수량",fmtUnits(p.quantity)+"개"]])}
+ ${cardStats([["진입 평단",won(p.entry)],["기준가",won(p.price)],["청산가",p.lots>1?"개별 · 상세 보기":won(p.liquidation)],["증거금",money(p.margin)],["수량",fmtUnits(p.quantity)+" "+esc(p.symbol)],["진입 명목액",money(p.notional)]])}
  <details class="extra"><summary>예상 종료 비용·손익 / 보호 주문</summary><div class="quoteBody"><small>미실현 손익에 포함된 누적 펀딩 ${signedMoney(p.carry||0)} · 예상 다음 펀딩 ${signedMoney(p.quantity*p.price*(room.coins.find(c=>c.symbol===p.symbol)?.fundingRate||0)*(p.side==="long"?-1:1))}<br>유지증거금 ${money(p.maintenance)}<br>${(p.levels||[]).filter(l=>p.lots>1||l.stop||l.take).map(l=>"손절 "+(l.stop||"—")+" · 익절 "+(l.take||"—")+(p.lots>1?" · 청산 "+won(l.liquidation):"")).join("<br>")}</small><small class="exitQuote">${exitQuote(p)}</small></div></details>
  <div class="row closeActions"><button data-add="${p.symbol}" data-dir="${p.side}">추가 진입</button>${[25,50,100].map(n=>`<button aria-label="시장가 ${n===100?"전체":n+"%"} 종료" data-close="${p.id}" data-percent="${n}" ${locked?"disabled":""}>${n===100?"전체 종료":n+"%"}</button>`).join("")}</div>
  ${futuresMode&&selected===p.symbol&&+$("futureLimit").value>0?[25,50,100].map(n=>`<button class="limitExit" data-limit-exit="${p.id}" data-share="${n}" ${locked?"disabled":""}>지정가 ${n}% 종료 · ${won(+$("futureLimit").value)}</button>`).join(""):""}
@@ -1291,10 +1348,11 @@ function contractMessage(d){
  const left=d.close?Number(d.remaining.toPrecision(8))+"개":money(d.remaining/d.leverage);
  const detail=d.remaining>0?" · 남은 "+left+(d.limit?" 지정가 대기":" · 호가 부족으로 잔량 취소, 다음 갱신 후 재주문"):" · 완료";
  const result=applied+" ("+groupPercent(percent.toFixed(2))+"%)"+detail;
- $("closeResult").textContent=d.close?result+(d.receipt?" · "+receiptText(d.receipt):""):"";
- return result;
+ $("closeResult").innerHTML=d.close?closedPanel(d,percent):"";
+ return d.close?"선물 종료 · "+groupPercent(percent.toFixed(2))+"% 체결"+detail:result;
 }
 function openPosition(side){
+ if(futureLimitMode&&!(+$("futureLimit").value>0))return;
  return mutate("futures",{action:"open",...contractLimit(),...stops("future"),symbol:selected,side,margin:Number($("margin").value),leverage:Number($("leverage").value)},contractMessage);
 }
 $("openLong").onclick=()=>openPosition("long");
@@ -1302,14 +1360,14 @@ $("openShort").onclick=()=>openPosition("short");
 function selectAsset(symbol,future){
  if(busy)return;
  selected=symbol;futuresMode=future;view("trade");resetStops();
- $("futureLimit").value="";$("quantity").value="";$("trademsg").textContent="";
+ futureLimitMode=false;$("futureLimit").value="";$("quantity").value="";$("trademsg").textContent="";
  $("limitprice").value=String(room.coins.find(c=>c.symbol===symbol)?.price||0);
  render();if(window.innerWidth<=800)deskTab("pricepanel");else $("pricepanel").scrollIntoView?.({block:"nearest"});
 }
 document.querySelectorAll("[data-jump]").forEach(b=>b.onclick=()=>deskTab(b.dataset.jump));
 function focusOrder(symbol,action){
  if(action==="chart")return selectAsset(symbol,false);
-$("futureLimit").value="";
+futureLimitMode=false;$("futureLimit").value="";
  if(busy||!room)return;
  view("trade");resetStops();futuresMode=false;selected=symbol;
  side=action==="buy"?"buy":"sell";
@@ -1584,7 +1642,7 @@ const me=room.me||{cash:0,holdings:{},total:0};balanceUI(me);const profit=(me.to
 marketInfo();
 
 const query=($("coinsearch").value||"").trim().toLowerCase(),sort=$("coinsort").value;upcoming(query);let listed=room.coins.filter(c=>c.symbol.toLowerCase().includes(query)||c.name.toLowerCase().includes(query));if(sort==="favorites"){const saved=watches();listed=listed.filter(c=>saved[c.symbol]?.favorite)}else if(sort==="units")listed.sort((a,b)=>(b.spotUnits||0)-(a.spotUnits||0));else if(sort==="turnover")listed.sort((a,b)=>turnover(b)-turnover(a));else if(sort==="price-desc")listed.sort((a,b)=>b.price-a.price);else if(sort==="price-asc")listed.sort((a,b)=>a.price-b.price);else if(sort==="change-desc")listed.sort((a,b)=>b.change-a.change);else if(sort==="change-asc")listed.sort((a,b)=>a.change-b.change);$("coins").innerHTML=listed.map(c=>'<tr data-symbol="'+c.symbol+'" class="'+(c.symbol===selected?"selected":"")+'"><td><b>'+c.symbol+'</b><small style="color:#f3bf62"> '+marketRisks(c)+'</small><br><small class="muted">'+c.name+'</small></td><td>'+won(c.price).slice(0,-1)+'</td><td class="'+(c.change>=0?"up":"down")+'">'+(c.change>=0?"+":"")+groupPercent((c.change*100).toFixed(2))+'%</td><td>'+volumeCell(c)+'</td></tr>').join("")||'<tr><td colspan="4" class="muted">검색 결과가 없습니다.</td></tr>';
-document.querySelectorAll("#coins tr[data-symbol]").forEach(tr=>tr.onclick=()=>{if(busy)return;view("trade");resetStops();$("futureLimit").value="";selected=tr.dataset.symbol;const chosen=room.coins.find(x=>x.symbol===selected);if(chosen)$("limitprice").value=String(chosen.price);render()});const c=room.coins.find(x=>x.symbol===selected);if(c){$("selectedname").textContent=c.symbol+" · "+c.name;$("selectedMarketStats").innerHTML=[["시가",c.open??c.price],["고가",c.high??c.price],["저가",c.low??c.price],["전체 거래대금",turnover(c)]].map(([label,value])=>'<div class="metric-card"><span class="muted">'+label+'</span><b>'+money(value)+'</b></div>').join("");}
+document.querySelectorAll("#coins tr[data-symbol]").forEach(tr=>tr.onclick=()=>{if(busy)return;view("trade");resetStops();futureLimitMode=false;$("futureLimit").value="";selected=tr.dataset.symbol;const chosen=room.coins.find(x=>x.symbol===selected);if(chosen)$("limitprice").value=String(chosen.price);render()});const c=room.coins.find(x=>x.symbol===selected);if(c){$("selectedname").textContent=c.symbol+" · "+c.name;$("selectedMarketStats").innerHTML=[["시가",c.open??c.price],["고가",c.high??c.price],["저가",c.low??c.price],["전체 거래대금",turnover(c)]].map(([label,value])=>'<div class="metric-card"><span class="muted">'+label+'</span><b>'+money(value)+'</b></div>').join("");}
 const holdingRows=renderSpotCards(me);
 const holdingsValue=holdingRows.reduce((sum,x)=>sum+x.value,0);$("allocation").innerHTML=holdingRows.slice().sort((a,b)=>b.value-a.value).map(x=>{const ratio=holdingsValue?x.value/holdingsValue*100:0;return '<div><div class="listrow"><span>'+x.s+'</span><b>'+groupPercent(ratio.toFixed(1))+'% · '+money(x.value)+'</b></div><div class="allocation-track"><div class="allocation-fill" style="width:'+ratio+'%"></div></div></div>';}).join("")||'<span class="muted">보유 자산이 없습니다.</span>';
 renderPresence();
@@ -1894,6 +1952,7 @@ document.querySelectorAll("[data-kind]").forEach(b=>b.onclick=()=>{
 });
 document.querySelectorAll("[data-fkind]").forEach(b=>b.onclick=()=>{
  if(busy)return;
+ futureLimitMode=b.dataset.fkind==="limit";
  $("futureLimit").value=b.dataset.fkind==="market"?"":String(room.coins.find(c=>c.symbol===selected)?.price||"");
  renderDerivatives();if(b.dataset.fkind==="limit")$("futureLimit").focus();
 });
