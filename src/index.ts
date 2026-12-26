@@ -1407,6 +1407,7 @@ export default {
      input.before=Number(url.searchParams.get("before")||Number.MAX_SAFE_INTEGER);
      input.since=url.searchParams.get("since");
      input.viewer=url.searchParams.get("viewer");
+     input.flightOnly=url.searchParams.get("flightOnly")==="1";
      input.after=Number(url.searchParams.get("after"));
      input.started=Number(url.searchParams.get("started"));
     }
@@ -1548,9 +1549,17 @@ export class GameRoom {
    if(active&&!sample?.finished)this.streamClock();
   },Math.max(1,Math.min(l.start>now?l.start-now:160,l.end-now)));
  }
- private claimReceipt(room:Room,p:Player,receipt:Flight){
+ private flightBalance(room:Room,p:Player){
   const reserved=reservedContracts(room,p.userId)+room.orders.filter(o=>o.userId===p.userId&&o.side==="buy").reduce((n,o)=>n+o.price*o.remaining*(1+rate(room)),0);
-  return json({receipt,balance:{revision:room.revision,cash:p.cash,availableCash:Math.max(0,p.cash-reserved),total:equity(p,room.coins)}});
+  return {revision:room.revision,cash:p.cash,availableCash:Math.max(0,p.cash-reserved),total:equity(p,room.coins)};
+ }
+ private claimReceipt(room:Room,p:Player,receipt:Flight){
+  return json({receipt,balance:this.flightBalance(room,p)});
+ }
+ private flightSnapshot(room:Room,p:Player){
+  this.seenUntil.set(p.userId,Date.now()+18000);
+  return json({flightOnly:true,launch:launchView(room),audience:this.audience(room),
+    balance:this.flightBalance(room,p),flights:p.flights||[],out:!!p.out});
  }
  private socketClaim(ws:WebSocket,token:string,id:string,requestId:string){
   const received=Date.now(),lease=this.leases.get(ws),viewer=lease?.viewer;
@@ -1989,6 +1998,7 @@ export class GameRoom {
    await this.persist(room);
    this.announceAudience(room);
    if(requestId&&body.action==="claim"&&f)return this.claimReceipt(room,p,f);
+   if(body.flightOnly===true)return this.flightSnapshot(room,p);
    return json({room:await this.publicRoom(room,p.userId),audience:this.audience(room)});
   }
   if(path==="/chat"){
@@ -2047,6 +2057,7 @@ export class GameRoom {
    await this.wake(room);
    if(typeof body.chart==="string")return json({bars:room.bars?.[body.chart]||[],round:room.startedAt});
    const presence=room.publicMarket&&body.viewer&&this.viewers.has(identity.userId+":"+body.viewer)?{audience:this.audience(room)}:{};
+   if(body.flightOnly===true&&presence.audience&&room.status==="running"&&identity.userId!==room.operator)return this.flightSnapshot(room,room.players[identity.userId]);
    if(room.revision&&body.since===String(room.revision)){
     this.seenUntil.set(identity.userId,Date.now()+18000);
     return json({unchanged:true,...presence,...(room.publicMarket&&body.viewer?{launch:launchView(room),serverTime:Date.now()}:{}),online:this.onlineNames(room)});

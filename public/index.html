@@ -873,12 +873,12 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 #flight header b{font-size:19px;color:#ffbc71}
 #flight small,#flight label{display:block;color:#bfd0e5;font-size:13px;line-height:1.6}
 #flight .stage{display:grid;grid-template-columns:minmax(0,1fr) 315px}
-#flight .sky{position:relative;overflow:hidden;background:radial-gradient(ellipse at 60% 90%,#124043,transparent 65%),linear-gradient(#101639,#091425);min-height:420px;isolation:isolate}
+#flight .sky{position:relative;overflow:hidden;background:radial-gradient(ellipse at 60% 90%,#124043,transparent 65%),linear-gradient(#101639,#091425);min-height:420px;contain:layout paint;isolation:isolate}
 #flight .sky:before{content:"";position:absolute;inset:0;background:radial-gradient(circle,#b1b9f9aa 1px,transparent 1.5px) 10px 15px/117px 83px,radial-gradient(circle,#fff6 1px,transparent 1.4px) 35px 40px/79px 101px,linear-gradient(#50699323 1px,transparent 1px) 0 0/100% 48px,linear-gradient(90deg,#50699323 1px,transparent 1px) 0 0/48px 100%}
 #flight .orb{position:absolute;width:57px;height:57px;left:12%;top:14%;border-radius:50%;background:linear-gradient(145deg,#756cc4,#232d60);transform:rotate(-25deg)}
 #flight .orb:after{content:"";position:absolute;inset:20px -16px;border:4px solid #938ce1;border-top-color:transparent;border-radius:100%}
 #flight .track{position:absolute;width:100%;height:100%;inset:0}
-#rocket{position:absolute;width:clamp(85px,15vw,156px);overflow:visible;transform:translate(-50%,-50%);pointer-events:none}
+#rocket{position:absolute;left:0;top:0;will-change:translate;width:clamp(85px,15vw,156px);overflow:visible;transform:translate(-50%,-50%);pointer-events:none}
 #flight .readout{position:absolute;top:30%;left:50%;transform:translate(-50%,-50%);text-align:center;text-shadow:0 3px 14px #061021;white-space:nowrap;color:#67ffcf;pointer-events:none}
 #flight .readout strong{display:block;font-size:clamp(38px,5.7vw,76px);letter-spacing:-.045em;line-height:1.2}
 #flight .readout span{font-weight:700;letter-spacing:.06em}
@@ -1248,6 +1248,7 @@ function connectFeed(){
    value+=pos.margin+pos.pnl;
   }
   me.total=value;me.unrealizedPnl=Object.entries(me.holdings).reduce((total,[s,q])=>total+q*((point.prices[s]||0)-(me.avgCost?.[s]||0)),0)+(me.positions||[]).reduce((a,p)=>a+p.pnl,0);
+  if(catViewer)return; // Keep the underlying market data current without painting behind the modal.
   priceHeader();updateBreadth();marketInfo();queueLiveChart();renderTape();renderBook();
   balanceUI(me);
   const profit=(value/room.settings.startingCash-1)*100;
@@ -1388,10 +1389,11 @@ $("guideAgain").onclick=()=>{
 };
 $("backlobby").onclick=()=>{if(!busy)openLobby();};$("refreshrooms").onclick=()=>loadRoomHistory();$("roomsearch").oninput=()=>{$("roomliststatus").textContent="";renderRoomHistory();};
 async function refresh(){if(!roomCode||refreshing||document.hidden)return;if(busy)return;connectFeed();const code=roomCode,version=epoch;refreshing=true;try{const cursor=room?.revision?"?since="+room.revision+"&after="+(room.history.at(-1)?.t||0)+"&started="+room.startedAt:"";
- const viewer=catViewer;const d=await api("/rooms/"+code+cursor+(viewer?(cursor?"&":"?")+"viewer="+viewer:""));
+ const viewer=catViewer;const d=await api("/rooms/"+code+cursor+(viewer?(cursor?"&":"?")+"viewer="+viewer+"&flightOnly=1":""));
  if(viewer!==catViewer)return;
  if(code===roomCode&&version===epoch){
   if(d.audience)catAudience(d.audience);
+  if(d.flightOnly){applyFlight(d);return}
   if(d.unchanged){catSync(d.launch);
    if(d.online&&JSON.stringify(d.online)!==JSON.stringify(room.online)){room.online=d.online;renderPresence();renderRanks()}
    if(room.status==="finished")syncTimer();return;}
@@ -1916,7 +1918,7 @@ async function operate(kind,sign=1){
 }
 $("whaleBuy").onclick=()=>operate("buy");$("whaleSell").onclick=()=>operate("sell");
 $("whaleUp").onclick=()=>operate("shift");$("whaleDown").onclick=()=>operate("shift",-1);
-function render(){if(!room)return;catSync(room.launch);if(catViewer)catRecover();announcements();renderChat();
+function render(){if(!room)return;catSync(room.launch);if(catViewer){catRecover();return}announcements();renderChat();
  $("game").dataset.operator=room.operator?"yes":"no";
  if(room.operator&&!$("inventoryTab")){
   const tab=document.createElement("button");tab.id="inventoryTab";tab.dataset.page="inventory";tab.textContent="보유 현황·운영";
@@ -2162,7 +2164,8 @@ function flightSample(prev,sample,now,painted){
  }
  const target=sample.progress??Math.max(0,elapsed);
  const from=!same||prev.result?target:flightPosition(prev,now);
- const span=Math.min(190,Math.max(50,same?(sample.at-prev.at)*.92:100,(target-from)*.9));
+ // Cover one observed interval, including the tail between clock packets.
+ const span=Math.max(48,Math.min(205,same?sample.at-prev.at+4:100));
  return {...sample,target,from,span,result:0,received:now};
 }
 function flightPosition(s,now){
@@ -2234,10 +2237,16 @@ function catAudience(data){
  if(!catViewer||data.at<=catRosterAt)return;
  catRosterAt=data.at;crew=data;drawCrew();
 }
+function applyFlight(d){
+ // Leave the full market revision untouched so returning to trading catches up.
+ const {cash,availableCash,total}=d.balance;
+ Object.assign(room.me,{cash,availableCash,total,flights:d.flights,out:d.out});
+ catSync(d.launch);catRecover();
+}
 function catEnter(){
  if(document.hidden||catViewer||!$("flight").open)return;
  crew=null;crewKey="";catRosterAt=-1;$("catCount").textContent="입장 확인 중";$("catNames").textContent="";
- catViewer=crypto.randomUUID();catRound=null;catDraw.id=null;catDraw.painted=null;
+ catViewer=crypto.randomUUID();catRound=null;catDraw.id=null;catDraw.painted=null;catDraw.lastNumber=null;
  if(wire?.readyState===1)wire.send("watch:"+catViewer);
  catRecover();if(!refreshing&&!busy)refresh();else setTimeout(()=>{if(catViewer&&!catRound)refresh()},350);
 }
@@ -2250,7 +2259,11 @@ function catClose(){catExit();
  catHits=[];catRound=null;catHistory="";
  if($("flight").open)$("flight").close();
 }
-$("flight").onclose=()=>{catExit();cancelAnimationFrame(catFrame)};
+$("flight").onclose=()=>{catExit();cancelAnimationFrame(catFrame);
+ if(room?.publicMarket&&roomCode==="PUBLIC"){
+  render();refresh();
+ }
+};
 const edgeButton=$("liveEdge");
 let edgeTouch,edgeHandled=-Infinity;
 function edgeTap(){
@@ -2274,6 +2287,10 @@ edgeButton.onclick=e=>{
  if(performance.now()-edgeHandled<700&&e?.detail!==0)return;
  edgeTap();
 };
+let catWidth=0,catHeight=0;
+if(typeof ResizeObserver!=="undefined")new ResizeObserver(([entry])=>{
+ catWidth=entry.contentRect.width;catHeight=entry.contentRect.height;catDraw.ms=undefined;
+}).observe($("catSky"));
 function catDraw(){
  if(!$("flight").open||!room?.me)return;
  catFrame=requestAnimationFrame(catDraw);
@@ -2291,13 +2308,14 @@ function catDraw(){
  const put=(id,str)=>{if($(id).textContent!==str)$(id).textContent=str};
  if($("catSky").dataset.phase!==phase)$("catSky").dataset.phase=phase;
  put("catPhase",phase==="end"?"비행 종료":stale?"연결 확인 중":slow&&phase==="fly"?"시세 지연 · 마감 가능":phase==="fly"?"비행 중 · 서버 접수 기준":!remain?"발사 확인 중":"참가 마감 "+(remain/1000).toFixed(1)+"초");
- if(!l.result)put("catX",flightFactor(factor));
+ if(!l.result&&catDraw.lastNumber!==factor){put("catX",flightFactor(factor));catDraw.lastNumber=factor}
  if(catDraw.ms!==ms){
   catDraw.ms=ms;
   const t=ms/(ms+6300),x=14+78*t,y=77-64*t*t;
   const d="M0 86 Q7 77 14 77 Q"+(14+39*t)+" 77 "+x+" "+y;
   $("catCurve").setAttribute("d",d);$("catShade").setAttribute("d",d+"V100H0Z");
-  $("rocket").style.left=x+"%";$("rocket").style.top=y+"%";
+  if(!catWidth){catWidth=$("catSky").clientWidth;catHeight=$("catSky").clientHeight}
+  $("rocket").style.translate=(x*catWidth/100)+"px "+(y*catHeight/100)+"px";
   $("catTilt").setAttribute("transform","rotate("+(-8-38*t)+" 90 58)");
 
  }
@@ -2325,7 +2343,7 @@ function catDraw(){
  put("catPay",catPending||phase==="end"&&!receipt?"—":receipt?flightPaid(receipt):ticket?ticket.paid!=null?flightPaid(ticket):flightWon(BigInt(ticket.stake)*BigInt(factor)):"—");
  btn.disabled=!!catPending||!!l.locked||catWaiting||busy||!(claim||canJoin&&/^\d+$/.test(input.value)&&stake>=100&&stake<=1e12&&stake<=me.availableCash);
  put("catAction",catPending?"정산 요청 중…":catWaiting?"서버 처리 중…":phase==="end"?"비행 종료":stale?"연결 확인 중":claim?"정산 요청":ticket?.paid!=null?"정산 완료":ticket?"참가 완료":me.out?"재참가 필요":canJoin?"이번 비행 참가":"다음 참가 대기");
- if(btn.dataset.round!==l.id)btn.dataset.round=l.id;btn.dataset.action=claim?"claim":"join";
+ if(btn.dataset.round!==l.id)btn.dataset.round=l.id;if(btn.dataset.action!==(claim?"claim":"join"))btn.dataset.action=claim?"claim":"join";
 }
 let catPending=null;
 function claimKey(){return "flight:pending:"+user?.id}
@@ -2368,7 +2386,7 @@ function catAck(ack){
    Object.assign(room.me,{cash:b.cash,availableCash:b.availableCash,total:b.total});
    $("catFree").textContent=money(b.availableCash);
   }
-  catResolve(f);refresh();
+  catResolve(f);if(!catViewer)refresh();
  }else if(ack.error){
   $("catMsg").textContent=ack.error+" · 기록 확인 중";refresh();
  }
@@ -2409,10 +2427,10 @@ $("catAction").onclick=async()=>{
  catWaiting=true;busy=true;btn.disabled=true;btn.textContent="서버 처리 중…";const version=++epoch;
  $("catMsg").textContent="";
  try{
-  const d=await api("/rooms/PUBLIC/flight","POST",{id,action,viewer:catViewer,stake:Number($("catStake").value)});
+  const d=await api("/rooms/PUBLIC/flight","POST",{id,action,viewer:catViewer,flightOnly:true,stake:Number($("catStake").value)});
   if(epoch!==version||roomCode!=="PUBLIC")return;
   if(d.audience)catAudience(d.audience);
-  room=d.room;render();
+  if(d.flightOnly)applyFlight(d);else{room=d.room;render()}
   const f=room.me.flights[0];
   $("catMsg").textContent=action==="join"?"참가액 차감 완료":flightFactor(f.factor)+" · "+flightPaid(f)+" 지급";
  }catch(e){
