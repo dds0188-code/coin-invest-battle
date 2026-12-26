@@ -1914,7 +1914,7 @@ export class GameRoom {
    if(typeof body.chart==="string")return json({bars:room.bars?.[body.chart]||[],round:room.startedAt});
    if(room.revision&&body.since===String(room.revision)){
     this.seenUntil.set(identity.userId,Date.now()+18000);
-    return json({unchanged:true,launch:launchView(room),serverTime:Date.now(),online:this.onlineNames(room)});
+    return json({unchanged:true,...(room.publicMarket&&body.viewer?{launch:launchView(room),serverTime:Date.now()}:{}),online:this.onlineNames(room)});
    }
    const view=await this.publicRoom(room,identity.userId);
    if(body.after&&room.startedAt===body.started){
