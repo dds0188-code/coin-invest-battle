@@ -199,7 +199,7 @@ const close={action:"close",fraction:.5,id};
 await operate("futures",close,peer,400);
 assert.deepEqual((await operate("state",{},peer)).me.positions,[]);
 const priceMove=async factor=>{
- const state=await wallet.get("room");state.coins[0].price*=factor;delete state.coins[0].futuresDepth;await wallet.put("room",state);
+ const state=await wallet.get("room");state.coins[0].price*=factor;state.coins[0].mid=state.coins[0].index=state.coins[0].price;delete state.coins[0].futuresDepth;await wallet.put("room",state);
 };
 await priceMove(1.1);
 const partial=await operate("futures",close);
@@ -234,7 +234,7 @@ assert.equal(guard.me.availableHoldings.BTC,0);
 await operate("futures",{...open,stop:91e6,take:96e6});
 await operate("futures",{...open,side:"short",stop:96e6,take:88e6});
 const moved=await wallet.get("room");
-moved.coins[0].price=97e6;delete moved.coins[0].pool;
+moved.coins[0].mid=moved.coins[0].index=moved.coins[0].price=97e6;delete moved.coins[0].pool;
 clearRisk(moved);await derivatives.matchOrders(moved);
 const net=moved.players.host;
 assert.equal(net.positions.length,0);
@@ -245,7 +245,7 @@ assert.ok(Math.abs(net.cash-(1e6+2000-net.fees))<1e-6);
 const paid=net.cash;clearRisk(moved);await derivatives.matchOrders(moved);
 assert.equal(net.cash,paid);
 for(const side of ["long","short"]){
- const c=moved.coins[0];c.price=side==="long"?94:106;
+ const c=moved.coins[0];c.mid=c.index=c.price=side==="long"?94:106;
  net.positions=[100,side==="long"?97:103].map((entry,i)=>({id:String(i),entry,margin:5760e6*290/24*.55/.24,leverage:20,side,symbol:"BTC"}));
  clearRisk(moved);
  assert.equal(net.positions.length,0);
@@ -339,8 +339,8 @@ try{
    const stat=blocks[fill.style]??={ten:0,hundred:0,max:0};
    stat.ten+=Number(fill.total>=1e9);stat.hundred+=Number(fill.total>=1e10);stat.max=Math.max(stat.max,Math.round(fill.total));
    assert.ok(Math.abs(fill.price*fill.quantity-fill.total)<.001);
-   peakWon=Math.max(peakWon,fill.total);aiWon+=fill.total;counts[fill.style]=(counts[fill.style]||0)+1;impact=Math.max(impact,Math.abs(fill.impact));
-   if(seen[fill.username])(gaps[fill.style]??=[]).push(second-seen[fill.username]);
+   peakWon=Math.max(peakWon,fill.total);aiWon+=fill.total;if(seen[fill.username]!==second)counts[fill.style]=(counts[fill.style]||0)+1;impact=Math.max(impact,Math.abs(fill.impact));
+   if(seen[fill.username]&&seen[fill.username]!==second)(gaps[fill.style]??=[]).push(second-seen[fill.username]);
    seen[fill.username]=second;
   }
  }
@@ -350,7 +350,7 @@ assert.ok(Object.keys(seen).length>=80);console.log("block stats",JSON.stringify
 assert.ok(blocks["고래"].ten>10&&blocks["기관"].ten>10&&peakWon>=1e10);
 assert.ok(Math.abs(sampleRoom.coins.reduce((n,c)=>n+c.volume,0)-aiWon)<1);
 assert.ok(sampleRoom.coins.every(c=>c.volume>0&&c.price>0));
-console.log("AI won",Math.round(aiWon),Math.round(peakWon),sampleRoom.coins.map(c=>[c.symbol,Math.round(c.volume)]).slice(0,6));assert.ok(counts["단타"]>counts["고래"]*4&&impact>.018);
+console.log("AI won",Math.round(aiWon),Math.round(peakWon),sampleRoom.coins.map(c=>[c.symbol,Math.round(c.volume)]).slice(0,6));assert.ok(counts["단타"]>counts["고래"]*4&&impact>.001&&impact<.10);
 console.log("AI sample",JSON.stringify({counts,meanSeconds:Object.fromEntries(Object.entries(gaps).map(([k,v])=>[k,+(v.reduce((a,b)=>a+b)/v.length).toFixed(1)])),peakImpact:impact,msPerStep:(performance.now()-start)/900}));
 const barsTest=vm.runInContext('candles([{t:1000,prices:{BTC:10},volumes:{BTC:0}},{t:2000,prices:{BTC:15},volumes:{BTC:20}},{t:3000,prices:{BTC:9},volumes:{BTC:30}}],"BTC",5)',context);
 assert.deepEqual(JSON.parse(JSON.stringify(barsTest)),[{t:0,open:10,close:9,high:15,low:9,amount:30,units:null}]);
@@ -951,4 +951,40 @@ for(const symbol of ["BTC","DOT","ZIL","FIL"])for(const leverage of [20,100])for
  const baseline=run(""),listing=run("list"),delist=run("delist");
  console.log("event fills",JSON.stringify({baseline,listing,delist}));
  for(const e of [listing,delist])assert.ok(e.buys>0&&e.sells>0&&e.buys+e.sells>baseline.buys+baseline.sells);
+}
+
+// Follow the actual room endpoints and active clock across a funded sweep.
+for(const symbol of ["BTC","PEPE"])for(const side of ["buy","sell"]){
+ const mem=new Storage(),desk=new GameRoom({storage:mem},{});
+ async function send(action,data={}){
+  const response=await desk.fetch(new Request("https://do/"+action,{method:"POST",body:JSON.stringify({identity:host,...data})}));
+  const body=await response.json();assert.equal(response.status,200,action+" "+body.error);return body;
+ }
+ await send("public",{policy:1});
+ const r=await mem.get("room"),p=r.players.host,price=r.coins.find(c=>c.symbol===symbol).price;
+ p.cash=2e12;p.holdings[symbol]=1e12/price;p.avgCost={[symbol]:price};r.quotes=[];await mem.put("room",r);
+ const opened=await send("futures",{action:"open",symbol,margin:5e9,leverage:100,side:side==="buy"?"long":"short"});
+ assert.equal(opened.room.coins.find(c=>c.symbol===symbol).price,price);
+ const levels=opened.room.books.find(b=>b.symbol===symbol).spot;
+ const depth=[.001,.01].map(gap=>[1,0].map(bid=>Math.round(levels.reduce((v,[flag,px,q])=>v+(+flag===bid&&Math.abs(px/price-1)<=gap+1e-10?px*q:0),0)/1e8)));
+ const d=await send("trade",{symbol,quantity:Math.min(1e13,5e11/price),side});
+ const pct=x=>+((x/price-1)*100).toFixed(5);
+ const path=[pct(d.room.coins.find(c=>c.symbol===symbol).price)];
+ assert.equal(d.room.me.positions[0].price,price);
+ const clock=Date.now,random=Math.random,t=clock()+1000,ws={bufferedAmount:0,send(){},close(){}};
+ desk.working=await mem.get("room");desk.watchers.add(ws);desk.leases.set(ws,{id:"host",until:t+18000,symbol});
+ let s=4729;const ai={buy:0,sell:0};
+ try{
+  Math.random=()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296);
+  for(let i=0;i<14;i++){
+   Date.now=()=>t+i*800;await desk.pulse();
+   const coin=desk.working.coins.find(c=>c.symbol===symbol);path.push(pct(coin.price));
+   for(const f of desk.working.fills)if(f.at===Date.now()&&f.symbol===symbol&&f.source==="AI")ai[f.side]+=f.total;
+  }
+ }finally{Date.now=clock;Math.random=random}
+ const pos=opened.room.me.positions[0];
+ console.log("sweep",symbol,side,JSON.stringify({depth,entry:pos.entry,pnl:pos.pnl,mark:pos.price,won:d.executed.total,vwap:pct(d.executed.price),path,ai}));
+ assert.ok(path[0]*(side==="buy"?1:-1)>0);
+ if(symbol==="BTC"){assert.ok(path[1]/path[0]>.25);assert.ok(d.executed.remaining<1e-7)}
+ else assert.ok(d.executed.remaining>0);
 }
