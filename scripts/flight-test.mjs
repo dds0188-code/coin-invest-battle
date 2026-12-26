@@ -54,7 +54,7 @@ r.orders=[];
 assert.deepEqual((await Promise.all([act("a"),act("a"),act("b","join",seed)])).map(x=>x.status),[200,409,200]);
 assert.equal((await call("b","bankrupt",{round:r.startedAt,attempt:0})).ok,false);
 assert.equal((await act("a","claim")).ok,false);
-rows.get("room").launch.start=Date.now()-3500;
+rows.get("room").launch.start=Date.now()-5500;
 await exit("a");await exit("b");
 assert.equal(rows.get("room").launch.id,id);
 worker=new GameRoom({storage},{});
@@ -113,9 +113,25 @@ for(const [elapsed,result] of [[1600,133],[42000,18000],[53000,100000]]){
  assert.equal(flightDisplay(repeated,1100).factor,result);
 }
 
-import {flightDuration,flightTransfer} from "../src/index.ts";
+import {flightDuration,flightTransfer,flightClock,multiple} from "../src/index.ts";
 const cap=flightDuration(1/4294967296);
-assert.equal(cap,Math.ceil(8500*Math.log(10000)));
+assert.equal(multiple(cap),1000000);
+assert.equal(cap,82094);
+assert.equal(multiple(2450,false),133);
+assert.equal(multiple(3050,false),143);
+for(const [u,x] of [[.87,150],[.71,200],[.195,500],[.085,1000]]){
+ const at=flightDuration(u);
+ assert.equal(multiple(at),x);assert.ok(multiple(at-1)<x);
+}
+let paced=null,last=100;
+for(let at=0;at<cap;at+=800){
+ paced=flightSample(paced,{seq:1,id:"paced",start:0,at,progress:flightClock(at),confirmed:multiple(at),recent:[]},at);
+ for(let dt=0;dt<800;dt+=16){
+  const v=flightDisplay(paced,at+dt).factor;
+  assert.ok(v>=last&&v<=multiple(at));last=v;
+ }
+}
+assert.equal(flightDisplay(paced,cap+2000).factor,multiple(paced.at));
 const wallet={cash:1};
 assert.ok(flightTransfer(wallet,999999999999999999n));
 assert.equal(wallet.cash,1e16);

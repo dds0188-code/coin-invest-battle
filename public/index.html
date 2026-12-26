@@ -971,7 +971,7 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <hr><small>최근 종료 배율 · 최신순</small><div id="catRecent"></div></div></div>
 <div class="catPeople"><b id="catCount">입장 확인 중</b><span id="catNames" tabindex="0"></span></div>
 <details><summary>내 참가·정산 기록 · 최근 20건 (KST)</summary><div id="catLog"></div></details>
-<details><summary>라운드 규칙과 확률</summary>8초간 100원~1조 원을 직접 참가할 수 있습니다. 결과는 공개 순위에 반영됩니다. 참가액은 공개 거래소 현금에서 즉시 빠지며, 미체결 주문 예약금은 사용할 수 없습니다. 자동 참가는 없습니다. 비행 중 정산하면 참가액 × 서버 배율을 받습니다. 마지막 이용자가 발사 전에 화면을 나가면 서버가 이탈을 확인한 시점에 참가액을 반환합니다. 발사 후에는 창을 닫거나 연결이 끊겨도 비행은 계속되며, 화면과 서버 간 지연으로 정산에 실패할 수 있습니다.<br>참가 전 서버가 모든 참가자에게 동일한 종료 시점을 무작위로 정합니다. 배율은 1.00배부터 0.01배 단위로 표시합니다. 종료 배율은 1.5배 미만 33.6%, 1.5~3배 미만 35.4%, 3~10배 미만 25.2%, 10배 이상 5.8%입니다. 100배 이상 약 0.291%, 1,000배 이상 약 0.0146%, 10,000배 약 0.00073%이며 10,000배에서 강제 종료됩니다. 1.00배에 바로 끝날 수도 있습니다.<br>각 구간에서 생존 확률은 거듭제곱으로 감소합니다. 3배를 목표로 하면 약 31%가 도달하며, 지연을 제외한 평균 지급액은 참가액의 약 93%입니다. 나머지 약 69%는 전액 손실입니다. 수익은 보장되지 않습니다. 참가액과 무관하게 모두 같은 결과입니다.<br>지급 기록은 0.01원 단위로 계산합니다. 거래소 잔액과 순위는 큰 금액에서 표시 가능한 가장 가까운 값으로 반올림됩니다(1경 원 부근은 2원 간격). 미니게임 입출금에서 발생한 차이는 다음 입출금으로 이월합니다. 종료 후 4초간 결과를 표시합니다. 실제 돈을 사용하거나 환전할 수 없습니다.</details>
+<details><summary>라운드 규칙과 확률</summary>8초간 100원~1조 원을 직접 참가할 수 있습니다. 결과는 공개 순위에 반영됩니다. 참가액은 공개 거래소 현금에서 즉시 빠지며, 미체결 주문 예약금은 사용할 수 없습니다. 자동 참가는 없습니다. 비행 중 정산하면 참가액 × 서버 배율을 받습니다. 마지막 이용자가 발사 전에 화면을 나가면 서버가 이탈을 확인한 시점에 참가액을 반환합니다. 발사 후에는 창을 닫거나 연결이 끊겨도 비행은 계속되며, 화면과 서버 간 지연으로 정산에 실패할 수 있습니다.<br>참가 전 서버가 모든 참가자에게 동일한 종료 시점을 무작위로 정합니다. 배율은 1.00배부터 0.01배 단위로 표시합니다. 초반에는 천천히 출발한 뒤 점차 빨라집니다. 비행 시작 후 2배까지 약 8.3초, 최대 10,000배까지 약 82초입니다. 첫 순간에도 종료될 수 있고 같은 결과가 연속으로 나올 수 있습니다.<br>종료 확률은 1.00~1.49배 13%, 1.50~1.99배 16%, 2.00~4.99배 51.5%, 5.00~9.99배 11%, 10배 이상 8.5%입니다. 100배 이상 약 0.536%, 1,000배 이상 약 0.0338%, 10,000배 약 0.00214%이며 상한에서 자동 종료됩니다. 자동 정산은 없습니다.<br>각 구간에서 생존 확률은 거듭제곱으로 감소합니다. 목표 순간에 정확히 정산한다고 가정한 평균 지급액(원금 포함)은 참가액 대비 2배 목표 약 142%, 5배 목표 약 97.5%, 10배 목표 약 85%입니다. 2배 전에도 약 29%는 전액 손실입니다. 실제 정산은 서버 처리 시점에 따라 달라지며 수익이 보장되지 않습니다. 반복 참여로 가상 자산과 순위가 크게 달라질 수 있습니다.<br>지급 기록은 0.01원 단위로 계산합니다. 거래소 잔액과 순위는 큰 금액에서 표시 가능한 가장 가까운 값으로 반올림됩니다(1경 원 부근은 2원 간격). 미니게임 입출금에서 발생한 차이는 다음 입출금으로 이월합니다. 종료 후 4초간 결과를 표시합니다. 실제 돈을 사용하거나 환전할 수 없습니다.</details>
 </dialog>
 <script>
 const $=id=>document.getElementById(id);let token=localStorage.getItem("cb_token"),user=null,roomCode=null,room=null,selected="BTC",side="buy",timer=null,refreshing=false,busy=false,epoch=0,savedRooms=[],roomListLoading=false,roomListGeneration=0;
@@ -2136,9 +2136,9 @@ function flightSample(prev,sample,now,painted){
   return {...sample,closing,from,target,span,slope,result:final,blendAt:now,
     holdUntil:linked?now+span+1050:0,received:now};
  }
- const target=Math.max(0,elapsed);
+ const target=sample.progress??Math.max(0,elapsed);
  const from=!same||prev.result?target:flightPosition(prev,now);
- const span=Math.min(1150,Math.max(120,(target-from)*1.08));
+ const span=Math.min(1150,Math.max(120,(target-from)*1.08,same&&sample.progress!=null?(sample.at-prev.at)*1.02:0));
  return {...sample,target,from,span,result:0,received:now};
 }
 function flightPosition(s,now){

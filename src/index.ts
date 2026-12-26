@@ -830,14 +830,25 @@ export function exchangeEvents(room:Room,now:number){
 const modes=["normal","risk","chaos","spot","speed"];
 const interval=(room:Room)=>room.settings?.mode==="speed"?5000:15000;
 type Flight={id:string;stake:number;at:number;paid?:number;paidCents?:string;factor?:number;done?:number;refund?:boolean};
-type Launch={previous?:string;id:string;start:number;end:number;recent:number[]};
-function multiple(ms:number){return Math.min(1000000,Math.floor(100*Math.exp(Math.max(0,ms)/8500)))}
-// Continuous power-law survival curve, joined at 1.5, 3 and 10.
-const near=Math.log(1/.664)/Math.log(1.5), midSlope=Math.log(.664/.31)/Math.log(2), farSlope=Math.log(.31/.058)/Math.log(10/3);
+type Launch={paced?:boolean;previous?:string;id:string;start:number;end:number;recent:number[]};
+// v2.4.3. For new flights only: t = y + 4000 y/(y+4000), y = 8500 ln(x).
+// Initial speed is halved, smoothly converging to the old high-altitude pace.
+export function flightClock(ms:number,paced=true){
+ const t=Math.max(0,ms);
+ return paced?(t-8000+Math.sqrt(t*t+64000000))/2:t;
+}
+export function multiple(ms:number,paced=true){
+ return Math.min(1000000,Math.floor(100*Math.exp(flightClock(ms,paced)/8500)));
+}
+// Inverse survival function. Knots are independent of viewers, accounts and stakes.
+const lift=Math.log(1/.87)/Math.log(1.5), climb=Math.log(.87/.71)/Math.log(2/1.5),
+ cruise=Math.log(.71/.195)/Math.log(5/2), high=Math.log(.195/.085)/Math.log(2);
 export function flightDuration(u:number){
- const logX=u>=.664?-Math.log(u)/near:u>=.31?Math.log(1.5)+Math.log(.664/u)/midSlope:
-  u>=.058?Math.log(3)+Math.log(.31/u)/farSlope:Math.log(10)+Math.log(.058/u)/1.3;
- return Math.ceil(8500*Math.min(Math.log(10000),logX));
+ const logX=u>=.87?-Math.log(u)/lift:u>=.71?Math.log(1.5)+Math.log(.87/u)/climb:
+  u>=.195?Math.log(2)+Math.log(.71/u)/cruise:u>=.085?Math.log(5)+Math.log(.195/u)/high:
+  Math.log(10)+Math.log(.085/u)/1.2;
+ const y=8500*Math.min(Math.log(10000),logX);
+ return Math.ceil(y+4000*y/(y+4000));
 }
 // Do not put BigInt into room JSON. Add integer and fractional parts separately,
 // retaining the error of binary wallet additions for subsequent flight transfers.
@@ -865,7 +876,7 @@ function advanceLaunch(room:Room,now:number,active:boolean){
  if(last&&now<last.end)return false;
  let recent=room.flightRecent||[];
  if(last){
-  const factor=multiple(last.end-last.start);
+  const factor=multiple(last.end-last.start,!!last.paced);
   recent=[factor,...last.recent].slice(0,10);
   for(const p of Object.values(room.players)){
    const f=pendingFlight(p);
@@ -876,7 +887,7 @@ function advanceLaunch(room:Room,now:number,active:boolean){
  if(!active){delete room.launch;return true}
  const start=now+(last?12000:8000),u=(crypto.getRandomValues(new Uint32Array(1))[0]+1)/4294967296;
  room.launchSeq=(room.launchSeq||0)+1;
- room.launch={previous:last?.id,id:crypto.randomUUID(),start,end:start+flightDuration(u),recent};
+ room.launch={paced:true,previous:last?.id,id:crypto.randomUUID(),start,end:start+flightDuration(u),recent};
  return true;
 }
 function launchView(room:Room){
@@ -886,7 +897,7 @@ function launchView(room:Room){
  // deadline while awaiting storage even after advanceLaunch checked it.
  const at=Date.now(),finished=at>=l.end;
  return {id:l.id,previous:l.previous,seq:room.launchSeq||0,start:l.start,recent:l.recent,at,
-  confirmed:multiple(Math.min(at,l.end)-l.start),finished};
+  progress:flightClock(Math.min(at,l.end)-l.start,!!l.paced),confirmed:multiple(Math.min(at,l.end)-l.start,!!l.paced),finished};
 }
 function bankrupt(room:Room,p:Player){
  if(p.out)return;
@@ -1898,7 +1909,7 @@ export class GameRoom {
     p.flights=[{id:l.id,at:now,stake},...p.flights||[]].slice(0,20);
    }else if(body.action==="claim"){
     if(now<l.start||!f||f.id!==l.id||f.paid!==undefined)return fail("정산 가능한 참가 기록이 없습니다.",409);
-    const factor=multiple(now-l.start),cents=BigInt(f.stake)*BigInt(factor);
+    const factor=multiple(now-l.start,!!l.paced),cents=BigInt(f.stake)*BigInt(factor);
     if(!flightTransfer(p,cents))return fail("지급 범위 초과");
     Object.assign(f,{paid:Number(cents/100n)+Number(cents%100n)/100,paidCents:String(cents),factor,done:now});
    }else return fail("잘못된 요청");
