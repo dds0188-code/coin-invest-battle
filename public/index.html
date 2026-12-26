@@ -705,6 +705,10 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <div class="boardHead"><button id="versionBack" hidden>‹ 목록으로</button><h2 id="patchTitle">패치노트</h2><form method="dialog"><button autofocus>닫기</button></form></div>
 <div class="boardBody">
 <div id="versionList"></div>
+<article hidden><h3><span>v2.4.0</span>고양이 크래시 · 함께하는 로켓 비행<time>2026.12.26 KST</time></h3>
+<p><b>공개 거래소의 새 미니게임</b> · 같은 라운드에서 주황 고양이와 함께 비행합니다. 대기 중 매번 직접 금액을 정하고 참가하세요. 자동으로 다음 판에 참가하지 않습니다.</p>
+<p><b>정산과 위험</b> · 참가하면 주문 예약금을 제외한 가상 현금에서 참가액이 빠집니다. 예를 들어 1만 원으로 참가해 서버가 1.50배에 정산하면 1만 5천 원을 받습니다. 종료보다 늦으면 참가액을 전부 잃습니다. 통신 지연에 따라 화면과 실제 정산 배율이 다를 수 있습니다.</p>
+<p><b>계좌와 기록</b> · 공개 순위에 반영되며 코인 손익과 별개로 최근 참가 20건을 확인할 수 있습니다. 미니게임 화면을 보고 있는 이용자가 있을 때만 새 판이 열립니다. 마지막 이용자가 발사 전에 이탈한 것을 서버가 확인하면 전액 반환하며, 이미 시작한 비행은 취소되지 않습니다. 게임 속 가상 자산만 사용하며 환전은 불가능합니다. 기존 이용자는 새로고침해 주세요.</p></article>
 <article hidden><h3><span>v2.3.2</span>현물 내역과 선물 정산을 한눈에<time>2026.12.26 KST</time></h3>
 <p><b>거래 내역 비교</b> 한 문단에 이어지던 일시, 종목과 방향, 체결가와 수량, 금액, 수수료, 순손익을 PC에서 같은 열에 맞췄습니다. 예를 들어 같은 종목의 매도를 필터링하면 이익과 손실을 오른쪽 열에서 바로 비교할 수 있습니다.</p>
 <p><b>모바일 거래 카드</b> 좁은 화면에서는 한 거래의 종목, 시각, 거래금액과 손익을 먼저 보여 줍니다. 행을 누르면 정확한 원화 금액, 종목 단위 수량, 비용을 확인할 수 있습니다. 매수와 진입처럼 아직 실현되지 않은 손익은 줄표로 구분합니다.</p>
@@ -865,6 +869,81 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
  <p class="logHelp">기록된 실현손익과 평가손익을 합산했습니다. 비용은 이미 반영됐습니다. 수익률 기준은 누적 투입 증거금입니다. 종목과 롱·숏 방향 필터가 적용됩니다.</p></details>
  <div class="logCaption">최근 진입 30건 · 종료 20건 · 펀딩 30건 · KST</div><div id="settlements" class="recordList"></div></details></div></section></div><section class="panel" id="inventoryPanel"><div class="row"><h3>참가자 보유 현황</h3><button id="inventoryReload">새로고침</button></div><div id="inventoryRows"></div></section><div class="panel" id="rankpanel"><h3>실시간 순위</h3><select id="rankPeriod" aria-label="순위 기간"><option value="net">전체</option><option value="daily">오늘 KST</option><option value="weekly">이번 주 KST</option></select><div id="ranking" class="list"></div></div><section id="portfolio" class="panel portfolio-section"><div class="section-head"><h3>내 투자 분석</h3><span class="muted">평균 매입가 기준 · 실현/미실현 손익</span></div><div id="portfolioMetrics" class="metric-grid"><div class="metric-card"><span class="muted">실현 손익</span><b>-</b></div><div class="metric-card"><span class="muted">평가 손익</span><b>-</b></div><div class="metric-card"><span class="muted">총 손익</span><b>-</b></div><div class="metric-card"><span class="muted">누적 거래</span><b>-</b></div></div><div class="section-head"><h3>자산 성장 추이</h3><span id="performanceLabel" class="muted">경기 시작 이후</span></div><canvas id="performanceChart" class="chart" style="height:150px;margin-bottom:14px"></canvas><div class="section-head" style="margin-top:14px"><h3>자산 비중</h3><span class="muted">평가 금액 기준</span></div><div id="allocation" class="list"><span class="muted">보유 자산이 없습니다.</span></div></section><div class="footer">실제 투자·현금 거래가 아닌 게임용 시뮬레이션입니다. 시세는 서버에서 생성됩니다.</div></div></div></section>
 <div id="resetmodal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="resettitle"><div class="modal-card"><h3 id="resettitle">새 경기로 초기화할까요?</h3><p class="muted">모든 참가자의 현금과 보유 코인, 미체결 주문, 체결 기록이 초기화됩니다.</p><div class="row" style="justify-content:flex-end"><button id="cancelreset">취소</button><button id="confirmreset" class="primary">새 경기 시작</button></div></div></div><div id="toast" class="notice toast hidden" role="status"></div></main>
+<style>
+#flight{width:min(1040px,96vw);max-width:96vw;max-height:94dvh;padding:0;border:1px solid #304461;border-radius:20px;color:#edf5ff;background:#0e1829;overflow:auto;font-variant-numeric:tabular-nums}
+#flight::backdrop{background:#030813df}
+#flight header,#flight .fline{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#flight header{padding:13px 18px;border-bottom:1px solid #233852}
+#flight header b{font-size:19px;color:#ffbc71}
+#flight small,#flight label{display:block;color:#bfd0e5;font-size:13px;line-height:1.6}
+#flight .stage{display:grid;grid-template-columns:minmax(0,1fr) 315px}
+#flight .sky{position:relative;overflow:hidden;background:radial-gradient(ellipse at 60% 90%,#124043,transparent 65%),linear-gradient(#101639,#091425);min-height:420px;isolation:isolate}
+#flight .sky:before{content:"";position:absolute;inset:0;background:radial-gradient(circle,#b1b9f9aa 1px,transparent 1.5px) 10px 15px/117px 83px,radial-gradient(circle,#fff6 1px,transparent 1.4px) 35px 40px/79px 101px,linear-gradient(#50699323 1px,transparent 1px) 0 0/100% 48px,linear-gradient(90deg,#50699323 1px,transparent 1px) 0 0/48px 100%}
+#flight .orb{position:absolute;width:57px;height:57px;left:12%;top:14%;border-radius:50%;background:linear-gradient(145deg,#756cc4,#232d60);transform:rotate(-25deg)}
+#flight .orb:after{content:"";position:absolute;inset:20px -16px;border:4px solid #938ce1;border-top-color:transparent;border-radius:100%}
+#flight .track{position:absolute;width:100%;height:100%;inset:0}
+#rocket{position:absolute;width:clamp(85px,15vw,156px);overflow:visible;transform:translate(-50%,-50%);pointer-events:none}
+#flight .readout{position:absolute;top:30%;left:50%;transform:translate(-50%,-50%);text-align:center;text-shadow:0 3px 14px #061021;white-space:nowrap;color:#67ffcf;pointer-events:none}
+#flight .readout strong{display:block;font-size:clamp(38px,5.7vw,76px);letter-spacing:-.045em;line-height:1.2}
+#flight .readout span{font-weight:700;letter-spacing:.06em}
+#flight .sky[data-phase=end] .readout{color:#ff7187}
+#flight .sky[data-phase=end] #rocket{animation:catDive 1s ease-in forwards}
+#flight .sky[data-phase=end] .fire{display:none}
+#flight .sky[data-phase=fly] .fire{animation:catBurn .15s infinite alternate;transform-origin:48px 76px}
+#flight .tail{transform-origin:85px 55px;animation:catWave .65s alternate infinite}
+#flight .eyes{transform-origin:106px 43px;animation:catBlink 3s infinite}
+#flight .smoke{animation:catPuff 1s infinite}
+@keyframes catBurn{to{transform:scale(.65,.82)}}
+@keyframes catWave{to{transform:rotate(-18deg)}}
+@keyframes catBlink{94%,100%{transform:none}97%{transform:scaleY(.05)}}
+@keyframes catPuff{to{transform:translate(-25px,8px);opacity:0}}
+@keyframes catDive{to{transform:translate(30%,500%) rotate(125deg);opacity:0}}
+#flight .board{padding:20px;min-width:0}
+#flight .board input,#flight .board button{width:100%;height:46px;font-size:16px;margin:6px 0}
+#flight .board button{background:#4ceac3;color:#05241f;font-weight:800}
+#flight .board button:disabled{background:#25374d;color:#b6c7db;opacity:1}
+#flight .fline{margin:8px 0;font-size:14px;flex-wrap:wrap}
+#flight .fline b{overflow-wrap:anywhere}
+#flight #catLog{max-height:245px;overflow:auto}
+#flight #catRecent{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+#flight #catRecent b{font-size:13px;padding:4px 7px;border-radius:6px;background:#1d304c;color:#b6f7eb}
+#flight details{padding:13px 18px;border-top:1px solid #293b55;font-size:14px;line-height:1.65}
+#flight summary{cursor:pointer;font-weight:700}
+#catMsg{min-height:24px;color:#ffca94}
+@media(max-width:740px){#flight .stage{display:block}#flight .sky{min-height:clamp(196px,30dvh,295px)}#flight header,#flight .board,#flight details{padding:10px 13px}#flight header b{font-size:16px}#flight .orb{scale:.54;left:4%;top:6%}#flight header small{font-size:11px}#flight .fline{margin:4px 0}#rocket{width:82px}}
+@media(prefers-reduced-motion:reduce){#flight .sky *{animation:none!important}#flight .sky[data-phase=end] #rocket{visibility:hidden}}
+</style>
+<dialog id="flight" aria-label="고양이 크래시">
+<header><div><b>고양이 크래시</b><small>가상 자산 전용 · 환전 불가</small></div><form method="dialog"><button>거래로 돌아가기 ×</button></form></header>
+<div class="stage"><div class="sky" id="catSky"><div class="orb"></div>
+<svg class="track" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="aura" x2="0" y2="1"><stop stop-color="#3effbf" stop-opacity=".45"/><stop offset="1" stop-color="#3effbf" stop-opacity=".02"/></linearGradient></defs><path id="catShade" fill="url(#aura)"/><path id="catCurve" stroke="#4af3c7" fill="none" stroke-width="4" vector-effect="non-scaling-stroke"/></svg>
+<svg id="rocket" viewBox="0 0 180 116" aria-hidden="true">
+<g id="catTilt" stroke="#241b36" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<g class="fire" stroke="none"><g class="smoke" fill="#bbdfff88"><circle cx="10" cy="77" r="7"/><circle cx="19" cy="88" r="5"/></g><path fill="#ff8446" d="M52 63Q26 63 1 76Q26 90 52 89Z"/><path fill="#fff29b" d="M52 70L16 76L52 84Z"/></g>
+<path class="tail" stroke="#f39c40" stroke-width="11" fill="none" d="M86 60Q40 58 49 32Q54 22 61 32"/>
+<path fill="#f76a62" d="M87 64Q61 31 42 48L57 74L41 103Q70 110 87 82"/>
+<path fill="#849ec7" d="M62 63H43V89H62"/>
+<path fill="#edf5ff" d="M56 59Q126 38 166 76Q126 112 56 92Z"/>
+<path fill="#ef6562" d="M132 57Q139 76 132 95Q151 89 166 76Q151 63 132 57Z"/>
+<circle fill="#4ac6d2" cx="109" cy="76" r="10"/><path stroke="white" d="M105 74l3-3"/>
+<path fill="#f9a447" d="M75 43L73 12L91 23Q104 18 116 23L132 12L133 44Q132 64 104 63Q76 64 75 43Z"/>
+<path fill="#ffcfad" stroke="none" d="M79 31L78 21L86 26M120 26L128 21L128 32"/>
+<path stroke="#bf622e" d="M98 24l1 5M105 24v7M112 24l-1 5"/>
+<ellipse cx="105" cy="51" rx="16" ry="10" fill="#fff0d9" stroke="none"/>
+<g class="eyes" fill="#251933"><circle cx="94" cy="40" r="3.3"/><circle cx="119" cy="40" r="3.3"/></g>
+<path fill="none" stroke-width="2" d="M99 49q4 5 7 0q3 5 7 0M104 46h4l-2 2Z"/>
+<path stroke="#f67166" d="M84 46h5M123 46h4"/>
+<g fill="#ffdfaf"><ellipse cx="86" cy="61" rx="8" ry="6"/><ellipse cx="122" cy="61" rx="8" ry="6"/></g></g></svg>
+<div class="readout"><span id="catPhase"></span><strong id="catX"></strong></div></div>
+<div class="board"><div class="fline"><small>참가 가능 현금</small><b id="catFree"></b></div>
+<label>참가액 (원)<input id="catStake" type="text" inputmode="numeric" maxlength="10" value="10000"></label>
+<small id="catAmount"></small><div class="fline"><small id="catPayLabel">예상 지급액</small><b id="catPay"></b></div>
+<button id="catAction" disabled>동기화 중</button><small id="catMsg" role="status"></small>
+<small>종료 전 정산하지 못하면 참가액 전액 손실<br>서버 처리 시점 기준 · 공개 순위에 반영</small>
+<hr><small>최근 종료 배율 · 최신순</small><div id="catRecent"></div></div></div>
+<details><summary>내 참가·정산 기록 · 최근 20건 (KST)</summary><div id="catLog"></div></details>
+<details><summary>라운드 규칙과 확률</summary>8초간 100원~10억 원을 직접 참가할 수 있습니다. 참가액은 공개 거래소 현금에서 즉시 빠지며, 미체결 주문 예약금은 사용할 수 없습니다. 자동 참가는 없습니다. 비행 중 정산하면 참가액 × 서버 배율을 받습니다. 마지막 이용자가 발사 전에 화면을 나가면 서버가 이탈을 확인한 시점에 참가액을 반환합니다. 발사 후에는 창을 닫거나 연결이 끊겨도 비행은 계속되며, 화면과 서버 간 지연으로 정산에 실패할 수 있습니다.<br>참가 전 서버가 모든 참가자에게 동일한 종료 시점을 무작위로 정합니다. 배율은 1.00배부터 0.01배 단위로 표시합니다. x배까지 생존할 확률은 약 1/x¹·⁰⁸입니다. 2배 약 47.3%, 100배 약 0.69%, 1,000배 약 0.058%이며 2,000배에서 강제 종료됩니다. 종료 후 4초간 결과를 표시합니다. 실제 돈을 사용하거나 환전할 수 없습니다.</details>
+</dialog>
 <script>
 const $=id=>document.getElementById(id);let token=localStorage.getItem("cb_token"),user=null,roomCode=null,room=null,selected="BTC",side="buy",timer=null,refreshing=false,busy=false,epoch=0,savedRooms=[],roomListLoading=false,roomListGeneration=0;
 const esc=value=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll("\"","&quot;").replaceAll("\'","&#39;");const won=n=>new Intl.NumberFormat("ko-KR",{maximumFractionDigits:Math.abs(n)>0&&Math.abs(n)<1?8:2}).format(n)+"원";function money(n){
@@ -913,7 +992,7 @@ async function openLobby({invite="",legacy=""}={}){
  show("lobby");if(validRoomCode(legacy))writePending([...readPending(),String(legacy).toUpperCase()]);
  await loadRoomHistory([invite,legacy].filter(validRoomCode));
 }
-function clearRoom(){$("chatDock").hidden=true;$("chatText").value="";$("chatRows").textContent="";$("chatRows").dataset.last="";if($("listingDialog").open)$("listingDialog").close();latestDialog="";chartEpoch++;archiveKey="";$("inventoryTab")?.remove?.();$("inventoryRows").textContent="";$("whaleNotice").textContent="";stopFeed();epoch++;roomCode=null;room=null;clearInterval(timer);timer=null;localStorage.removeItem("cb_room");const u=new URL(location.href);u.searchParams.delete("room");u.hash="";history.replaceState(null,"",u);}
+function clearRoom(){catClose();$("chatDock").hidden=true;$("chatText").value="";$("chatRows").textContent="";$("chatRows").dataset.last="";if($("listingDialog").open)$("listingDialog").close();latestDialog="";chartEpoch++;archiveKey="";$("inventoryTab")?.remove?.();$("inventoryRows").textContent="";$("whaleNotice").textContent="";stopFeed();epoch++;roomCode=null;room=null;clearInterval(timer);timer=null;localStorage.removeItem("cb_room");const u=new URL(location.href);u.searchParams.delete("room");u.hash="";history.replaceState(null,"",u);}
 async function auth(kind){if(busy)return;busy=true;["login","register"].forEach(id=>$(id).disabled=true);$("authmsg").textContent="처리 중…";try{const d=await api("/auth/"+kind,"POST",{username:$("username").value,password:$("password").value});token=d.token;user=d.user;localStorage.setItem("cb_token",token);$("password").value="";$("authmsg").textContent="";const invite=new URL(location.href).searchParams.get("room")||"",legacy=localStorage.getItem("cb_room")||"";await openLobby({invite,legacy});}catch(e){$("authmsg").textContent=e.message;}finally{busy=false;["login","register"].forEach(id=>$(id).disabled=false);if(room)render();else if(user)renderRoomHistory();}}
 $("redeem").onclick=async()=>{
  $("redeem").disabled=true;
@@ -990,8 +1069,8 @@ async function create(){
 async function join(code){code=String(code).trim().toUpperCase();if(!/^[A-F0-9]{6}$/.test(code))throw Error("6자리 초대 코드를 입력하세요.");const d=await api("/rooms/"+code+"/join","POST",{});enter(d.room);}
 let wire=null,nextTry=0,lastPulse=0;
 let heartbeat;
-window.addEventListener("pagehide",()=>{stopFeed();clearInterval(timer);timer=null});
-window.addEventListener("pageshow",e=>{if(e.persisted&&roomCode&&!document.hidden){syncTimer();refresh()}});
+window.addEventListener("pagehide",()=>{catExit();stopFeed();clearInterval(timer);timer=null});
+window.addEventListener("pageshow",e=>{if(e.persisted&&roomCode&&!document.hidden){syncTimer();if($("flight").open)catEnter();else refresh()}});
 function stopFeed(){
  clearInterval(heartbeat);
  const old=wire;wire=null;old?.close();
@@ -1084,6 +1163,7 @@ function connectFeed(){
   if(wire!==ws||!room||document.hidden||room.status!=="running")return;
   lastPulse=Date.now();
   const data=JSON.parse(event.data);
+  if(data.round===room.startedAt)catSync(data.launch,data.t);
   if(data.chat){if(data.round===room.startedAt)receiveChat(data.chat);return}
   if(data.round!==room.startedAt||data.settled||data.marks.length!==room.coins.length){refresh();return}
   if(busy||data.t<=(room.history.at(-1)?.t||0))return;
@@ -1133,7 +1213,7 @@ function syncTimer(){connectFeed();
  else if(room.deleteAt)timer=setTimeout(refresh,Math.max(1000,room.deleteAt-Date.now()+300));
 }
 function startSync(){syncTimer();}
-document.addEventListener("visibilitychange",()=>{if(document.hidden){stopFeed();clearInterval(timer);timer=null;}else if(roomCode){syncTimer();refresh();}});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){catExit();stopFeed();clearInterval(timer);timer=null;}else if(roomCode){syncTimer();if($("flight").open)catEnter();else refresh();}});
 function enter(data){for(const id of ["spotCoin","spotSide","perpCoin","perpSide","perpKind"])$(id).value="";latestDialog="";archiveKey="";$("closeResult").textContent="";futureLimitMode=false;$("futureLimit").value="";nextTry=0;view("trade");$("game").querySelector("details").open=window.innerWidth>800;resetStops();futuresMode=false;$("margin").value="100000";epoch++;roomCode=data.code;room=data;selected="BTC";side="buy";$("coinsearch").value="";$("ordertype").value="market";$("quantity").value="0.01";$("limitprice").value="";$("trademsg").textContent="";if(roomCode!=="PUBLIC")writePending([...readPending(),roomCode]);const u=new URL(location.href);u.searchParams.set("room",roomCode);u.hash="";history.replaceState(null,"",u);show("game");$("roomtag").textContent=roomCode==="PUBLIC"?"공개 거래소":"ROOM "+roomCode;render();startSync();}
 async function lobbyAction(action){if(busy||roomListLoading)return;busy=true;["create","join"].forEach(id=>$(id).disabled=true);renderRoomHistory();try{await action()}catch(e){if(e.status===404)await loadRoomHistory();msg(e.message)}finally{busy=false;["create","join"].forEach(id=>$(id).disabled=false);if(room)render();else renderRoomHistory();}}
 async function listVenues(cursor=""){
@@ -1250,9 +1330,10 @@ $("guideAgain").onclick=()=>{
 };
 $("backlobby").onclick=()=>{if(!busy)openLobby();};$("refreshrooms").onclick=()=>loadRoomHistory();$("roomsearch").oninput=()=>{$("roomliststatus").textContent="";renderRoomHistory();};
 async function refresh(){if(!roomCode||refreshing||document.hidden)return;if(busy)return;connectFeed();const code=roomCode,version=epoch;refreshing=true;try{const cursor=room?.revision?"?since="+room.revision+"&after="+(room.history.at(-1)?.t||0)+"&started="+room.startedAt:"";
- const d=await api("/rooms/"+code+cursor);
+ const viewer=catViewer;const d=await api("/rooms/"+code+cursor+(viewer?(cursor?"&":"?")+"viewer="+viewer:""));
+ if(viewer!==catViewer)return;
  if(code===roomCode&&version===epoch){
-  if(d.unchanged){
+  if(d.unchanged){catSync(d.launch,d.serverTime);
    if(d.online&&JSON.stringify(d.online)!==JSON.stringify(room.online)){room.online=d.online;renderPresence();renderRanks()}
    if(room.status==="finished")syncTimer();return;}
   if(d.append)d.room.history=[...new Map(room.history.concat(d.room.history).map(p=>[p.t,p])).values()].sort((a,b)=>a.t-b.t).slice(-240);
@@ -1776,7 +1857,7 @@ async function operate(kind,sign=1){
 }
 $("whaleBuy").onclick=()=>operate("buy");$("whaleSell").onclick=()=>operate("sell");
 $("whaleUp").onclick=()=>operate("shift");$("whaleDown").onclick=()=>operate("shift",-1);
-function render(){if(!room)return;announcements();renderChat();
+function render(){if(!room)return;catSync(room.launch,room.serverTime);announcements();renderChat();
  $("game").dataset.operator=room.operator?"yes":"no";
  if(room.operator&&!$("inventoryTab")){
   const tab=document.createElement("button");tab.id="inventoryTab";tab.dataset.page="inventory";tab.textContent="보유 현황·운영";
@@ -2003,7 +2084,91 @@ function zoom(step){
  if(browse&&browse.more&&browse.rows.findIndex(b=>b.t===pinned)<bars-1)moveBars(0);
  else drawChart()
 }
-$("zoomIn").onclick=()=>zoom(-6);$("zoomOut").onclick=()=>zoom(6);$("liveEdge").onclick=goLive;
+$("zoomIn").onclick=()=>zoom(-6);$("zoomOut").onclick=()=>zoom(6);let catViewer="",catHits=[],catRound,catFrame,catStamp=0,catLast=0,catWaiting=false,catHistory="";
+function catSync(l,t){
+ if(!catViewer||!l||!room?.publicMarket||!Number.isFinite(t)||t<catStamp)return;
+ catStamp=t;catLast=performance.now();
+ if(catRound?.id!==l.id){
+  catRound=l;
+  $("catRecent").innerHTML=l.recent.map(x=>"<b>"+(x/100).toFixed(2)+"×</b>").join("")||"첫 비행 준비 중";
+  $("catMsg").textContent="";
+ }
+}
+function catEnter(){
+ if(document.hidden||catViewer||!$("flight").open)return;
+ catViewer=crypto.randomUUID();catRound=null;catStamp=0;
+ if(!refreshing&&!busy)refresh();else setTimeout(()=>{if(catViewer&&!catRound)refresh()},350);
+}
+function catExit(){
+ if(!catViewer)return;
+ const viewer=catViewer;catViewer="";catRound=null;
+ fetch("/api/rooms/PUBLIC/flight",{method:"POST",keepalive:true,headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({viewer,action:"exit"})}).catch(()=>{});
+}
+function catClose(){catExit();
+ catHits=[];catRound=null;catStamp=0;catHistory="";
+ if($("flight").open)$("flight").close();
+}
+$("flight").onclose=()=>{catExit();cancelAnimationFrame(catFrame)};
+$("liveEdge").onclick=()=>{
+ goLive();
+ if(roomCode!=="PUBLIC"||!room?.publicMarket||selected!=="BTC"||room.operator||$("game").dataset.view!=="trade")return;
+ const now=performance.now();
+ catHits=catHits.filter(t=>now-t<1800);catHits.push(now);
+ if(catHits.length<5)return;
+ catHits=[];$("flight").showModal();catEnter();catDraw();
+};
+function catDraw(){
+ if(!$("flight").open||!room?.me)return;
+ catFrame=requestAnimationFrame(catDraw);
+ const frameTime=performance.now();if(frameTime-(catDraw.last||0)<32)return;catDraw.last=frameTime;
+ const l=catRound,me=room.me,age=performance.now()-catLast;
+ if(!l||age>7000||document.hidden){
+  $("catPhase").textContent="서버 동기화 중";$("catX").textContent="—";$("catAction").disabled=true;return;
+ }
+ const ms=catStamp+age-l.start,phase=ms< -8000&&l.recent.length?"end":ms<0?"wait":"fly";
+ const factor=phase==="end"?l.recent[0]:Math.min(200000,Math.floor(100*Math.exp(Math.max(ms,0)/8500)));
+ const f=me.flights?.[0],ticket=f?.id===l.id?f:null;
+ const put=(id,str)=>{if($(id).textContent!==str)$(id).textContent=str};
+ if($("catSky").dataset.phase!==phase)$("catSky").dataset.phase=phase;
+ put("catPhase",phase==="end"?"비행 종료":phase==="fly"?"비행 중":ms< -8000?"발사 준비":"참가 마감 "+(-ms/1000).toFixed(1)+"초");
+ put("catX",(factor/100).toFixed(2)+"×");
+ const t=phase==="end"?1:1-Math.exp(-Math.max(ms,0)/7000);
+ const x=16+68*t,y=77-55*t*t,d="M0 86 Q8 77 16 77 Q"+(16+34*t)+" 77 "+x+" "+y;
+ $("catCurve").setAttribute("d",d);$("catShade").setAttribute("d",d+"V100H0Z");
+ $("rocket").style.left=x+"%";$("rocket").style.top=y+"%";
+ $("catTilt").setAttribute("transform","rotate("+(-8-34*t)+" 90 58)");
+ const input=$("catStake"),stake=ticket?.stake??Number(input.value),btn=$("catAction");
+ const claim=phase==="fly"&&ticket&&ticket.paid==null;
+ const canJoin=phase==="wait"&&ms>=-8000&&!ticket&&!me.out;
+ input.disabled=!!ticket||catWaiting;
+ const key=[l.id,JSON.stringify(me.flights),me.availableCash,input.value].join("|");
+ if(catHistory!==key){
+  catHistory=key;
+  put("catFree",money(me.availableCash));
+  put("catAmount",(ticket?"참가 완료 · ":"")+(Number.isSafeInteger(stake)?money(stake):"정수 금액 입력"));
+  $("catLog").innerHTML=(me.flights||[]).map(a=>'<div class="fline"><small>'+kstBar(a.at)+' · 참가 '+money(a.stake)+'</small><b class="'+(a.paid?"up":"down")+'">'+(a.refund?"발사 취소 · 반환 "+money(a.paid):a.paid==null?"진행 중":(a.factor/100).toFixed(2)+"× · "+(a.paid?"지급 "+money(a.paid):"전액 손실"))+'</b></div>').join("")||"참가 기록이 없습니다.";
+ }
+ put("catPayLabel",ticket?.paid!=null?"지급 완료":"예상 지급액");
+ put("catPay",ticket?money(ticket.paid??ticket.stake*factor/100):"—");
+ btn.disabled=catWaiting||busy||!(claim||canJoin&&/^\d+$/.test(input.value)&&stake>=100&&stake<=1e9&&stake<=me.availableCash);
+ put("catAction",catWaiting?"처리 중…":claim?"지금 정산":ticket?.paid!=null?"정산 완료":ticket?"참가 완료":me.out?"재참가 필요":canJoin?"이번 비행 참가":"다음 참가 대기");
+ btn.dataset.round=l.id;btn.dataset.action=claim?"claim":"join";
+}
+$("catAction").onclick=async()=>{
+ const btn=$("catAction");if(busy||catWaiting||btn.disabled)return;
+ const {round:id,action}=btn.dataset;
+ catWaiting=true;busy=true;btn.disabled=true;const version=++epoch;
+ $("catMsg").textContent="";
+ try{
+  const d=await api("/rooms/PUBLIC/flight","POST",{id,action,viewer:catViewer,stake:Number($("catStake").value)});
+  if(epoch!==version||roomCode!=="PUBLIC")return;
+  room=d.room;render();
+  const f=room.me.flights[0];
+  $("catMsg").textContent=action==="join"?"참가액 차감 완료":(f.factor/100).toFixed(2)+"× · "+money(f.paid)+" 지급";
+ }catch(e){$("catMsg").textContent=e.message}
+ finally{busy=false;catWaiting=false}
+};
+
 $("chart").onwheel=e=>{e.preventDefault();zoom(Math.sign(e.deltaY)*5)};
 $("chart").onpointerdown=e=>{drag=e.clientX;inspectBar(e);$("chart").setPointerCapture(e.pointerId)};
 $("chart").onpointermove=e=>{if(drag===null){if(e.pointerType==="mouse")inspectBar(e);return}const n=Math.trunc((drag-e.clientX)*bars/Math.max(100,$("chart").clientWidth-90));if(n){inspected=null;moveBars(n);drag=e.clientX}};
@@ -2140,6 +2305,7 @@ function ledgerTab(tab){
  document.querySelectorAll("#mine>details").forEach(el=>el.open=true);
 }
 function deskTab(tab,move=true){
+ catHits=[];
  $("game").dataset.desk=tab;
  document.querySelectorAll("[data-jump]").forEach(b=>b.classList.toggle("active",b.dataset.jump===tab));
  if(tab==="owned")ledgerTab("assets");
@@ -2222,6 +2388,7 @@ $("chatForm").onsubmit=async e=>{
  catch(err){$("chatError").textContent=err.message}
 };
 function view(name){
+ catHits=[];
  if(name!=="chat"&&window.innerWidth<=800)$("chatDock").hidden=true;
  $("chatToggle").classList.toggle("on",!$("chatDock").hidden);
  if(name==="trade")deskTab("pricepanel",false);
