@@ -829,7 +829,7 @@ export function exchangeEvents(room:Room,now:number){
 }
 const modes=["normal","risk","chaos","spot","speed"];
 const interval=(room:Room)=>room.settings?.mode==="speed"?5000:15000;
-type Flight={id:string;stake:number;at:number;paid?:number;paidCents?:string;factor?:number;done?:number;refund?:boolean};
+type Flight={requestId?:string;received?:number;id:string;stake:number;at:number;paid?:number;paidCents?:string;factor?:number;done?:number;refund?:boolean};
 type Launch={paced?:boolean;previous?:string;id:string;start:number;end:number;recent:number[]};
 // v2.4.3. For new flights only: t = y + 4000 y/(y+4000), y = 8500 ln(x).
 // Initial speed is halved, smoothly converging to the old high-altitude pace.
@@ -1396,7 +1396,7 @@ export default {
     if(streaming){
      if(match[2]||req.headers.get("Origin")!==url.origin)return fail("잘못된 연결",403);
      const id=env.GAME.idFromName("ROOM:"+match[1].toUpperCase());
-     return env.GAME.get(id).fetch(new Request("https://do/live",{headers:{Upgrade:"websocket","Sec-WebSocket-Protocol":"battle","X-Player":identity.userId}}));
+     return env.GAME.get(id).fetch(new Request("https://do/live",{headers:{Upgrade:"websocket","Sec-WebSocket-Protocol":"battle","X-Player":identity.userId,"X-Session":token}}));
     }
     const action=match[2]||"state";
     if(req.method!==(action==="state"?"GET":"POST"))return fail("허용되지 않는 요청 방식입니다.",405);
@@ -1424,7 +1424,7 @@ export default {
 export class GameRoom {
  state:DurableObjectState; env:Env; private queue:Promise<void>=Promise.resolve();
  constructor(state:DurableObjectState,env:Env){this.state=state;this.env=env;}
- fetch(req:Request):Promise<Response>{const task=this.queue.then(()=>this.handle(req));this.queue=task.then(()=>undefined,()=>undefined);return task;}
+ fetch(req:Request):Promise<Response>{const received=Date.now();const task=this.queue.then(()=>this.handle(req,received));this.queue=task.then(()=>undefined,()=>undefined);return task;}
  // All viewers share one clock. A room without viewers has only its expiry alarm.
  private watchers=new Set<WebSocket>();
  private pulseTimer?:ReturnType<typeof setTimeout>;
@@ -1457,7 +1457,7 @@ export class GameRoom {
   if(size!==this.viewers.size)this.announceAudience(room);
   return this.viewers.size>0;
  }
- private leases=new Map<WebSocket,{id:string;until:number;symbol?:string;viewer?:string}>();
+ private leases=new Map<WebSocket,{id:string;until:number;symbol?:string;viewer?:string;pending?:boolean}>();
  private async pruneMembers(room:Room){
   const threshold=Date.now()-7*86400000;
   const expired=members(room).filter(p=>!pendingFlight(p)&&Math.max(p.admitted||p.joinedAt,p.lastFill||0)<=threshold);
@@ -1498,6 +1498,7 @@ export class GameRoom {
   this.activeUntil=until;
  }
  private disconnect(){
+  if(this.flightTimer)clearTimeout(this.flightTimer);this.flightTimer=undefined;
   if(this.pulseTimer)clearTimeout(this.pulseTimer);
   this.pulseTimer=undefined;
   for(const ws of this.watchers)try{ws.close(1000,"refresh")}catch{}
@@ -1508,11 +1509,55 @@ export class GameRoom {
   if(this.pulseTimer||!this.watchers.size)return;
   this.pulseTimer=setTimeout(()=>{
    this.pulseTimer=undefined;
-   const task=this.queue.then(()=>this.pulse());
+   const received=Date.now();const task=this.queue.then(()=>this.pulse(received));
    this.queue=task.catch(e=>{console.error("Market feed",e);this.disconnect()}).then(()=>this.schedule());
   },this.watchers.size>5?1000:800);
  }
- private connect(room:Room,id:string){
+ // Only a lightweight observed clock on existing sockets. No extra market ticks or writes.
+ private flightTimer?:ReturnType<typeof setTimeout>;
+ private streamClock(){
+  const l=this.working?.launch;
+  if(this.flightTimer||!l||!this.viewers.size||!this.watchers.size)return;
+  const now=Date.now();
+  this.flightTimer=setTimeout(()=>{
+   this.flightTimer=undefined;
+   const room=this.working,at=Date.now();
+   if(!room?.launch||!this.viewers.size)return;
+   const sample=launchView(room);
+   const data=JSON.stringify({flightClock:sample});
+   let active=false;
+   for(const [ws,lease] of this.leases){
+    if(!lease.viewer||lease.until<=at||(this.viewers.get(lease.id+":"+lease.viewer)||0)<=at||!room.players[lease.id]||room.operator===lease.id)continue;
+    active=true;
+    if(ws.bufferedAmount<32768)try{ws.send(data)}catch{}
+   }
+   if(active&&!sample?.finished)this.streamClock();
+  },Math.max(1,Math.min(l.start>now?l.start-now:160,l.end-now)));
+ }
+ private claimReceipt(room:Room,p:Player,receipt:Flight){
+  const reserved=reservedContracts(room,p.userId)+room.orders.filter(o=>o.userId===p.userId&&o.side==="buy").reduce((n,o)=>n+o.price*o.remaining*(1+rate(room)),0);
+  return json({receipt,balance:{revision:room.revision,cash:p.cash,availableCash:Math.max(0,p.cash-reserved),total:equity(p,room.coins)}});
+ }
+ private socketClaim(ws:WebSocket,token:string,id:string,requestId:string){
+  const received=Date.now(),lease=this.leases.get(ws),viewer=lease?.viewer;
+  if(!lease||!viewer||lease.until<=received||!token||!this.working?.publicMarket||
+    (this.viewers.get(lease.id+":"+viewer)||0)<=received||this.working.players[lease.id]?.flights?.[0]?.id!==id)return;
+  if(lease.pending)return;
+  lease.pending=true;
+  const task=this.queue.then(async()=>{
+   // Revalidate the bound session before mutating, without charging the player queue time.
+   const auth=this.env.GAME.get(this.env.GAME.idFromName("AUTH"));
+   const result=await auth.fetch(internal("/verify",{token,internalCheck:true}));
+   if(!result.ok)return;
+   const identity=await result.json() as Identity;
+   if(identity.userId!==lease.id)return;
+   const res=await this.handle(internal("/flight",{identity,action:"claim",viewer,id,requestId}),received);
+   const payload=await res.json() as {receipt?:Flight;balance?:unknown;error?:string};
+   ws.send(JSON.stringify({flightAck:{id,requestId,receipt:payload.receipt,balance:payload.balance,error:payload.error}}));
+  });
+  this.queue=task.catch(()=>{}).then(()=>{lease.pending=false});
+ }
+ private connect(room:Room,id:string,token:string){
   if(room.status!=="running"||this.watchers.size>=(room.publicMarket?60:20))return fail("실시간 연결 불가",409);
   const [client,server]=Object.values(new WebSocketPair());
   server.accept();
@@ -1536,20 +1581,23 @@ export class GameRoom {
   server.addEventListener("message",event=>{
    const lease=this.leases.get(server);
    if(event.data==="visible"&&lease)lease.until=Date.now()+18000;
-   else if(lease&&typeof event.data==="string"&&/^watch:[a-f0-9-]{36}$/.test(event.data))lease.viewer=event.data.slice(6);
+   else if(lease&&typeof event.data==="string"&&/^watch:[a-f0-9-]{36}$/.test(event.data)){lease.viewer=event.data.slice(6);this.streamClock()}
+   else if(lease&&typeof event.data==="string"&&/^claim:[a-f0-9-]{36}:[a-f0-9-]{36}$/.test(event.data)){
+    const [,round,request]=event.data.split(":");this.socketClaim(server,token,round,request);
+   }
    else if(lease&&typeof event.data==="string"&&/^book:[A-Z0-9]{1,16}$/.test(event.data))lease.symbol=event.data.slice(5);
    else server.close(1008,"read only");
   });
   this.schedule();
   return new Response(null,{status:101,webSocket:client,headers:{"Sec-WebSocket-Protocol":"battle"}});
  }
- private async pulse(){
+ private async pulse(received=Date.now()){
   const room=this.working,now=Date.now();
   for(const [ws,lease] of this.leases)if(lease.until<=now){
    this.leases.delete(ws);this.watchers.delete(ws);ws.close(1000,"idle");
   }
   if(room&&!this.watchers.size){await this.persist(room);this.working=undefined;return}
-  if(room?.publicMarket){if(advanceLaunch(room,now,this.watching(room,now)))await this.persist(room);await this.pruneMembers(room);}
+  if(room?.publicMarket){if(advanceLaunch(room,received,this.watching(room,received)))await this.persist(room);await this.pruneMembers(room);}
   if(!this.watchers.size||!room||room.status!=="running")return;
   if(await this.expire(room,now)||room.status!=="running")return;
   periodBaseline(room,now);
@@ -1671,7 +1719,7 @@ export class GameRoom {
   }
   await this.state.storage.put({["account:"+account.username]:account,["account-id:"+account.id]:account});
  }
- private async handle(req:Request):Promise<Response>{
+ private async handle(req:Request,received:number):Promise<Response>{
   let path=new URL(req.url).pathname;let body:any={};
   if(path==="/health"){
    try{
@@ -1862,7 +1910,7 @@ export class GameRoom {
   if(room.status==="running"&&protectPlans(room,Date.now()))await this.persist(room);
   if(room.publicMarket){
    if(["/reset","/finish","/start","/delete"].includes(path)||path==="/join"&&!admission)return fail("공개 거래소 보호",403);
-   const now=Date.now(),uid=body.identity?.userId;
+   const now=received,uid=body.identity?.userId;
    const key=uid+":"+body.viewer;
    const visible=room.players[uid]&&uid!==room.operator&&typeof body.viewer==="string"&&/^[a-f0-9-]{36}$/.test(body.viewer);
    const active=this.watching(room,now);
@@ -1883,7 +1931,7 @@ export class GameRoom {
    const id=req.headers.get("X-Player")||"";
    if(!room.players[id])return fail("먼저 방에 참가해 주세요.",403);
    await this.wake(room);
-   return this.connect(room,id);
+   return this.connect(room,id,req.headers.get("X-Session")||"");
   }
   if(path==="/join"){
    const i=body.identity;if(!i?.userId)return fail("인증 오류",401);
@@ -1897,7 +1945,17 @@ export class GameRoom {
   if(room.operator===identity.userId&&!identity.admin)return fail("인증 오류",403);
   if(!room.players[identity.userId])return fail("먼저 방에 참가해 주세요.",403);
   if(path==="/flight"){
-   const p=room.players[identity.userId],l=room.launch,now=Date.now();
+   const p=room.players[identity.userId],l=room.launch,now=received;
+   const requestId=typeof body.requestId==="string"&&/^[a-f0-9-]{36}$/.test(body.requestId)?body.requestId:undefined;
+   if(room.publicMarket&&room.code==="PUBLIC"&&p.userId!==room.operator&&requestId&&body.action==="claim"){
+    const previous=p.flights?.find(x=>x.id===body.id);
+    if(previous?.paid!==undefined){
+     if(!previous.refund&&!previous.paid&&!previous.received){
+      previous.received=received;previous.requestId=requestId;await this.persist(room);
+     }
+     return this.claimReceipt(room,p,previous);
+    }
+   }
    if(!this.viewers.has(identity.userId+":"+body.viewer)||!room.publicMarket||room.code!=="PUBLIC"||room.status!=="running"||!l||p.out||room.operator===p.userId)return fail("공개 거래소 참가자만 이용할 수 있습니다.",403);
    if(body.id!==l.id||now>=l.end)return fail("종료된 라운드입니다.",409);
    const f=p.flights?.[0];
@@ -1911,9 +1969,10 @@ export class GameRoom {
     if(now<l.start||!f||f.id!==l.id||f.paid!==undefined)return fail("정산 가능한 참가 기록이 없습니다.",409);
     const factor=multiple(now-l.start,!!l.paced),cents=BigInt(f.stake)*BigInt(factor);
     if(!flightTransfer(p,cents))return fail("지급 범위 초과");
-    Object.assign(f,{paid:Number(cents/100n)+Number(cents%100n)/100,paidCents:String(cents),factor,done:now});
+    Object.assign(f,{requestId,received,paid:Number(cents/100n)+Number(cents%100n)/100,paidCents:String(cents),factor,done:now});
    }else return fail("잘못된 요청");
    await this.persist(room);
+   if(requestId&&body.action==="claim"&&f)return this.claimReceipt(room,p,f);
    return json({room:await this.publicRoom(room,p.userId)});
   }
   if(path==="/chat"){
@@ -2111,7 +2170,7 @@ export class GameRoom {
   await this.state.storage.put("room",room);
   this.checkpoint=Date.now();
   if(room.status!=="running")this.disconnect();
-  else if(this.watchers.size)this.working=room;
+  else if(this.watchers.size){this.working=room;this.streamClock()}
  }
  async saveTick(room:Room){this.awake=true;this.activeUntil=Date.now()+18000;sample(room,Date.now());await this.persist(room);await this.state.storage.setAlarm(Math.min(room.endsAt??Infinity,Date.now()+interval(room)));}
  alarm():Promise<void>{const task=this.queue.then(()=>this.runAlarm());this.queue=task.then(()=>undefined,()=>undefined);return task;}

@@ -107,7 +107,8 @@ for(const [elapsed,result] of [[1600,133],[42000,18000],[53000,100000]]){
  const packet={seq:2,id:"B",previous:"A",at:70000,start:82000,confirmed:100,recent:[result]};
  const end=flightSample(prior,packet,100,elapsed);
  assert.equal(flightDisplay(end,100).ms,elapsed);
- assert.ok(flightDisplay(end,100).finishing);
+ assert.equal(flightDisplay(end,100).factor,result);
+ assert.equal(flightDisplay(end,500).ms,elapsed);
  const repeated=flightSample(end,{...packet,at:70100},200);
  assert.equal(repeated.blendAt,end.blendAt);
  assert.equal(flightDisplay(repeated,1100).factor,result);
@@ -156,3 +157,30 @@ try{
  assert.equal((await call("a","flight",{viewer,id:launch.id,action:"claim"})).status,409);
  console.log("ceiling",cap,paid.factor,paid.paidCents,result.room.me.total);
 }finally{Date.now=realNow}
+
+// The room records the ingress time, even if another queued operation runs
+// across the deadline. A new HTTP attempt must see the first payment.
+for(const offset of [-1,0,1]){
+ rows.clear();worker=new GameRoom({storage},{});
+ await call("a","public",{policy:1});
+ viewer=crypto.randomUUID();
+ const {launch}=await watch("a"),id=launch.id,requestId=crypto.randomUUID();
+ const submit=()=>call("a","flight",{id,viewer,requestId,action:"claim",received:1});
+ await call("a","flight",{id,viewer,action:"join",stake:10000});
+ const clock=Date.now(),l=rows.get("room").launch;
+ l.start=clock-8500;l.end=clock;
+ let unlock;
+ worker.queue=new Promise(resolve=>unlock=resolve);
+ try{
+  Date.now=()=>clock+offset;
+  const queued=submit();
+  Date.now=()=>clock+400;unlock();
+  const ack=await (await queued).json(),first=ack.receipt;
+  assert.equal(ack.balance.cash,9990000+first.paid);assert.equal(ack.balance.availableCash,ack.balance.cash);
+  assert.equal(first.received,clock+offset);
+  assert.equal(first.paid>0,offset<0);
+  assert.equal(first.requestId,requestId);
+  assert.deepEqual((await (await submit()).json()).receipt,first);
+  assert.equal(rows.get("room").players.a.cash,9990000+first.paid);
+ }finally{Date.now=realNow}
+}
