@@ -52,3 +52,30 @@ const b=rows.get("room").players.b;
 assert.ok(b.out&&b.cash===0&&b.flights[0].paid===0);
 assert.equal(rows.get("room").players.a.cash,a.cash);
 console.log("flight OK",f.factor,a.cash,b.cash);
+
+// Replay the shipped interpolator with delayed, reordered and repeated snapshots.
+import {readFileSync} from "node:fs";
+import {runInNewContext} from "node:vm";
+const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+const {flightSample,flightDisplay}=runInNewContext(html.slice(html.indexOf("function flightSample("),html.indexOf("function catSync("))+";({flightSample,flightDisplay})");
+const mult=t=>Math.floor(100*Math.exp(t/8500));
+assert.equal(mult(2450),133);assert.equal(mult(3050),143);
+let samples=0;
+for(const end of [1,2450,18000,59000])for(const delay of [0,600,2000,7200]){
+ const final=mult(end),snap=at=>({at,start:0,id:"A",seq:1,confirmed:mult(at),recent:[]});
+ let cursor=flightSample(null,snap(0),0),shown=100;
+ const frames=[];
+ for(let at=800;at<end;at+=800)frames.push([at+(at%2400?delay:0),snap(at)]);
+ const terminal={id:"B",seq:2,previous:"A",start:end+12000,at:end,confirmed:100,recent:[final]};
+ frames.push([end+delay,terminal],[end+delay+100,snap(end-1)]);
+ frames.sort((a,b)=>a[0]-b[0]);
+ for(let t=0;t<end+delay+500;t+=16){
+  while(frames.length&&frames[0][0]<=t)cursor=flightSample(cursor,frames.shift()[1],t);
+  const v=flightDisplay(cursor,t).factor;
+  assert.ok(v>=shown&&v<=final&&v<=(cursor.result||cursor.confirmed));
+  samples++;shown=v;
+ }
+ assert.equal(shown,final);
+ assert.equal(flightDisplay(flightSample(null,terminal,0),0).factor,final);
+}
+console.log("16 flight timelines, no overshoot or reversal:",samples);
