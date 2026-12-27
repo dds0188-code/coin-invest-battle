@@ -294,16 +294,22 @@ const concurrent=await Promise.all([spin("bet",{id:nextTable.wheel.id,pick:"0",s
 assert.equal(concurrent.filter(x=>x.ok).length,1);assert.equal(player().cash,0);
 console.log("PASS shop, 46 payout maps, reservation, viewer privacy, concurrent purchases and stakes, idle restart and exactly-once settlement");
 
-import {reelRate} from "../src/index.ts";
+import {reelTenths,reelFace} from "../src/index.ts";
 {
- let paid=0,jackpots=0,pairs=0;
+ const weights=Array(8).fill(0);
+ for(let i=0;i<100;i++)weights[reelFace(i)]++;
+ assert.deepEqual(weights,[14,13,13,12,12,12,12,12]);
+ let paid=0,jackpots=0,pairs=0,wins=0,refund=0,big=0;
  for(let a=0;a<8;a++)for(let b=0;b<8;b++)for(let c=0;c<8;c++){
-  const rate=reelRate([a,b,c]);paid+=rate;
-  if(rate===100)jackpots++;if(rate===2)pairs++;
+  const rate=reelTenths([a,b,c]),n=weights[a]*weights[b]*weights[c];paid+=rate*n;
+  if(rate===1500)jackpots+=n;if(rate===11)pairs+=n;
+  if(rate>10)wins+=n;if(rate===10)refund+=n;if(rate>=100)big+=n;
  }
- assert.deepEqual([paid,jackpots,pairs],[496,1,168]);
+ assert.deepEqual([paid,jackpots,pairs,wins,refund,big],[9851546,2744,328866,355012,10368,10594]);
+ assert.equal(reelTenths([3,5,4]),20);assert.equal(reelTenths([6,7,5]),10);
+ assert.equal(reelTenths([0,0,1])*101/10,111.1);
  rows.clear();worker=new GameRoom({storage},{});
- const request=(seq,stake=100)=>({action:"play",seq,stake,request:crypto.randomUUID(),attempt:0});
+ const request=(seq,stake=100)=>({action:"play",rules:2,seq,stake,request:crypto.randomUUID(),attempt:0});
  const play=x=>call("a","reels",x);
  await call("a","create",{code:"ABCDEF",settings:{duration:1800}});
  assert.equal((await play(request(1))).status,403);
@@ -314,7 +320,7 @@ import {reelRate} from "../src/index.ts";
  assert.deepEqual(answers.map(r=>r.status),[200,200,409]);
  const receipt=player().reels[0];
  assert.equal(player().cash,9990000+receipt.paid);
- assert.equal(receipt.paid,10000*reelRate(receipt.symbols));
+ assert.equal(receipt.paid,1000*reelTenths(receipt.symbols));
  worker=new GameRoom({storage},{});
  assert.deepEqual((await (await play(first)).json()).log,[receipt]);
  assert.deepEqual((await (await call("b","reels",{action:"history"})).json()).log,[]);
@@ -330,5 +336,5 @@ import {reelRate} from "../src/index.ts";
  assert.deepEqual(calls.map(x=>x.ok),[true,false]);
  assert.equal(player().cash,0);
  assert.equal(player().reels[0].seq,22);
- console.log("PASS reels 512 outcomes, 496 units returned, retry, history cutoff, account isolation, reservation and shared cash");
+ console.log("PASS reels 512 outcomes, 98.51546% RTP, retry, history cutoff, account isolation, reservation and shared cash");
 }

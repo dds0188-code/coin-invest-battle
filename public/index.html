@@ -774,6 +774,28 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 #mintMix #mintSound[aria-pressed=true]{color:#ffda95;border-color:#c69359;background:#462535}
 #mintMix #mintVolume{flex:1;min-width:48px;max-width:160px;padding:0;accent-color:#ffc57b;background:none;height:36px;cursor:pointer}
 #mintPercent{min-width:40px;text-align:right}
+#mintStage .mintMarquee{position:relative;line-height:1.4;white-space:nowrap;letter-spacing:.055em;background:#370f20;box-shadow:inset 0 0 0 1px #d9934f}
+#mintStage .mintMarquee:before,#mintStage .mintMarquee:after{content:"";position:absolute;top:0;bottom:0;width:17%;background:radial-gradient(circle,#ffeab1 2px,#e59c3d 3px,transparent 4px) center/15px 100%;opacity:.65}
+#mintStage .mintMarquee:before{left:3%}#mintStage .mintMarquee:after{right:3%}
+#mintStage[data-scene=win] .mintMeter{border-color:#8ef6cd;color:#99ffdf}
+#mintStage:is([data-scene=big],[data-scene=jackpot]){border-color:#ffdf83;box-shadow:inset 0 0 0 4px #954825,inset 0 0 32px #ffc53791,0 0 20px #f7ae3340;background:radial-gradient(ellipse at 50% 12%,#ce6527,#801c30 47%,#421221)}
+#mintStage:is([data-scene=big],[data-scene=jackpot]) .mintMarquee{color:#fffad4;background:#692c13;text-shadow:0 0 7px #ffbd3a}
+#mintStage:is([data-scene=big],[data-scene=jackpot]) .mintMeter{color:#33141b;background:linear-gradient(110deg,#ffc058,#fff9b3,#f6af48);border-color:#fff0a8}
+#mintStage[data-scene=jackpot] .mintCrown{color:#fffce7;text-shadow:0 2px #e99635,0 5px #89322c,0 0 22px #ffef6e}
+#mintStage .mintWindow.latched{box-shadow:0 0 0 2px #ffda89}
+#mintShower{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#mintShower i{position:absolute;top:-14%;width:4.2%;aspect-ratio:1;border-radius:50%;background:linear-gradient(135deg,#fffacf,#f5b32a 60%,#a6540a);border:2px solid #ffe488;box-shadow:0 2px 0 #8c4810,0 0 6px #ffdb6e}
+#mintStage :is(.mintCrown,.mintHousing,.mintMeter){position:relative}
+@media(prefers-reduced-motion:no-preference){
+ #mintStage:is([data-scene=roll],[data-scene=big],[data-scene=jackpot]) .mintMarquee:before,#mintStage:is([data-scene=roll],[data-scene=big],[data-scene=jackpot]) .mintMarquee:after{animation:mintTrail .68s linear 10}
+ #mintStage .mintWindow.latched:after{animation:mintLatch .26s ease-out}
+ #mintStage[data-scene=jackpot] .mintWindows{animation:mintGlow .72s ease-in-out 4 alternate}
+ #mintShower i{animation:mintScatter var(--travel) var(--delay) ease-in both}
+}
+@keyframes mintTrail{to{background-position:calc(50% + 15px) center;opacity:1}}
+@keyframes mintLatch{from{background-color:#ffedb590}to{background-color:transparent}}
+@keyframes mintGlow{to{box-shadow:0 0 24px #ffe173,0 0 6px #fff9ce}}
+@keyframes mintScatter{0%{transform:translateY(0) rotateY(0deg)}55%{transform:translateY(1200%) translateX(var(--drift)) rotateY(390deg)}100%{transform:translateY(3200%) rotateY(840deg);opacity:0}}
 </style></head><body><main class="wrap">
 <header class="top"><div class="brand">COIN<span>⚡</span>BATTLE <small class="muted">가상 투자 리그</small></div><div id="userbar" class="row hidden"><span id="who" class="pill"></span><button id="noticeOpen" aria-haspopup="dialog" aria-controls="noticeBoard">공지사항</button><button id="patchOpen" aria-haspopup="dialog" aria-controls="releaseNotes">패치노트</button><button id="logout">로그아웃</button></div></header>
 <dialog class="bulletins" id="noticeBoard" aria-labelledby="noticeTitle">
@@ -1131,9 +1153,9 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <div class="mintTop"><div><small>ARCADE　/　01</small><h2 id="mintTitle">코인 민트 777</h2></div><form method="dialog"><button>자산으로 ×</button></form></div>
 <div id="mintMix"><button type="button" id="mintSound" aria-pressed="false">효과음 꺼짐</button><label for="mintVolume">음량</label><input type="range" min="0" max="100" step="1" id="mintVolume" value="40"><output id="mintPercent" for="mintVolume">40%</output></div>
 <div class="mintGrid"><section>
-<div class="mintCase">
+<div class="mintCase" id="mintStage"><div id="mintShower" aria-hidden="true"></div>
 <div class="mintCrown"><i>✦</i> 7 7 7 <i>✦</i></div>
-<div class="mintMarquee">J A C K P O T　·　100 ×</div>
+<div class="mintMarquee" id="mintBanner">J A C K P O T　·　150 ×</div>
 <div class="mintHousing"><div class="mintWindows" id="mintWindows" aria-hidden="true"></div>
 <button id="mintArm" aria-label="레버 당기기 · 1회 참가" disabled><i></i></button></div>
 <div class="mintMeter" id="mintMeter" role="status">기록 확인 중</div>
@@ -1149,7 +1171,7 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <small>레버 또는 스핀을 누르면 즉시 참가합니다. 100원~1조 원 · 전액 손실 가능. 가상 자산 전용이며 구매·환전·출금은 불가능합니다.</small>
 <details open><summary>확률 · 원금 포함 지급표</summary>
 <div id="mintRates"></div>
-<small>각 릴은 8종 중 하나를 독립적으로 추첨합니다. 세 칸 일치 각 1/512, 두 칸만 일치 168/512, 모두 다름 336/512. 평균 지급률 96.875% · 평균 순손익 −3.125%. 화면을 닫아도 서버가 접수한 판은 정산됩니다.</small></details>
+<small>각 릴은 독립 추첨합니다. 7은 14%, 왕관·다이아는 각각 13%, 나머지 5종은 각각 12%입니다. 서로 다른 세 심볼 조합은 순서 무관이며 중복 지급은 없습니다. 두 칸 당첨은 참가액의 1.1배(0.1원 단위)입니다. 순이익 35.5012% · 원금 반환 1.0368% · 전액 손실 63.462%. 평균 지급률 98.51546% · 평균 순손익 −1.48454%. 화면을 닫아도 서버가 접수한 판은 정산됩니다.</small></details>
 </section></div>
 <details><summary>내 정산 기록 · 최근 20판 (KST)</summary><div id="mintLog"></div></details>
 </dialog>
@@ -3077,10 +3099,10 @@ function mintSet(d){
  mintData=d;mintBusy=false;mintForm();
  $("mintCash").textContent=money(d.available);
  const last=d.log[0];
- $("mintMeter").textContent=last?(last.symbols.every(i=>i===0)?"777 잭팟":last.symbols.map(i=>mintLabels[i]).join(" · "))+"　"+last.paid/last.stake+"×":"첫 스핀을 준비하세요";
+ $("mintMeter").textContent=last?(last.symbols.every(i=>i===0)?"777 잭팟":last.symbols.map(i=>mintLabels[i]).join(" · "))+"　"+(Math.round(last.paid*10/last.stake)/10)+"×":"첫 스핀을 준비하세요";
  $("mintPay").textContent=last?money(last.paid):"—";
  $("mintNet").textContent=last?signedMoney(last.paid-last.stake):"—";
- $("mintNet").style.color=!last?"":last.paid>last.stake?"#7be7ce":"#ff95a3";
+ $("mintNet").style.color=!last?"":last.paid===last.stake?"#f2dab7":last.paid>last.stake?"#7be7ce":"#ff95a3";
  $("mintLog").innerHTML=d.log.map(x=>'<div><b>#'+x.seq+'　'+x.symbols.map(i=>mintLabels[i]).join(" · ")+'</b>　'+kstBar(x.at)+'<br>참가 '+money(x.stake)+' · 지급 '+money(x.paid)+' · 순손익 '+signedMoney(x.paid-x.stake)+'</div>').join("")||"아직 정산 기록이 없습니다.";
 }
 // Private, local-only cabinet sound. No playback or context allocation until enabled.
@@ -3118,7 +3140,7 @@ const mintSound=(()=>{
  // Damped impacts, short filtered ratchet noise and inharmonic coin resonances.
  function sample(kind){
   if(cache.has(kind))return cache.get(kind);
-  const hz=24000,length=kind==="motor"?2.04:kind==="jackpot"?1.12:kind==="win"?.49:.19;
+  const hz=24000,length=({motor:6.21,jackpot:2.65,big:1.49,win:.55,lever:.47,stop:.39})[kind]||.31;
   const buf=ctx.createBuffer(1,Math.ceil(length*hz),hz),out=buf.getChannelData(0);
   function hit(at,frequency,decay,strength,noise){
    let smooth=0;
@@ -3129,18 +3151,40 @@ const mintSound=(()=>{
    }
   }
   if(kind==="motor"){
+   // One ratchet tooth per visual symbol, using the same displacement curve.
    for(let i=0;i<3;i++){
-    const duration=1.35+i*.34;
-    for(let t=.02+i*.012;t<duration-.035;t+=.038+.115*(t/duration)**4)
-     hit(t,285+43*i,.011,.085,1.65);
+    const end=mintTimes[i]/1000;
+    let phase=0,low=0,prev=0;
+    for(let j=0;j<end*hz;j++){
+     const t=j/hz,v=mintSpeed(t/end),x=mintDistance(t/end)*mintTurns[i];
+     phase+=(76+11*i+v*63)/hz;
+     low+=.14*(Math.random()*2-1-low);
+     out[j]+=(.042*Math.sin(phase*2*Math.PI)+low*.22+.013*Math.sin(phase*12.57))*v;
+     if(Math.floor(x)>prev&&x<mintTurns[i]-.5){
+      prev=Math.floor(x);hit(t,310+i*84,.016,.15,1.32);hit(t+.008,990+i*150,.008,.062,.63);
+     }
+    }
    }
-  }else if(kind==="lever"){hit(0,157,.033,.59,1.1);hit(.061,483,.016,.34,1.25)}
-  else if(kind==="stop"){hit(0,112,.035,.54,.9);hit(.018,752,.022,.22,1.15)}
-  else if(kind==="jackpot"||kind==="win"){
-   const coins=kind==="jackpot"?[0,.044,.112,.186,.219,.32,.383,.412,.546,.652,.719]:[0,.087,.151];
-   coins.forEach((t,i)=>{hit(t,1480+(i*433)%944,.054,.25,.22);hit(t+.004,3221+(i*293)%661,.035,.11,.08)});
-   if(kind==="jackpot")hit(.006,955,.155,.27,.06);
-  }else hit(0,189,.029,.31,.28);
+  }else if(kind==="lever"){
+   hit(0,93,.057,.62,.46);hit(.013,813,.021,.3,1.5);
+   for(let n=0;n<5;n++)hit(.036+n*.019,405+n*65,.013,.17,1.16);
+   hit(.145,129,.052,.7,.63);hit(.16,1510,.033,.22,.74);
+  }else if(kind==="stop"){
+   hit(0,96,.062,.75,.59);hit(.004,589,.023,.46,1.3);hit(.026,1712,.038,.22,.38);hit(.06,236,.018,.23,.58);
+  }else if(["jackpot","big","win"].includes(kind)){
+   const jackpot=kind==="jackpot",count=jackpot?46:kind==="big"?20:4;
+   if(kind!=="win"){
+    for(const t of jackpot?[0,.38,1.15]:[0]){
+     hit(t,871,.27,.42,.04);hit(t,2046,.195,.22,.065);hit(t,3471,.125,.16,.12);
+     hit(t+.019,122,.07,.39,.39);
+    }
+   }
+   for(let i=0;i<count;i++){
+    const t=.075+i*.044+(i*17%23)*.0016,metal=1520+(i*433)%1144;
+    hit(t,metal,.043,.235,.21);hit(t+.006,metal*2.19,.025,.13,.14);
+    if(i%4===0)hit(t+.026,385,.021,.21,1.35);
+   }
+  }else{hit(0,153,.044,.29,.38);hit(.08,84,.037,.25,.16)}
   for(let i=0;i<out.length;i++)out[i]=Math.tanh(out[i])*Math.min(1,(out.length-i)/160);
   cache.set(kind,buf);return buf;
  }
@@ -3172,33 +3216,65 @@ const mintSound=(()=>{
   if(enabled)unlock();else stop(true);
  };
  level.onchange=()=>{if(!mintBusy)play("stop")};
- return {open,stop,unlock,play,result:f=>play(f.symbols.every(i=>i===0)?"jackpot":f.paid?"win":"loss",1,.09)};
+ return {open,stop,unlock,play,result:f=>play(mintTier(f),1,.09)};
 })();
+const mintTimes=[3500,4800,6200],mintTurns=[32,40,56];
+function mintSpeed(t){return Math.max(0,Math.min(1,t/.14,(1-t)/.36))}
+function mintDistance(t){
+ // Integral of the trapezoidal velocity, normalized to one full journey.
+ return (t<.14?t*t/.28:t<.64?t-.07:.75-(1-t)**2/.72)/.75;
+}
+function mintTier(f){
+ if(f.paid<f.stake)return "loss";
+ if(f.paid===f.stake)return "refund";
+ return f.symbols.every(i=>i===0)&&f.paid===150*f.stake?"jackpot":f.paid>=10*f.stake?"big":"win";
+}
+function mintScene(scene="idle"){
+ const stage=$("mintStage"),shower=$("mintShower");
+ stage.dataset.scene=scene;shower.textContent="";
+ $("mintBanner").textContent=({idle:"JACKPOT　·　150 ×",roll:"●　●　●",loss:"스핀 종료",refund:"원금 반환",win:"WIN　·　당첨",big:"BIG WIN　·　대형 당첨",jackpot:"★　777 JACKPOT　★"})[scene];
+ if((scene==="big"||scene==="jackpot")&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+  for(let i=0;i<(scene==="big"?18:42);i++){
+   const coin=document.createElement("i");
+   coin.style.cssText="left:"+(i*37%96)+"%;--drift:"+(i%2?135:-135)+"%;--delay:"+(i*41)+"ms;--travel:"+(1090+i*53%720)+"ms";
+   coin.onanimationend=()=>coin.remove();shower.append(coin);
+  }
+ }
+}
 function mintRoll(d,animate){
  const last=d.log[0],faces=last?.symbols||[3,1,2],prev=mintData?.log[0]?.symbols||[3,1,2];
  const motion=animate&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches;
- const steps=faces.map((v,i)=>motion?16+8*i+(v-prev[i]+8)%8:0);
  const box=$("mintWindows");
- box.innerHTML=faces.map((v,i)=>'<div class="mintWindow"><div class="mintBand">'+Array.from({length:steps[i]+1},(_,j)=>mintIcon((v-j+40)%8)).join("")+'</div></div>').join("");
- if(!motion){mintSet(d);if(animate)mintSound.result(last);return}
- mintSound.play("motor");
+ // Recycle a single eight-symbol strip, with one extra cell for the prior face.
+ box.innerHTML=faces.map((v,i)=>'<div class="mintWindow"><div class="mintBand">'+Array.from({length:motion?10:1},(_,j)=>mintIcon(j===9?prev[i]:(v-j+8)%8)).join("")+'</div></div>').join("");
+ function finish(){
+  mintSet(d);
+  if(animate){mintScene(mintTier(last));mintSound.result(last)}
+ }
+ if(!motion){finish();return}
+ mintScene("roll");mintSound.play("motor");
  let stopped=0;
  const bands=[...box.querySelectorAll(".mintBand")],start=performance.now();
  $("mintMeter").textContent="회전 중";
  function draw(now){
   const elapsed=Math.max(0,now-start);
   bands.forEach((band,i)=>{
-   const t=Math.min(1,elapsed/(1350+340*i));
-   if(t===1&&stopped===i){mintSound.play("stop",.94+.06*i);stopped++}
-   const remain=(1-t)**3*(1+3*t);
-   band.style.transform="translate3d(0,"+(-100*steps[i]*remain)+"%,0)";
+   if(i<stopped)return;
+   const t=Math.min(1,elapsed/mintTimes[i]),left=mintTurns[i]*(1-mintDistance(t));
+   const y=left>mintTurns[i]-1?left-mintTurns[i]+9:left%8;
+   band.style.transform="translate3d(0,"+(-100*y)+"%,0)";
+   if(t===1){
+    band.parentElement.classList.add("latched");mintSound.play("stop",.92+.08*i);stopped++;
+    if(stopped<3)$("mintBanner").textContent=stopped===1?"◆　●　●":"◆　◆　●";
+   }
   });
-  if(elapsed<2030)mintFrame=requestAnimationFrame(draw);
-  else{mintFrame=0;bands.forEach(b=>b.replaceChildren(b.firstElementChild));mintSet(d);mintSound.result(last)}
+  if(stopped<3)mintFrame=requestAnimationFrame(draw);
+  else{mintFrame=0;bands.forEach(b=>b.replaceChildren(b.firstElementChild));finish()}
  }
  draw(start);
 }
 function mintStop(){
+ mintScene();
  mintSound.stop(true);
  ++mintEpoch;cancelAnimationFrame(mintFrame);mintFrame=0;mintData=null;mintBusy=false;mintDrag=null;mintHits=[];
  $("mintArm").classList.remove("pulled");
@@ -3218,13 +3294,13 @@ async function mintLoad(note=""){
 async function mintPlayOnce(){
  if(mintBusy||!mintData||$("mintPlay").disabled||!$("mintCab").open||document.hidden||roomCode!=="PUBLIC")return;
  const generation=++mintEpoch,request=crypto.randomUUID(),{seq,attempt}=mintData;
- mintBusy=true;mintForm();
+ mintBusy=true;mintForm();mintScene();
  $("mintArm").classList.add("pulled");setTimeout(()=>$("mintArm").classList.remove("pulled"),210);
  $("mintMsg").textContent="서버 정산 확인 중…";$("mintMeter").textContent="접수 중";
  $("mintPay").textContent=$("mintNet").textContent="—";
  const wait=setTimeout(()=>{if(generation===mintEpoch){$("mintMsg").textContent="응답 지연 · 내역을 조회할 수 있습니다.";$("mintRetry").hidden=false}},5000);
  try{
-  const response=api("/rooms/PUBLIC/reels","POST",{action:"play",request,seq,attempt,stake:mintAmount()});
+  const response=api("/rooms/PUBLIC/reels","POST",{action:"play",rules:2,request,seq,attempt,stake:mintAmount()});
   mintSound.stop();mintSound.unlock();mintSound.play("lever");
   const d=await response;
   if(generation!==mintEpoch)return;
@@ -3253,7 +3329,11 @@ function mintTap(){
  const now=performance.now();mintHits=mintHits.filter(t=>now-t<=3000);mintHits.push(now);
  if(mintHits.length!==5)return;
  mintStop();
- $("mintRates").innerHTML=[100,20,10,8,7,6,5,4,2,0].map((x,i)=>'<div>'+(i===0?"777":i<8?mintLabels[i]+" 3개":i===8?"두 칸 일치":"모두 다름")+'<b>'+x+'×</b></div>').join("");
+ $("mintRates").innerHTML=[150,30,20,12,10,8,6,5,1.1,2,1,0].map((x,i)=>{
+  const label=i===0?"777":i<8?mintLabels[i]+" 3개":["두 칸만 일치","비트·별·번개","번개·달·잎","그 외"][i-8];
+  const chance=[.2744,.2197,.2197,.1728,.1728,.1728,.1728,.1728,32.8866,1.0368,1.0368,63.462][i];
+  return '<div><span>'+label+'<br><small>'+chance+'%</small></span><b>'+x+'×</b></div>';
+ }).join("");
  for(const id of ["mintLog","mintCash","mintMsg","mintPay","mintNet","mintWindows"])$(id).textContent="";
  $("mintStake").value="10000";$("mintCab").showModal();mintSound.open();$("mintCab").scrollTop=0;mintLoad();
 }

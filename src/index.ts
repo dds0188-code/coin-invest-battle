@@ -23,8 +23,26 @@ function drawPocket(){
 }
 function pendingSpin(room:Room,p:Player){return room.spin?.result==null&&room.spin?.bets.some(b=>b.uid===p.userId)}
 type ReelReceipt={seq:number;request:string;at:number;stake:number;symbols:number[];paid:number};
-export function reelRate([a,b,c]:number[]){
- return a===b&&b===c?[100,20,10,8,7,6,5,4][a]:a===b||a===c||b===c?2:0;
+// Independent uniform tickets 0..99. Reject the incomplete tail before reduction.
+export function reelFace(ticket:number){
+ return ticket<14?0:ticket<27?1:ticket<40?2:3+Math.floor((ticket-40)/12);
+}
+function rollReels(){
+ const symbols:number[]=[],bytes=new Uint8Array(8);
+ while(symbols.length<3){
+  crypto.getRandomValues(bytes);
+  for(const v of bytes){
+   if(v<200)symbols.push(reelFace(v%100));
+   if(symbols.length===3)break;
+  }
+ }
+ return symbols;
+}
+export function reelTenths([a,b,c]:number[]){
+ if(a===b&&b===c)return [1500,300,200,120,100,80,60,50][a];
+ if(a===b||a===c||b===c)return 11;
+ const group=(1<<a)|(1<<b)|(1<<c);
+ return group===56?20:group===224?10:0;
 }
 type Player = {reels?:ReelReceipt[];styles?:StyleBag;spins?:SpinLog[]; flightCarry?:number;flights?:Flight[]; spotResults?:Results; contractResults?:Results; entries?:{at:number;symbol:string;side:string;price:number;quantity:number;margin:number;fee:number}[]; lastChat?:number; fundingLog?:{at:number;symbol:string;side:string;amount:number;rate:number}[]; buyFees?:Record<string,number>; adjustment?:number; publicPolicy?:number; lastWave?:string; out?:boolean; periods?:{day:number;week:number;daily:number;weekly:number}; retries?:number; lastFill?:number; admitted?:number; nextAt?:number;lastAt?:number;newsId?:string;target?:string;holdUntil?:number; lastBuys?:Record<string,number>;quick?:number; seed?:number;floor?:number;futuresCount?:number; fees?:number;liquidations?:number;requests?:string[]; positions?:Position[];settlements?:{entry?:number;entryFee?:number;funding?:number;orderId?:string;released?:number;credit?:number;cost?:number;left?:number;quantity?:number;price?:number;levels?:number;symbol:string;side:string;profit:number;reason:string;at:number}[]; userId:string; username:string; cash:number; holdings:Record<string,number>; avgCost?:Record<string,number>; realizedPnl?:number; joinedAt:number; trades:number };
 type LimitOrder = Stops & { automatic?:boolean; id:string; userId:string; symbol:string; side:"buy"|"sell"; price:number; quantity:number; remaining:number; createdAt:number };
@@ -2046,9 +2064,9 @@ export class GameRoom {
     // The monotonic account sequence outlives the bounded receipt list and bankruptcy.
     if(body.seq!==seq||body.attempt!==(p.retries||0)||!Number.isSafeInteger(seq)||p.out)return fail("계좌가 변경됐습니다. 내역을 확인하세요.",409);
     if(!Number.isSafeInteger(stake)||stake<100||stake>1e12||stake>budget||!Number.isFinite(budget))return fail("주문 가능 잔액과 참가액을 확인하세요.");
-    const symbols=Array.from(crypto.getRandomValues(new Uint8Array(3)),v=>v&7);
-    const paid=stake*reelRate(symbols);
-    if(!flightTransfer(p,BigInt(paid-stake)*100n))return fail("잔액 범위 오류");
+    if(body.rules!==2)return fail("지급표가 변경됐습니다. 새로고침해 주세요.",409);
+    const symbols=rollReels(),tenths=stake*reelTenths(symbols),paid=tenths/10;
+    if(!flightTransfer(p,BigInt(tenths-stake*10)*10n))return fail("잔액 범위 오류");
     p.reels=[{seq,request,at:received,stake,symbols,paid},...log].slice(0,20);
     await this.persist(room);
     return snapshot();
