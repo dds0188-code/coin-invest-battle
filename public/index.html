@@ -769,6 +769,11 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 #game #views [data-page=assets]{touch-action:manipulation}
 @media(max-width:720px){#mintCab{width:100%;max-height:100dvh;border-radius:14px;scrollbar-gutter:auto}.mintGrid{grid-template-columns:1fr;gap:0;margin:9px 0}.mintCase{width:min(100%,410px);margin:auto}.mintPair{padding:9px 0}.mintMarquee{margin:7px 4px}.mintMeter{margin-top:9px}#mintCab .mintBalance{margin-bottom:6px}}
 @media(prefers-reduced-motion:reduce){#mintArm i{transition:none!important}}
+#mintMix{display:flex;align-items:center;gap:10px;margin-top:10px;padding:4px 0;color:#f6dcb6}
+#mintMix #mintSound{min-width:92px;padding:6px 10px;font-size:13px;touch-action:manipulation}
+#mintMix #mintSound[aria-pressed=true]{color:#ffda95;border-color:#c69359;background:#462535}
+#mintMix #mintVolume{flex:1;min-width:48px;max-width:160px;padding:0;accent-color:#ffc57b;background:none;height:36px;cursor:pointer}
+#mintPercent{min-width:40px;text-align:right}
 </style></head><body><main class="wrap">
 <header class="top"><div class="brand">COIN<span>⚡</span>BATTLE <small class="muted">가상 투자 리그</small></div><div id="userbar" class="row hidden"><span id="who" class="pill"></span><button id="noticeOpen" aria-haspopup="dialog" aria-controls="noticeBoard">공지사항</button><button id="patchOpen" aria-haspopup="dialog" aria-controls="releaseNotes">패치노트</button><button id="logout">로그아웃</button></div></header>
 <dialog class="bulletins" id="noticeBoard" aria-labelledby="noticeTitle">
@@ -1124,6 +1129,7 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 </dialog>
 <dialog id="mintCab" aria-labelledby="mintTitle">
 <div class="mintTop"><div><small>ARCADE　/　01</small><h2 id="mintTitle">코인 민트 777</h2></div><form method="dialog"><button>자산으로 ×</button></form></div>
+<div id="mintMix"><button type="button" id="mintSound" aria-pressed="false">효과음 꺼짐</button><label for="mintVolume">음량</label><input type="range" min="0" max="100" step="1" id="mintVolume" value="40"><output id="mintPercent" for="mintVolume">40%</output></div>
 <div class="mintGrid"><section>
 <div class="mintCase">
 <div class="mintCrown"><i>✦</i> 7 7 7 <i>✦</i></div>
@@ -3077,28 +3083,123 @@ function mintSet(d){
  $("mintNet").style.color=!last?"":last.paid>last.stake?"#7be7ce":"#ff95a3";
  $("mintLog").innerHTML=d.log.map(x=>'<div><b>#'+x.seq+'　'+x.symbols.map(i=>mintLabels[i]).join(" · ")+'</b>　'+kstBar(x.at)+'<br>참가 '+money(x.stake)+' · 지급 '+money(x.paid)+' · 순손익 '+signedMoney(x.paid-x.stake)+'</div>').join("")||"아직 정산 기록이 없습니다.";
 }
+// Private, local-only cabinet sound. No playback or context allocation until enabled.
+const mintSound=(()=>{
+ const toggle=$("mintSound"),level=$("mintVolume"),label=$("mintPercent");
+ let ctx,bus,enabled=false,volume=40,key="";
+ const cache=new Map(),playing=new Set();
+ function sync(save){
+  toggle.textContent=enabled?"효과음 켜짐":"효과음 꺼짐";
+  toggle.setAttribute("aria-pressed",String(enabled));
+  level.value=String(volume);label.textContent=volume+"%";
+  if(bus)bus.gain.value=enabled?volume/100:0;
+  if(save)try{localStorage.setItem(key,JSON.stringify({enabled,volume}))}catch{}
+ }
+ function stop(close=false){
+  for(const s of playing){s.onended=null;try{s.stop();s.disconnect()}catch{}}
+  playing.clear();
+  if(close&&ctx){
+   try{bus.disconnect();ctx.close().catch(()=>{})}catch{}
+   ctx=bus=null;cache.clear();
+  }
+ }
+ function unlock(){
+  if(!enabled||!$("mintCab").open||document.hidden)return;
+  try{
+   if(!ctx){
+    const Audio=window.AudioContext||window.webkitAudioContext;
+    ctx=new Audio({latencyHint:"interactive"});bus=ctx.createGain();bus.connect(ctx.destination);bus.gain.value=volume/100;
+    const silent=ctx.createBufferSource();silent.buffer=ctx.createBuffer(1,1,ctx.sampleRate);
+    silent.connect(bus);silent.onended=()=>silent.disconnect();silent.start();
+   }
+   if(ctx.state!=="running")ctx.resume().catch(()=>{});
+  }catch{stop(true);enabled=false;sync(false);toggle.textContent="효과음 사용 불가"}
+ }
+ // Damped impacts, short filtered ratchet noise and inharmonic coin resonances.
+ function sample(kind){
+  if(cache.has(kind))return cache.get(kind);
+  const hz=24000,length=kind==="motor"?2.04:kind==="jackpot"?1.12:kind==="win"?.49:.19;
+  const buf=ctx.createBuffer(1,Math.ceil(length*hz),hz),out=buf.getChannelData(0);
+  function hit(at,frequency,decay,strength,noise){
+   let smooth=0;
+   for(let i=0,j=Math.round(at*hz);j<out.length&&i<decay*7*hz;i++,j++){
+    const t=i/hz,phase=2*Math.PI*frequency*t;
+    smooth+=.52*(Math.random()*2-1-smooth);
+    out[j]+=strength*Math.min(1,t*1200)*Math.exp(-t/decay)*(.65*Math.sin(phase)+.24*Math.sin(phase*2.71)+noise*smooth);
+   }
+  }
+  if(kind==="motor"){
+   for(let i=0;i<3;i++){
+    const duration=1.35+i*.34;
+    for(let t=.02+i*.012;t<duration-.035;t+=.038+.115*(t/duration)**4)
+     hit(t,285+43*i,.011,.085,1.65);
+   }
+  }else if(kind==="lever"){hit(0,157,.033,.59,1.1);hit(.061,483,.016,.34,1.25)}
+  else if(kind==="stop"){hit(0,112,.035,.54,.9);hit(.018,752,.022,.22,1.15)}
+  else if(kind==="jackpot"||kind==="win"){
+   const coins=kind==="jackpot"?[0,.044,.112,.186,.219,.32,.383,.412,.546,.652,.719]:[0,.087,.151];
+   coins.forEach((t,i)=>{hit(t,1480+(i*433)%944,.054,.25,.22);hit(t+.004,3221+(i*293)%661,.035,.11,.08)});
+   if(kind==="jackpot")hit(.006,955,.155,.27,.06);
+  }else hit(0,189,.029,.31,.28);
+  for(let i=0;i<out.length;i++)out[i]=Math.tanh(out[i])*Math.min(1,(out.length-i)/160);
+  cache.set(kind,buf);return buf;
+ }
+ function play(kind,rate=1,delay=0){
+  if(!enabled||!volume||!ctx||document.hidden||!$("mintCab").open)return;
+  try{
+   const s=ctx.createBufferSource();s.buffer=sample(kind);s.playbackRate.value=rate;
+   s.connect(bus);s.onended=()=>{playing.delete(s);s.disconnect()};
+   s.start(ctx.currentTime+delay);playing.add(s);
+  }catch{stop(true)}
+ }
+ function open(){
+  key="mintSound:1:"+user.id;enabled=false;volume=40;
+  try{
+   const pref=JSON.parse(localStorage.getItem(key));
+   enabled=pref?.enabled===true;
+   if(Number.isInteger(pref?.volume)&&pref.volume>=0&&pref.volume<=100)volume=pref.volume;
+  }catch{}
+  sync(false);unlock();
+ }
+ toggle.onclick=()=>{
+  enabled=!enabled;
+  if(enabled&&!volume)volume=40;
+  sync(true);
+  if(enabled){unlock();play("lever")}else stop(true);
+ };
+ level.oninput=()=>{
+  volume=Number(level.value);enabled=volume>0;sync(true);
+  if(enabled)unlock();else stop(true);
+ };
+ level.onchange=()=>{if(!mintBusy)play("stop")};
+ return {open,stop,unlock,play,result:f=>play(f.symbols.every(i=>i===0)?"jackpot":f.paid?"win":"loss",1,.09)};
+})();
 function mintRoll(d,animate){
  const last=d.log[0],faces=last?.symbols||[3,1,2],prev=mintData?.log[0]?.symbols||[3,1,2];
  const motion=animate&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches;
  const steps=faces.map((v,i)=>motion?16+8*i+(v-prev[i]+8)%8:0);
  const box=$("mintWindows");
  box.innerHTML=faces.map((v,i)=>'<div class="mintWindow"><div class="mintBand">'+Array.from({length:steps[i]+1},(_,j)=>mintIcon((v-j+40)%8)).join("")+'</div></div>').join("");
- if(!motion){mintSet(d);return}
+ if(!motion){mintSet(d);if(animate)mintSound.result(last);return}
+ mintSound.play("motor");
+ let stopped=0;
  const bands=[...box.querySelectorAll(".mintBand")],start=performance.now();
  $("mintMeter").textContent="회전 중";
  function draw(now){
   const elapsed=Math.max(0,now-start);
   bands.forEach((band,i)=>{
    const t=Math.min(1,elapsed/(1350+340*i));
+   if(t===1&&stopped===i){mintSound.play("stop",.94+.06*i);stopped++}
    const remain=(1-t)**3*(1+3*t);
    band.style.transform="translate3d(0,"+(-100*steps[i]*remain)+"%,0)";
   });
   if(elapsed<2030)mintFrame=requestAnimationFrame(draw);
-  else{mintFrame=0;bands.forEach(b=>b.replaceChildren(b.firstElementChild));mintSet(d)}
+  else{mintFrame=0;bands.forEach(b=>b.replaceChildren(b.firstElementChild));mintSet(d);mintSound.result(last)}
  }
  draw(start);
 }
 function mintStop(){
+ mintSound.stop(true);
  ++mintEpoch;cancelAnimationFrame(mintFrame);mintFrame=0;mintData=null;mintBusy=false;mintDrag=null;mintHits=[];
  $("mintArm").classList.remove("pulled");
 }
@@ -3123,7 +3224,9 @@ async function mintPlayOnce(){
  $("mintPay").textContent=$("mintNet").textContent="—";
  const wait=setTimeout(()=>{if(generation===mintEpoch){$("mintMsg").textContent="응답 지연 · 내역을 조회할 수 있습니다.";$("mintRetry").hidden=false}},5000);
  try{
-  const d=await api("/rooms/PUBLIC/reels","POST",{action:"play",request,seq,attempt,stake:mintAmount()});
+  const response=api("/rooms/PUBLIC/reels","POST",{action:"play",request,seq,attempt,stake:mintAmount()});
+  mintSound.stop();mintSound.unlock();mintSound.play("lever");
+  const d=await response;
   if(generation!==mintEpoch)return;
   $("mintRetry").hidden=true;$("mintMsg").textContent="서버 정산 완료 · 결과 표시 중";
   mintRoll(d,d.log[0]?.request===request);
@@ -3133,7 +3236,7 @@ async function mintPlayOnce(){
 $("mintPlay").onclick=mintPlayOnce;$("mintStake").oninput=mintForm;
 $("mintRetry").onclick=()=>mintLoad();
 $("mintArm").onpointerdown=e=>{
- if(e.isPrimary&&e.button===0&&!mintBusy){mintDragged=false;mintDrag={id:e.pointerId,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId)}
+ if(e.isPrimary&&e.button===0&&!mintBusy){mintSound.unlock();mintDragged=false;mintDrag={id:e.pointerId,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId)}
 };
 $("mintArm").onpointermove=e=>{
  if(mintDrag?.id===e.pointerId&&e.clientY-mintDrag.y>20){mintDragged=true;mintDrag=null;mintPlayOnce()}
@@ -3152,7 +3255,7 @@ function mintTap(){
  mintStop();
  $("mintRates").innerHTML=[100,20,10,8,7,6,5,4,2,0].map((x,i)=>'<div>'+(i===0?"777":i<8?mintLabels[i]+" 3개":i===8?"두 칸 일치":"모두 다름")+'<b>'+x+'×</b></div>').join("");
  for(const id of ["mintLog","mintCash","mintMsg","mintPay","mintNet","mintWindows"])$(id).textContent="";
- $("mintStake").value="10000";$("mintCab").showModal();$("mintCab").scrollTop=0;mintLoad();
+ $("mintStake").value="10000";$("mintCab").showModal();mintSound.open();$("mintCab").scrollTop=0;mintLoad();
 }
 const mintTab=document.querySelector?.('[data-page="assets"]');
 if(mintTab){
