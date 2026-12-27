@@ -293,3 +293,42 @@ viewer=crypto.randomUUID();const round250=await watch("a");
 const concurrent=await Promise.all([spin("bet",{id:nextTable.wheel.id,pick:"0",stake:1e12}),call("a","flight",{id:round250.launch.id,action:"join",viewer,stake:1e12})]);
 assert.equal(concurrent.filter(x=>x.ok).length,1);assert.equal(player().cash,0);
 console.log("PASS shop, 46 payout maps, reservation, viewer privacy, concurrent purchases and stakes, idle restart and exactly-once settlement");
+
+import {reelRate} from "../src/index.ts";
+{
+ let paid=0,jackpots=0,pairs=0;
+ for(let a=0;a<8;a++)for(let b=0;b<8;b++)for(let c=0;c<8;c++){
+  const rate=reelRate([a,b,c]);paid+=rate;
+  if(rate===100)jackpots++;if(rate===2)pairs++;
+ }
+ assert.deepEqual([paid,jackpots,pairs],[496,1,168]);
+ rows.clear();worker=new GameRoom({storage},{});
+ const request=(seq,stake=100)=>({action:"play",seq,stake,request:crypto.randomUUID(),attempt:0});
+ const play=x=>call("a","reels",x);
+ await call("a","create",{code:"ABCDEF",settings:{duration:1800}});
+ assert.equal((await play(request(1))).status,403);
+ rows.clear();await call("a","public",{policy:1});await call("b","public",{policy:1});
+ for(const stake of [0,-1,99,100.1,1e12+1,"100",null])assert.ok(!(await play(request(1,stake))).ok);
+ const first=request(1,10000);
+ const answers=await Promise.all([play(first),play(first),play(request(1))]);
+ assert.deepEqual(answers.map(r=>r.status),[200,200,409]);
+ const receipt=player().reels[0];
+ assert.equal(player().cash,9990000+receipt.paid);
+ assert.equal(receipt.paid,10000*reelRate(receipt.symbols));
+ worker=new GameRoom({storage},{});
+ assert.deepEqual((await (await play(first)).json()).log,[receipt]);
+ assert.deepEqual((await (await call("b","reels",{action:"history"})).json()).log,[]);
+ assert.ok((await call("a","order",{symbol:"BTC",side:"buy",price:1000000,quantity:1})).ok);
+ assert.ok(!(await play(request(2,player().cash))).ok);
+ await call("a","cancel",{orderId:info().orders[0].id});
+ for(let i=2;i<=22;i++)assert.ok((await play(request(i))).ok);
+ assert.equal(player().reels.length,20);
+ assert.equal((await play(first)).status,409);
+ player().cash=1e12;
+ const roomBefore=await watch("a");
+ const calls=await Promise.all([call("a","flight",{viewer,id:roomBefore.launch.id,action:"join",stake:1e12}),play(request(23,1e12))]);
+ assert.deepEqual(calls.map(x=>x.ok),[true,false]);
+ assert.equal(player().cash,0);
+ assert.equal(player().reels[0].seq,22);
+ console.log("PASS reels 512 outcomes, 496 units returned, retry, history cutoff, account isolation, reservation and shared cash");
+}

@@ -22,7 +22,11 @@ function drawPocket(){
  return a[0]%37;
 }
 function pendingSpin(room:Room,p:Player){return room.spin?.result==null&&room.spin?.bets.some(b=>b.uid===p.userId)}
-type Player = {styles?:StyleBag;spins?:SpinLog[]; flightCarry?:number;flights?:Flight[]; spotResults?:Results; contractResults?:Results; entries?:{at:number;symbol:string;side:string;price:number;quantity:number;margin:number;fee:number}[]; lastChat?:number; fundingLog?:{at:number;symbol:string;side:string;amount:number;rate:number}[]; buyFees?:Record<string,number>; adjustment?:number; publicPolicy?:number; lastWave?:string; out?:boolean; periods?:{day:number;week:number;daily:number;weekly:number}; retries?:number; lastFill?:number; admitted?:number; nextAt?:number;lastAt?:number;newsId?:string;target?:string;holdUntil?:number; lastBuys?:Record<string,number>;quick?:number; seed?:number;floor?:number;futuresCount?:number; fees?:number;liquidations?:number;requests?:string[]; positions?:Position[];settlements?:{entry?:number;entryFee?:number;funding?:number;orderId?:string;released?:number;credit?:number;cost?:number;left?:number;quantity?:number;price?:number;levels?:number;symbol:string;side:string;profit:number;reason:string;at:number}[]; userId:string; username:string; cash:number; holdings:Record<string,number>; avgCost?:Record<string,number>; realizedPnl?:number; joinedAt:number; trades:number };
+type ReelReceipt={seq:number;request:string;at:number;stake:number;symbols:number[];paid:number};
+export function reelRate([a,b,c]:number[]){
+ return a===b&&b===c?[100,20,10,8,7,6,5,4][a]:a===b||a===c||b===c?2:0;
+}
+type Player = {reels?:ReelReceipt[];styles?:StyleBag;spins?:SpinLog[]; flightCarry?:number;flights?:Flight[]; spotResults?:Results; contractResults?:Results; entries?:{at:number;symbol:string;side:string;price:number;quantity:number;margin:number;fee:number}[]; lastChat?:number; fundingLog?:{at:number;symbol:string;side:string;amount:number;rate:number}[]; buyFees?:Record<string,number>; adjustment?:number; publicPolicy?:number; lastWave?:string; out?:boolean; periods?:{day:number;week:number;daily:number;weekly:number}; retries?:number; lastFill?:number; admitted?:number; nextAt?:number;lastAt?:number;newsId?:string;target?:string;holdUntil?:number; lastBuys?:Record<string,number>;quick?:number; seed?:number;floor?:number;futuresCount?:number; fees?:number;liquidations?:number;requests?:string[]; positions?:Position[];settlements?:{entry?:number;entryFee?:number;funding?:number;orderId?:string;released?:number;credit?:number;cost?:number;left?:number;quantity?:number;price?:number;levels?:number;symbol:string;side:string;profit:number;reason:string;at:number}[]; userId:string; username:string; cash:number; holdings:Record<string,number>; avgCost?:Record<string,number>; realizedPnl?:number; joinedAt:number; trades:number };
 type LimitOrder = Stops & { automatic?:boolean; id:string; userId:string; symbol:string; side:"buy"|"sell"; price:number; quantity:number; remaining:number; createdAt:number };
 type Fill = { order?:string;fee?:number;basis?:number;entryFee?:number; source?:string; contract?:string; style?:string;impact?:number; id:string; userId:string; username:string; symbol:string; side:"buy"|"sell"; price:number; quantity:number; total:number; at:number };
 type Operation={moves?:{symbol:string;old:number;next:number}[];detail?:string;id:string;at:number;actor:string;code:string;symbol:string;kind:string;before:number;after:number;total:number;quantity:number};
@@ -1409,7 +1413,7 @@ export default {
     const duration=body?.duration??1800;
     if(!(duration===0&&identity.admin)&&(!Number.isInteger(duration)||duration%60!==0||duration<1800||duration>43200))return fail("거래 시간은 30분에서 12시간 사이로 설정하세요.");
     for(let attempt=0;attempt<5;attempt++){const code=rand(3).toUpperCase().slice(0,6);const id=env.GAME.idFromName("ROOM:"+code);const response=await env.GAME.get(id).fetch(new Request("https://do/create",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({identity,settings:body,code,customDuration:true})}));if(response.status!==409){await rememberRoom(registry,identity,response);return response;}}return fail("방 코드 생성에 실패했습니다. 다시 시도해 주세요.",503);}
-   const match=url.pathname.match(/^\/api\/rooms\/(PUBLIC|[A-Fa-f0-9]{6})(?:\/(join|trade|order|cancel|reset|start|finish|delete|futures|remember|bankrupt|retry|leave|operate|inventory|chat|flight|style|spin))?$/);
+   const match=url.pathname.match(/^\/api\/rooms\/(PUBLIC|[A-Fa-f0-9]{6})(?:\/(join|trade|order|cancel|reset|start|finish|delete|futures|remember|bankrupt|retry|leave|operate|inventory|chat|flight|style|spin|reels))?$/);
    if(match){
     if(streaming){
      if(match[2]||req.headers.get("Origin")!==url.origin)return fail("잘못된 연결",403);
@@ -2027,10 +2031,28 @@ export class GameRoom {
   const identity=body.identity;if(!identity?.userId)return fail("인증 오류",401);
   if(room.operator===identity.userId&&!identity.admin)return fail("인증 오류",403);
   if(!room.players[identity.userId])return fail("먼저 방에 참가해 주세요.",403);
-  if(path==="/style"||path==="/spin"){
+  if(path==="/style"||path==="/spin"||path==="/reels"){
    const p=room.players[identity.userId];
    if(!room.publicMarket||room.code!=="PUBLIC"||room.operator===p.userId||room.status!=="running")return fail("공개 거래소 전용",403);
    const budget=this.flightBalance(room,p).availableCash;
+   if(path==="/reels"){
+    const log=p.reels||[],seq=(log[0]?.seq||0)+1;
+    const snapshot=()=>json({seq:(p.reels?.[0]?.seq||0)+1,log:p.reels||[],available:this.flightBalance(room,p).availableCash,out:!!p.out,attempt:p.retries||0});
+    if(body.action==="history")return snapshot();
+    const {stake,request}=body;
+    if(body.action!=="play"||typeof request!=="string"||!/^[a-f0-9-]{36}$/.test(request))return fail("요청 번호 오류");
+    const old=log.find(row=>row.request===request);
+    if(old)return old.seq===body.seq&&old.stake===stake?snapshot():fail("다른 요청 번호를 사용하세요.",409);
+    // The monotonic account sequence outlives the bounded receipt list and bankruptcy.
+    if(body.seq!==seq||body.attempt!==(p.retries||0)||!Number.isSafeInteger(seq)||p.out)return fail("계좌가 변경됐습니다. 내역을 확인하세요.",409);
+    if(!Number.isSafeInteger(stake)||stake<100||stake>1e12||stake>budget||!Number.isFinite(budget))return fail("주문 가능 잔액과 참가액을 확인하세요.");
+    const symbols=Array.from(crypto.getRandomValues(new Uint8Array(3)),v=>v&7);
+    const paid=stake*reelRate(symbols);
+    if(!flightTransfer(p,BigInt(paid-stake)*100n))return fail("잔액 범위 오류");
+    p.reels=[{seq,request,at:received,stake,symbols,paid},...log].slice(0,20);
+    await this.persist(room);
+    return snapshot();
+   }
    if(path==="/style"){
     const bag=p.styles??{owned:[],wear:[-1,-1,-1,-1],sets:[]} as StyleBag;
     const {action,item,slot,wear}=body;
