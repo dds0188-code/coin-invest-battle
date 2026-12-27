@@ -298,18 +298,18 @@ import {reelTenths,reelFace} from "../src/index.ts";
 {
  const weights=Array(8).fill(0);
  for(let i=0;i<100;i++)weights[reelFace(i)]++;
- assert.deepEqual(weights,[14,13,13,12,12,12,12,12]);
+ assert.deepEqual(weights,[3,7,10,14,15,16,17,18]);
  let paid=0,jackpots=0,pairs=0,wins=0,refund=0,big=0;
  for(let a=0;a<8;a++)for(let b=0;b<8;b++)for(let c=0;c<8;c++){
   const rate=reelTenths([a,b,c]),n=weights[a]*weights[b]*weights[c];paid+=rate*n;
-  if(rate===1500)jackpots+=n;if(rate===11)pairs+=n;
+  if(rate===10000)jackpots+=n;if(rate===20)pairs+=n;
   if(rate>10)wins+=n;if(rate===10)refund+=n;if(rate>=100)big+=n;
  }
- assert.deepEqual([paid,jackpots,pairs,wins,refund,big],[9851546,2744,328866,355012,10368,10594]);
- assert.equal(reelTenths([3,5,4]),20);assert.equal(reelTenths([6,7,5]),10);
- assert.equal(reelTenths([0,0,1])*101/10,111.1);
+ assert.deepEqual([paid,jackpots,pairs,wins,refund,big],[9964740,27,367410,389740,0,7489]);
+ assert.equal(reelTenths([3,5,4]),0);assert.equal(reelTenths([6,7,5]),0);
+ assert.equal(reelTenths([0,0,1])*101/10,202);
  rows.clear();worker=new GameRoom({storage},{});
- const request=(seq,stake=100)=>({action:"play",rules:2,seq,stake,request:crypto.randomUUID(),attempt:0});
+ const request=(seq,stake=100)=>({action:"play",rules:3,seq,stake,request:crypto.randomUUID(),attempt:0});
  const play=x=>call("a","reels",x);
  await call("a","create",{code:"ABCDEF",settings:{duration:1800}});
  assert.equal((await play(request(1))).status,403);
@@ -336,5 +336,16 @@ import {reelTenths,reelFace} from "../src/index.ts";
  assert.deepEqual(calls.map(x=>x.ok),[true,false]);
  assert.equal(player().cash,0);
  assert.equal(player().reels[0].seq,22);
- console.log("PASS reels 512 outcomes, 98.51546% RTP, retry, history cutoff, account isolation, reservation and shared cash");
+ player().cash=Number.MAX_SAFE_INTEGER-99900;
+ assert.ok(!(await play(request(23))).ok);
+ player().cash=1e12;
+ const native=crypto.getRandomValues;
+ try{
+  crypto.getRandomValues=a=>a.fill(0);
+  const ticket=request(23,1e12);
+  assert.ok((await play(ticket)).ok);
+  assert.ok((await play(ticket)).ok);
+  assert.equal(player().cash,1e15);assert.equal(player().reels[0].paid,1e15);
+ }finally{crypto.getRandomValues=native}
+ console.log("PASS reels 512 outcomes, 99.6474% RTP, retry, history cutoff, account isolation, reservation and shared cash");
 }
