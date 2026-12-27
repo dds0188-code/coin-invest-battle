@@ -685,6 +685,54 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
  #game #mine .recordFacts{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 8px;padding:10px}
  #game #mine .bookSummary>summary{font-size:12px}
 }
+#atelier{display:none;min-width:0;container-type:inline-size;padding:clamp(12px,2vw,26px);overflow-wrap:anywhere}
+#game[data-view=shop] #atelier{display:block}
+#game[data-view=shop] :is(#exchangeGrid,#mobileDesk,#ledger){display:none!important}
+#game #views button[hidden]{display:none}
+#game #views [data-page=rank]{touch-action:manipulation}
+.wardtop,.wardPair{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:9px 0;flex-wrap:wrap}
+.wardtop h2{margin:3px 0}.wardtop>div:last-child{text-align:right}.wardtop select{width:auto;flex:1;min-width:0}
+#atelier small,#orbit small{color:#adbed8;line-height:1.55}
+.wardGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,32%);gap:18px}
+#styleCards{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:9px;max-height:68vh;overflow:auto;padding:2px}
+#styleCards button{display:grid;gap:7px;background:radial-gradient(ellipse at 90% 0%,color-mix(in srgb,var(--tone) 19%,transparent),transparent 73%),#101d31;border:1px solid #30405b;text-align:left;padding:13px;min-width:0;white-space:normal;line-height:1.35}
+#styleCards button[aria-pressed=true]{border-color:var(--tone);box-shadow:inset 0 0 0 1px var(--tone)}
+#styleCards strong{font-size:15px;color:var(--tone)}
+#styleCards svg{height:54px;width:100%}
+.fitting{padding:14px;border-radius:13px;background:#0a1425;align-self:start;border:1px solid #293951}
+.fitting details{margin-top:12px;font-size:14px}.fitting summary{cursor:pointer}
+#atelier button,#orbit button{min-height:40px;padding:9px;border-radius:9px}
+#atelier .wardPrimary,#orbit .wardPrimary{background:#86f0d7;color:#09242a;width:100%;font-weight:800}
+#styleMsg,#wheelMsg{color:#f5d393;min-height:1.3em;font-size:14px}
+#look>div{padding:12px 9px;margin:10px 0;background-color:#152139;border-radius:9px}
+.wardTag{font-size:.84em;display:inline-block;padding:2px 5px;border-radius:6px;border:1px solid;margin-right:4px}
+.wardNick{font-weight:750;overflow-wrap:anywhere}.wardNick.shine{background:linear-gradient(110deg,var(--ink),#fff 56%,var(--ink));background-clip:text;color:transparent}
+@container(max-width:730px){.wardGrid{display:flex;flex-direction:column;gap:6px}.fitting{width:100%}#styleCards{grid-template-columns:1fr 1fr;max-height:34dvh}#styleCards button{font-size:13px}#styleCards svg{height:32px}}
+#orbit{width:min(94vw,925px);max-width:100%;max-height:94dvh;padding:clamp(12px,2vw,24px);border:1px solid #98794f;border-radius:19px;background:radial-gradient(ellipse at 16% 15%,#113941,transparent 55%),#091823;color:#f2eee4;overflow:auto;overscroll-behavior:contain;line-height:1.48;font-size:14px;font-variant-numeric:tabular-nums}
+#orbit::backdrop{background:#010710e8}#orbit header{margin-top:0}#orbit h2,#orbit h3{margin:5px 0;color:#ffde9f}
+#orbit button{background:#203747;color:#fff;touch-action:manipulation;white-space:nowrap;border:1px solid #ffffff16}
+#orbit button.hot,.chip.hot{background:#ab3949}#orbit button.dark,.chip.dark{background:#101622}#orbit button.zero,.chip.zero{background:#11775c}
+#orbit button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #ffdb86;background:#745321}
+#orbit button:disabled{opacity:.62}
+.orbitGrid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.orbitGrid section{min-width:0}
+#disc{position:relative;width:min(100%,48vh);margin:auto}
+#disc svg{width:100%;display:block}#rotor,#marble{transform-origin:center;transform-box:view-box;will-change:transform}
+#disc>div{position:absolute;inset:25%;display:grid;place-content:center;text-align:center;line-height:1.25}
+#orbitValue{font-size:clamp(25px,4vw,52px);color:#ffdd9a}
+#orbitRecent{display:flex;justify-content:center;gap:4px;flex-wrap:wrap;margin:10px 0}
+.chip{width:28px;text-align:center;border:1px solid #ffffff24;border-radius:50%;line-height:26px;font-size:12px}
+#orbitSummary{text-align:center;font-size:16px;color:#ffdd9a}
+#orbitNums,#orbitChoices{display:grid;gap:4px;grid-template-columns:repeat(3,1fr);margin-bottom:8px}
+#orbitNums{grid-template-columns:repeat(7,1fr)}
+#orbitNums button:first-child{grid-row:span 6}
+#orbitNums button,#orbitChoices button{padding:3px;min-width:0;font-size:14px}
+#orbitStake{width:100%}#orbitBet{margin:8px 0}
+#orbitPeople,#orbitLog{max-height:165px;overflow:auto;overflow-wrap:anywhere}
+#orbitPeople>div,#orbitLog>div{border-bottom:1px solid #ffffff20;padding:7px 0}
+#orbit details{margin-top:12px;color:#c1d4dd}#orbit summary{cursor:pointer}
+@media(max-width:750px){.orbitGrid{display:block}#orbit{width:100%;max-height:100dvh;padding:12px}#disc{width:min(75vw,31dvh)}#orbit header h2{font-size:18px}#orbit header small{font-size:10px}#orbit h3{margin-top:16px}#orbitNums button,#orbitChoices button{min-height:37px}#orbitValue{font-size:26px}#disc small,#orbitOutcome{font-size:12px}#orbitRecent{margin:4px}.chip{width:22px;line-height:20px}}
+@media(max-width:800px){html,body,body .wrap,#game:not(.hidden){min-height:100dvh}#game[data-view=rank] #roomMain{min-height:100dvh}}
 </style></head><body><main class="wrap">
 <header class="top"><div class="brand">COIN<span>⚡</span>BATTLE <small class="muted">가상 투자 리그</small></div><div id="userbar" class="row hidden"><span id="who" class="pill"></span><button id="noticeOpen" aria-haspopup="dialog" aria-controls="noticeBoard">공지사항</button><button id="patchOpen" aria-haspopup="dialog" aria-controls="releaseNotes">패치노트</button><button id="logout">로그아웃</button></div></header>
 <dialog class="bulletins" id="noticeBoard" aria-labelledby="noticeTitle">
@@ -705,6 +753,11 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <div class="boardHead"><button id="versionBack" hidden>‹ 목록으로</button><h2 id="patchTitle">패치노트</h2><form method="dialog"><button autofocus>닫기</button></form></div>
 <div class="boardBody">
 <div id="versionList"></div>
+<article hidden><h3><span>v2.5.0</span>내 순위와 채팅에 나만의 스타일을<time>2026.12.27 KST</time></h3>
+<p><b>공개 거래소에 상점이 열렸습니다.</b> 순위와 채팅에서 내 닉네임을 찾기 쉽도록 닉네임 색상, 인장, 순위 프레임, 채팅 장식 각 5종을 준비했습니다. 가격은 입문 100만 원부터 신화 10조 원까지이며 가상 원화만 사용합니다.</p>
+<p><b>구매 전 조합 미리보기</b> 상품을 누르면 순위와 채팅에 어떻게 보이는지 먼저 확인할 수 있습니다. 예를 들어 별안개 색상과 달의잔상 프레임을 함께 선택해 보세요. 구매 시 가격과 구매 후 사용 가능한 금액을 확인하세요.</p>
+<p><b>보관함과 세 가지 조합</b> 보유한 장식을 골라 조합 장착을 누르면 다른 참가자에게도 보입니다. 장식 옆 ×를 눌러 뺀 뒤 장착하면 기본 스타일로 돌아갑니다. 자주 쓰는 조합은 3개까지 저장할 수 있습니다.</p>
+<p><b>지출과 순위</b> 구매 시 현금과 순위 평가자산이 줄어들며, 투자 실현손익이나 거래 수수료에는 포함되지 않습니다. 장식은 재도전해도 유지되며 환불·재판매가 불가능합니다. 구매 내역은 상점에서 확인하세요.</p></article>
 <article hidden><h3><span>v2.3.2</span>현물 내역과 선물 정산을 한눈에<time>2026.12.26 KST</time></h3>
 <p><b>거래 내역 비교</b> 한 문단에 이어지던 일시, 종목과 방향, 체결가와 수량, 금액, 수수료, 순손익을 PC에서 같은 열에 맞췄습니다. 예를 들어 같은 종목의 매도를 필터링하면 이익과 손실을 오른쪽 열에서 바로 비교할 수 있습니다.</p>
 <p><b>모바일 거래 카드</b> 좁은 화면에서는 한 거래의 종목, 시각, 거래금액과 손익을 먼저 보여 줍니다. 행을 누르면 정확한 원화 금액, 종목 단위 수량, 비용을 확인할 수 있습니다. 매수와 진입처럼 아직 실현되지 않은 손익은 줄표로 구분합니다.</p>
@@ -822,8 +875,21 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <button id="venueRefresh">거래소 갱신</button><div id="venueList"></div><button id="venueMore" hidden>다음 페이지</button></details>
 </section>
 <section data-view="trade" id="game" class="hidden"><div class="top"><div><div class="row"><span class="pill" id="roomtag"></span><span class="pill" id="status"></span><span class="pill" id="countdown">-</span></div><h2 id="markettitle">실시간 가상 시장</h2></div><button id="feeInfo">거래 조건/수수료</button><details open><summary>방 관리</summary><div class="row actions"><button id="copy">초대 링크 복사</button><button id="refresh">새로고침</button><button hidden id="leavePublic">공개방 퇴장</button><button id="guideAgain">이용 안내</button><dialog id="guideDialog" style="max-width:min(90vw,480px);background:#142033;color:#fff"><div id="guideText"></div><form method="dialog"><button>닫기</button></form></dialog><button id="backlobby">대기실</button><button id="start" class="primary hidden">경기 시작</button><button id="finish" class="sell">경기 종료</button><button id="reset">새 경기</button></div></details></div>
-<dialog class="bulletins" id="feeDialog"><div class="boardHead"><h2>거래 조건/수수료</h2><form method="dialog"><button>닫기</button></form></div><div class="boardBody" id="rules"></div></dialog><section class="panel" id="retryPanel" hidden>파산 처리된 계좌입니다. 재참가 시 시작 자금을 지급하며 누적 순위에서는 차감합니다. <button id="retry">같은 거래소 재참가</button></section><section class="panel hidden" id="results"><h2>경기 결과</h2><div id="podium"></div><div id="awards"></div><div id="analysis"></div><small class="muted">단타왕은 60초 내 매도·포지션 종료 횟수, 역전왕은 손실을 만회해 본전 이상으로 마친 참가자 중 시작 자금 대비 회복률이 가장 높은 사람입니다 (최소 0.1%). 칭호는 사람 참가자에게만 부여합니다.</small></section><dialog id="listingDialog"><h3>거래 지원 일정 안내</h3><p id="planText"></p><p>상장 전에는 주문할 수 없습니다. 상폐 전까지 매도할 수 있으며 종료 시 미체결 주문은 취소되고 남은 보유분과 포지션은 마지막 시세로 정산됩니다.</p><small>모의 거래소 · 유휴 상태에서는 시장 시계가 멈춰 일정이 연기될 수 있습니다.</small><button id="ackPlan" class="primary">확인</button></dialog><div id="rail"><nav id="views"><button id="chatToggle">채팅<span id="chatCount"></span></button><button data-page="market">종목</button><button data-page="trade">거래</button><button data-page="assets">자산</button><button data-page="news">뉴스<span id="newsCount"></span></button><button data-page="rank">순위</button></nav><div class="stats" id="balanceStrip" role="button" tabindex="0" aria-label="자산 상세 보기"><div class="panel stat"><span class="muted">총 평가자산</span><b id="total">-</b></div><div class="panel stat"><span class="muted">보유 현금</span><b id="cashstat">-</b></div><div class="panel stat"><span class="muted">수익률</span><b id="profit">-</b></div></div></div><dialog class="bulletins" id="balanceDialog"><div class="boardHead"><h2>자산 상세</h2><form method="dialog"><button>닫기</button></form></div><div class="boardBody" id="balanceText"></div></dialog>
+<dialog class="bulletins" id="feeDialog"><div class="boardHead"><h2>거래 조건/수수료</h2><form method="dialog"><button>닫기</button></form></div><div class="boardBody" id="rules"></div></dialog><section class="panel" id="retryPanel" hidden>파산 처리된 계좌입니다. 재참가 시 시작 자금을 지급하며 누적 순위에서는 차감합니다. <button id="retry">같은 거래소 재참가</button></section><section class="panel hidden" id="results"><h2>경기 결과</h2><div id="podium"></div><div id="awards"></div><div id="analysis"></div><small class="muted">단타왕은 60초 내 매도·포지션 종료 횟수, 역전왕은 손실을 만회해 본전 이상으로 마친 참가자 중 시작 자금 대비 회복률이 가장 높은 사람입니다 (최소 0.1%). 칭호는 사람 참가자에게만 부여합니다.</small></section><dialog id="listingDialog"><h3>거래 지원 일정 안내</h3><p id="planText"></p><p>상장 전에는 주문할 수 없습니다. 상폐 전까지 매도할 수 있으며 종료 시 미체결 주문은 취소되고 남은 보유분과 포지션은 마지막 시세로 정산됩니다.</p><small>모의 거래소 · 유휴 상태에서는 시장 시계가 멈춰 일정이 연기될 수 있습니다.</small><button id="ackPlan" class="primary">확인</button></dialog><div id="rail"><nav id="views"><button id="chatToggle">채팅<span id="chatCount"></span></button><button data-page="market">종목</button><button data-page="trade">거래</button><button data-page="assets">자산</button><button data-page="news">뉴스<span id="newsCount"></span></button><button data-page="rank">순위</button><button id="styleTab" data-page="shop" hidden>상점</button></nav><div class="stats" id="balanceStrip" role="button" tabindex="0" aria-label="자산 상세 보기"><div class="panel stat"><span class="muted">총 평가자산</span><b id="total">-</b></div><div class="panel stat"><span class="muted">보유 현금</span><b id="cashstat">-</b></div><div class="panel stat"><span class="muted">수익률</span><b id="profit">-</b></div></div></div><dialog class="bulletins" id="balanceDialog"><div class="boardHead"><h2>자산 상세</h2><form method="dialog"><button>닫기</button></form></div><div class="boardBody" id="balanceText"></div></dialog>
 <div id="roomLayout"><div id="roomMain"><section id="relief"><div><b id="eligibility"></b><small id="attempts"></small></div><button id="bankrupt" class="sell" disabled>파산 신청</button></section><div id="roomnotice" class="status-note hidden" role="status"></div><button id="importantNews" hidden></button><div class="panel" id="newsPanel"><section id="planSection" hidden><strong id="planClock"></strong><p>접속자가 없으면 일정이 연기될 수 있습니다. 경기 종료 시 미집행 일정은 취소됩니다.</p><button id="openSchedule">일정 안내 다시 보기</button></section><div class="row"><h3>가상 뉴스 · 공시</h3><span class="muted">모든 종목과 사건은 가상입니다</span></div><select id="newsFilter"><option value="news">전체 뉴스·공시</option><option value="symbol">종목별 공시</option><option value="flow">큰손 거래 동향</option></select><select id="newsSymbol" aria-label="공시 종목" hidden></select><small id="lastNews"></small><div id="news" class="list"><span class="muted">시장 이벤트를 기다리는 중...</span></div></div>
+<section id="atelier" class="panel">
+<div class="wardtop"><div><small>PROFILE COLLECTION</small><h2>스타일 상점</h2></div><div>사용 가능 · 가상 원화<br><b id="styleCash"></b></div></div>
+<div class="wardGrid"><div>
+<div class="wardtop"><select id="kind250" aria-label="장식 종류"><option value="-1">모든 장식</option><option value="0">닉네임</option><option value="1">인장</option><option value="2">순위 프레임</option><option value="3">채팅 장식</option></select>
+<select id="sort250" aria-label="정렬"><option>낮은 가격순</option><option>높은 가격순</option><option>내 보관함</option></select></div>
+<div id="styleCards"></div></div>
+<div class="fitting"><small>순위 · 채팅 미리보기</small><div id="look"></div>
+<div class="wardtop"><b id="styleName"></b><button id="styleBuy">구매</button></div>
+<div id="wardSlots"></div>
+<button class="wardPrimary" id="styleWear">조합 장착</button>
+<div class="wardtop"><select id="outfit" aria-label="장착 조합"><option>조합 1</option><option>조합 2</option><option>조합 3</option></select><button id="styleSave">저장</button><button id="styleLoad">불러오기</button></div>
+<p id="styleMsg" role="status"></p><small>장식은 순위 자산에 포함되지 않으며 거래 성과에 영향을 주지 않습니다. 구매 시 잔액과 총자산이 감소합니다. 환불·재판매 불가.</small>
+<details><summary>내 구매 내역</summary><div id="styleLog"></div></details></div></div></section>
 <div class="panel" id="crowd"><div class="row"><h3>참가자 현황</h3><span class="muted" id="playercount">0명</span></div><div id="players" class="row"><span class="muted">참가자를 불러오는 중...</span></div></div>
 <section id="chatDock" class="panel" hidden><div class="row"><strong id="chatTitle"></strong><button id="chatHide">접기</button></div><div id="chatPeople" aria-label="참가자 접속 상태"></div><div id="chatRows" role="log"></div><form id="chatForm"><input id="chatText" placeholder="같은 방 참가자에게 메시지" maxlength="180" autocomplete="off"><button>전송</button></form><small id="chatError"></small></section>
 <div id="mobileDesk"><div id="pairStrip"><button id="switchMarket">BTC ▾</button><b id="stripPrice"></b><span id="stripChange"></span></div>
@@ -999,6 +1065,27 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <details><summary>내 참가·정산 기록 · 최근 20건 (KST)</summary><div id="catLog"></div></details>
 <details><summary>라운드 규칙과 확률</summary>8초간 100원~1조 원을 직접 참가할 수 있습니다. 결과는 공개 순위에 반영됩니다. 참가액은 공개 거래소 현금에서 즉시 빠지며, 미체결 주문 예약금은 사용할 수 없습니다. 자동 참가는 없습니다. 비행 중 정산하면 참가액 × 서버 배율을 받습니다. 마지막 이용자가 발사 전에 화면을 나가면 서버가 이탈을 확인한 시점에 참가액을 반환합니다. 발사 후에는 창을 닫거나 연결이 끊겨도 비행은 계속되며, 화면과 서버 간 지연으로 정산에 실패할 수 있습니다.<br>참가 전 서버가 모든 참가자에게 동일한 종료 시점을 무작위로 정합니다. 배율은 1.00배부터 0.01배 단위로 표시합니다. 초반에는 천천히 출발한 뒤 점차 빨라집니다. 비행 시작 후 2배까지 약 8.3초, 최대 10,000배까지 약 82초입니다. 첫 순간에도 종료될 수 있고 같은 결과가 연속으로 나올 수 있습니다.<br>종료 확률은 1.00~1.49배 13%, 1.50~1.99배 16%, 2.00~4.99배 51.5%, 5.00~9.99배 11%, 10배 이상 8.5%입니다. 100배 이상 약 0.536%, 1,000배 이상 약 0.0338%, 10,000배 약 0.00214%이며 상한에서 자동 종료됩니다. 자동 정산은 없습니다.<br>각 구간에서 생존 확률은 거듭제곱으로 감소합니다. 목표 순간에 정확히 정산한다고 가정한 평균 지급액(원금 포함)은 참가액 대비 2배 목표 약 142%, 5배 목표 약 97.5%, 10배 목표 약 85%입니다. 2배 전에도 약 29%는 전액 손실입니다. 실제 정산은 방 서버 접수 시점에 따라 달라지며 수익이 보장되지 않습니다. 반복 참여로 가상 자산과 순위가 크게 달라질 수 있습니다.<br>지급 기록은 0.01원 단위로 계산합니다. 거래소 잔액과 순위는 큰 금액에서 표시 가능한 가장 가까운 값으로 반올림됩니다(1경 원 부근은 2원 간격). 미니게임 입출금에서 발생한 차이는 다음 입출금으로 이월합니다. 종료 후 4초간 결과를 표시합니다. 실제 돈을 사용하거나 환전할 수 없습니다.</details>
 </dialog>
+<dialog id="orbit">
+<header class="wardtop"><div><small>ORBIT　/　SINGLE ZERO</small><h2>오비트 룰렛</h2></div><form method="dialog"><button>순위로 돌아가기 ×</button></form></header>
+<div class="orbitGrid"><section>
+<div id="disc"><svg viewBox="-210 -210 420 420" aria-hidden="true"><defs><linearGradient id="brass"><stop stop-color="#9f6d3a"/><stop offset=".47" stop-color="#fff3be"/><stop offset="1" stop-color="#c79155"/></linearGradient></defs>
+<circle r="207" fill="url(#brass)"/><circle r="202" fill="#142632"/><circle r="195" fill="none" stroke="#b49058"/><g id="rotor"></g>
+<circle r="121" fill="#08232b" stroke="url(#brass)" stroke-width="5"/><circle r="113" fill="none" stroke="#5b7067"/><g id="marble"><circle cy="-150" r="9" fill="#fffdf2" stroke="#775a36" stroke-width="2"/></g></svg>
+<div><small id="orbitPhase"></small><strong id="orbitValue">—</strong><span id="orbitOutcome"></span></div></div>
+<div id="orbitRecent"></div><div id="orbitSummary" role="status"></div>
+</section><section>
+<div class="wardtop">사용 가능 <b id="orbitCash"></b></div>
+<div id="orbitChoices"></div><div id="orbitNums"></div>
+<div class="wardtop"><label for="orbitStake">참가액 · 원</label><b id="orbitAmount"></b></div>
+<input id="orbitStake" type="text" inputmode="numeric" maxlength="13" value="10000">
+<p id="wheelMsg" role="status"></p>
+<small>참가 시 이번 판에 닉네임·선택·참가액·지급 결과가 공개됩니다. 가상 자산 전용 · 환전 불가.</small>
+<button id="orbitBet" class="wardPrimary" disabled>선택 후 참가</button>
+<small>100원~1조 원 · 매 판 1개 선택. 확정 전에는 다시 눌러 변경·해제할 수 있습니다. 서버 접수 후 취소 불가. 이탈해도 정산되며 전액 잃을 수 있습니다.</small>
+</section></div>
+<div class="orbitGrid"><section><h3>이번 판 참가자</h3><div id="orbitPeople"></div></section><section><h3>내 정산 · 최근 20판</h3><div id="orbitLog"></div></section></div>
+<details><summary>확률과 지급 기준</summary>서버가 마감 후 0~36 중 한 칸을 동일 확률로 추첨합니다. 단일 숫자 1/37 · 36배, 색·홀짝·고저 18/37 · 2배, 12개 구간 12/37 · 3배입니다. 지급액은 원금을 포함합니다. 0은 숫자 0만 당첨됩니다. 장기 평균 순손익은 참가액의 −2.70%입니다. 통신 지연 시 화면보다 서버 마감이 우선합니다.</details>
+</dialog>
 <script>
 const $=id=>document.getElementById(id);let token=localStorage.getItem("cb_token"),user=null,roomCode=null,room=null,selected="BTC",side="buy",timer=null,refreshing=false,busy=false,epoch=0,savedRooms=[],roomListLoading=false,roomListGeneration=0;
 const esc=value=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll("\"","&quot;").replaceAll("\'","&#39;");const won=n=>new Intl.NumberFormat("ko-KR",{maximumFractionDigits:Math.abs(n)>0&&Math.abs(n)<1?8:2}).format(n)+"원";function money(n){
@@ -1047,7 +1134,7 @@ async function openLobby({invite="",legacy=""}={}){
  show("lobby");if(validRoomCode(legacy))writePending([...readPending(),String(legacy).toUpperCase()]);
  await loadRoomHistory([invite,legacy].filter(validRoomCode));
 }
-function clearRoom(){catPending=null;catClose();$("chatDock").hidden=true;$("chatText").value="";$("chatRows").textContent="";$("chatRows").dataset.last="";if($("listingDialog").open)$("listingDialog").close();latestDialog="";chartEpoch++;archiveKey="";$("inventoryTab")?.remove?.();$("inventoryRows").textContent="";$("whaleNotice").textContent="";stopFeed();epoch++;roomCode=null;room=null;clearInterval(timer);timer=null;localStorage.removeItem("cb_room");const u=new URL(location.href);u.searchParams.delete("room");u.hash="";history.replaceState(null,"",u);}
+function clearRoom(){if($("orbit").open)$("orbit").close();leaveTable();rankHits=[];styleKey="";catPending=null;catClose();$("chatDock").hidden=true;$("chatText").value="";$("chatRows").textContent="";$("chatRows").dataset.last="";if($("listingDialog").open)$("listingDialog").close();latestDialog="";chartEpoch++;archiveKey="";$("inventoryTab")?.remove?.();$("inventoryRows").textContent="";$("whaleNotice").textContent="";stopFeed();epoch++;roomCode=null;room=null;clearInterval(timer);timer=null;localStorage.removeItem("cb_room");const u=new URL(location.href);u.searchParams.delete("room");u.hash="";history.replaceState(null,"",u);}
 async function auth(kind){if(busy)return;busy=true;["login","register"].forEach(id=>$(id).disabled=true);$("authmsg").textContent="처리 중…";try{const d=await api("/auth/"+kind,"POST",{username:$("username").value,password:$("password").value});token=d.token;user=d.user;localStorage.setItem("cb_token",token);$("password").value="";$("authmsg").textContent="";const invite=new URL(location.href).searchParams.get("room")||"",legacy=localStorage.getItem("cb_room")||"";await openLobby({invite,legacy});}catch(e){$("authmsg").textContent=e.message;}finally{busy=false;["login","register"].forEach(id=>$(id).disabled=false);if(room)render();else if(user)renderRoomHistory();}}
 $("redeem").onclick=async()=>{
  $("redeem").disabled=true;
@@ -1212,12 +1299,13 @@ function connectFeed(){
  lastPulse=Date.now();
  clearInterval(heartbeat);
  heartbeat=setInterval(()=>{if(!document.hidden&&wire===ws&&ws.readyState===1)ws.send("visible")},8000);
- ws.onopen=()=>{subscribeBook();if(catViewer)ws.send("watch:"+catViewer)};
+ ws.onopen=()=>{subscribeBook();if(table250)ws.send("table:"+table250);if(catViewer)ws.send("watch:"+catViewer)};
  ws.onclose=e=>{if(wire!==ws)return;clearInterval(heartbeat);wire=null;nextTry=Date.now()+15000;if(room){priceHeader();if(e.code===1000)refresh()}};
  ws.onmessage=event=>{
   if(wire!==ws||!room||document.hidden||room.status!=="running")return;
   lastPulse=Date.now();
   const data=JSON.parse(event.data);
+  if(data.wheel){paintSpin(data);return}
   if(data.flightClock){catSync(data.flightClock);return}
   if(data.flightAck){catAck(data.flightAck);return}
   if(data.round===room.startedAt)catSync(data.launch);
@@ -1248,7 +1336,7 @@ function connectFeed(){
    value+=pos.margin+pos.pnl;
   }
   me.total=value;me.unrealizedPnl=Object.entries(me.holdings).reduce((total,[s,q])=>total+q*((point.prices[s]||0)-(me.avgCost?.[s]||0)),0)+(me.positions||[]).reduce((a,p)=>a+p.pnl,0);
-  if(catViewer)return; // Keep the underlying market data current without painting behind the modal.
+  if(catViewer||table250)return; // Keep the underlying market data current without painting behind the modal.
   priceHeader();updateBreadth();marketInfo();queueLiveChart();renderTape();renderBook();
   balanceUI(me);
   const profit=(value/room.settings.startingCash-1)*100;
@@ -1389,9 +1477,11 @@ $("guideAgain").onclick=()=>{
 };
 $("backlobby").onclick=()=>{if(!busy)openLobby();};$("refreshrooms").onclick=()=>loadRoomHistory();$("roomsearch").oninput=()=>{$("roomliststatus").textContent="";renderRoomHistory();};
 async function refresh(){if(!roomCode||refreshing||document.hidden)return;if(busy)return;connectFeed();const code=roomCode,version=epoch;refreshing=true;try{const cursor=room?.revision?"?since="+room.revision+"&after="+(room.history.at(-1)?.t||0)+"&started="+room.startedAt:"";
- const viewer=catViewer;const d=await api("/rooms/"+code+cursor+(viewer?(cursor?"&":"?")+"viewer="+viewer+"&flightOnly=1":""));
- if(viewer!==catViewer)return;
+ const viewer=catViewer,table=table250;const d=await api("/rooms/"+code+cursor+(table?(cursor?"&":"?")+"table="+table:"")+(viewer?(cursor?"&":"?")+"viewer="+viewer+"&flightOnly=1":""));
+ if(viewer!==catViewer||table!==table250)return;
  if(code===roomCode&&version===epoch){
+  if(d.wheel){paintSpin(d);return}
+  if(table&&!d.wheel){tableCall("enter");return}
   if(d.audience)catAudience(d.audience);
   if(d.flightOnly){applyFlight(d);return}
   if(d.unchanged){catSync(d.launch);
@@ -1918,7 +2008,7 @@ async function operate(kind,sign=1){
 }
 $("whaleBuy").onclick=()=>operate("buy");$("whaleSell").onclick=()=>operate("sell");
 $("whaleUp").onclick=()=>operate("shift");$("whaleDown").onclick=()=>operate("shift",-1);
-function render(){if(!room)return;catSync(room.launch);if(catViewer){catRecover();return}announcements();renderChat();
+function render(){if(!room)return;catSync(room.launch);if(catViewer){catRecover();return}drawShop();announcements();renderChat();
  $("game").dataset.operator=room.operator?"yes":"no";
  if(room.operator&&!$("inventoryTab")){
   const tab=document.createElement("button");tab.id="inventoryTab";tab.dataset.page="inventory";tab.textContent="보유 현황·운영";
@@ -2604,7 +2694,7 @@ function receiveChat(item){
 }
 function renderRanks(){
 const rankingKey=room.code==="PUBLIC"?$("rankPeriod").value:"net";
-$("ranking").innerHTML=[...room.leaderboard].sort((a,b)=>b[rankingKey]-a[rankingKey]).map((x,i)=>'<div class="listrow"><span>'+(i+1)+'. '+esc(x.username)+' '+presenceTag(x)+'<br><span class="spark">'+spark(x.trend)+'</span><br><small class="'+(x.profitRate>=0?"up":"down")+'">'+(x.profitRate>=0?"+":"")+groupPercent(x.profitRate.toFixed(2))+'% · '+x.trades+'회 · 실현 '+signedMoney(x.realizedPnl||0)+'</small></span><b>'+money(x[rankingKey]??x.total)+'</b></div>').join("");
+$("ranking").innerHTML=[...room.leaderboard].sort((a,b)=>b[rankingKey]-a[rankingKey]).map((x,i)=>'<div class="listrow"'+(x.ai?'':frame250(appearance(x.username)))+'><span>'+(i+1)+'. '+(x.ai?esc(x.username):styledNick(x.username))+' '+presenceTag(x)+'<br><span class="spark">'+spark(x.trend)+'</span><br><small class="'+(x.profitRate>=0?"up":"down")+'">'+(x.profitRate>=0?"+":"")+groupPercent(x.profitRate.toFixed(2))+'% · '+x.trades+'회 · 실현 '+signedMoney(x.realizedPnl||0)+'</small></span><b>'+money(x[rankingKey]??x.total)+'</b></div>').join("");
 }
 function presenceTag(x){
  if(x.ai)return '<small class="presence">AI</small>';
@@ -2624,16 +2714,16 @@ function renderPresence(){
 }
 function chatHeading(){return room.code+" · 방 채팅"+(onlineText()?" · "+onlineText():"")}
 function renderChat(){
- const log=room.chat||[],last=log.at(-1)?.id||"",box=$("chatRows"),key="chat:"+watchKey();
+ const log=room.chat||[],last=log.at(-1)?.id||"",box=$("chatRows"),key="chat:"+watchKey(),dress=JSON.stringify(room.players?.map(p=>p.wear));
  const visible=!$("chatDock").hidden&&!document.hidden&&(window.innerWidth>800||$("game").dataset.view==="chat");
  $("chatTitle").textContent=chatHeading();
  $("chatForm").hidden=room.operator||room.status!=="running";
  let read="";
  try{if(visible)localStorage.setItem(key,last);read=localStorage.getItem(key)||""}catch{}
  $("chatCount").textContent=!visible&&last&&last!==read?String(log.length-1-log.findIndex(x=>x.id===read)):"";
- if(!visible||box.dataset.last===key+last)return;
- box.dataset.last=key+last;
- box.innerHTML=log.map(x=>'<div><time>'+kstBar(x.at).slice(11,19)+'</time> <b>'+esc(x.name)+'</b> '+esc(x.text)+'</div>').join("")||"첫 메시지를 보내세요.";
+ if(!visible||box.dataset.last===key+last+dress)return;
+ box.dataset.last=key+last+dress;
+ box.innerHTML=log.map(x=>'<div><time>'+kstBar(x.at).slice(11,19)+'</time> <b>'+styledNick(x.name,appearance(x.name),true)+'</b> '+esc(x.text)+'</div>').join("")||"첫 메시지를 보내세요.";
  box.scrollTop=box.scrollHeight;
 }
 function positionChat(){
@@ -2659,6 +2749,7 @@ $("chatForm").onsubmit=async e=>{
  catch(err){$("chatError").textContent=err.message}
 };
 function view(name){
+ if(name!=="rank")rankHits=[];
  catHits=[];
  if(name!=="chat"&&window.innerWidth<=800)$("chatDock").hidden=true;
  $("chatToggle").classList.toggle("on",!$("chatDock").hidden);
@@ -2666,7 +2757,7 @@ function view(name){
  if(name==="assets"||name==="trade")ledgerTab("assets");
  if(name==="inventory"){if(!room?.operator)return;inventory()}
  else $("inventoryRows").textContent="";
- $("game").dataset.view=name;
+ $("game").dataset.view=name;if(name==="shop")drawShop(true);
  if(name==="news"&&room)announcements();
  document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("on",x.dataset.page===name));
  window.scrollTo?.(0,0);
@@ -2699,5 +2790,196 @@ window.addEventListener("resize",()=>{
   drawChart();drawPerformanceChart();
  }
 });
+const tones=["#83d9ff","#76efd8","#c3a2ff","#ffcf73","#ffa6df"],grades=["입문","레어","에픽","레전드","신화"];
+const things="잔물결 등대 새벽항로 푸른점 비취빛 산호초 해류 비취깃 별안개 성운 자정궤도 달의잔상 황금빛 태양왕 일식 금빛날개 오로라 은하의주인 천상의정원 유성우".split(" ");
+const slots=["닉네임","인장","순위 프레임","채팅 장식"],sigils=["◈","✧","☾","♛","✦"],emptyLook=[-1,-1,-1,-1];
+const hue=i=>tones[Math.floor(i/4)],owned=i=>room.me.styles?.owned.some(x=>x.id===i);
+let draft250=[],pick250=0,styleKey="",shopBusy=false;
+function appearance(name){return room?.players?.find(p=>p.username===name)?.wear||emptyLook}
+function frame250(w){
+ const i=w[2];if(!(i>=0))return "";
+ return ' style="background:linear-gradient('+(115+i*7)+'deg,'+hue(i)+'26,#101a2e 62%);box-shadow:inset 3px 0 '+hue(i)+',inset 0 0 0 1px '+hue(i)+'55;border-radius:9px;padding:10px"';
+}
+function styledNick(name,w=appearance(name),chat=false){
+ const [i,b,,c]=w;
+ return (b>=0?'<span class="wardTag" style="color:'+hue(b)+'">'+sigils[b>>2]+' '+things[b]+'</span>':'')+
+ '<span class="wardNick'+(i>=8?' shine':'')+'" style="'+(i>=0?(i>=8?'--ink:':'color:')+hue(i)+(i>=12?';text-shadow:0 0 10px '+hue(i)+'4a':''):'')+'">'+esc(name)+'</span>'+
+ (chat&&c>=0?' <span style="color:'+hue(c)+'">'+["•","❧","☽","⚜","✧✦✧"][c>>2]+'</span>':'');
+}
+function emblem(i){
+ const g=i>>2,h=hue(i);
+ return '<svg viewBox="-50 -29 100 58" aria-hidden="true"><g fill="none" stroke="'+h+'">'+Array.from({length:g+1},(_,j)=>'<path opacity=".52" transform="rotate('+j*18+')" d="M0 -26 L26 0 0 26 -26 0Z"/>').join("")+'<circle r="17" fill="#101b32"/></g><text fill="'+h+'" text-anchor="middle" y="7" font-size="20">'+["Aa",sigils[g],"▣",["•","❧","☽","⚜","✦"][g]][i%4]+'</text></svg>';
+}
+function drawShop(reset=false){
+ const tab=$("styleTab");tab.hidden=!room?.publicMarket||room.operator;
+ if(tab.hidden||$("game").dataset.view!=="shop")return;
+ const m=room.me,bag=m.styles,prices=m.prices;
+ if(!prices)return;
+ if(reset){draft250=[...bag?.wear||emptyLook];pick250=-1;$("styleMsg").textContent=""}
+ $("styleCash").textContent=money(m.availableCash);$("styleCash").title=won(m.availableCash);
+ const k=+$("kind250").value,sort=$("sort250").selectedIndex;
+ const key=JSON.stringify([bag,draft250,pick250,k,sort,user.username]);
+ if(styleKey===key)return;styleKey=key;
+ let ids=things.map((_,i)=>i).filter(i=>(k<0||i%4===k)&&(sort!==2||owned(i)));
+ if(sort===1)ids.reverse();
+ const cards=$("styleCards"),offset=cards.scrollTop;
+ cards.innerHTML=ids.map(i=>'<button data-item="'+i+'" aria-pressed="'+(i===pick250)+'" style="--tone:'+hue(i)+'"><small>'+grades[i>>2]+' · '+slots[i%4]+'</small>'+emblem(i)+'<strong>'+things[i]+'</strong>'+(owned(i)?"보유 중":money(prices[i]))+'</button>').join("")||"보유한 장식이 없습니다.";cards.scrollTop=offset;
+ $("look").innerHTML='<div'+frame250(draft250)+'>1　'+styledNick(user.username,draft250)+'</div><div>'+styledNick(user.username,draft250,true)+'　반가워요!</div>';
+ $("styleName").textContent=pick250<0?"장식을 선택하세요":things[pick250]+" · "+money(prices[pick250]);
+ $("styleBuy").hidden=pick250<0||!!owned(pick250);
+ $("wardSlots").innerHTML=slots.map((v,j)=>'<div class="wardPair"><small>'+v+'</small><button data-off="'+j+'">'+(draft250[j]<0?"기본":things[draft250[j]]+" ×")+'</button></div>').join("");
+ $("styleWear").disabled=$("styleSave").disabled=draft250.some(i=>i>=0&&!owned(i));
+ $("styleLog").innerHTML=bag?.owned.map(t=>'<p>'+kstBar(t.at)+' · '+things[t.id]+'<br>−'+won(t.price)+'</p>').join("")||"구매 기록 없음";
+}
+$("kind250").onchange=$("sort250").onchange=()=>drawShop();
+$("styleCards").onclick=e=>{const b=e.target.closest("[data-item]");if(!b)return;pick250=+b.dataset.item;draft250[pick250%4]=pick250;$("styleMsg").textContent="미리보기 · 조합 장착을 눌러 적용하세요.";drawShop()};
+$("wardSlots").onclick=e=>{if(e.target.dataset.off!=null){draft250[+e.target.dataset.off]=-1;pick250=-1;drawShop()}};
+async function shopAction(action){
+ if(shopBusy||busy||roomCode!=="PUBLIC")return;
+ const item=pick250,m=room.me,price=m.prices[item];
+ if(action==="buy"){
+  if(price>m.availableCash){$("styleMsg").textContent="사용 가능 잔액이 부족합니다.";return}
+  if(!confirm(things[item]+" · "+won(price)+" 구매\n구매 후 사용 가능 "+won(m.availableCash-price)+"\n총자산 감소 · 환불 불가"))return;
+ }
+ const ver=++epoch;shopBusy=busy=true;
+ try{
+  const d=await api("/rooms/PUBLIC/style","POST",{action,item,wear:draft250,slot:$("outfit").selectedIndex});
+  if(ver!==epoch||roomCode!=="PUBLIC")return;
+  room=d.room;$("chatRows").dataset.last="";render();
+  $("styleMsg").textContent=action==="buy"?things[item]+" 구매 완료 · 잔액 "+won(room.me.availableCash):action==="save"?"조합 저장 완료":"장착 완료";
+ }catch(e){$("styleMsg").textContent=e.message}finally{busy=shopBusy=false}
+}
+$("styleBuy").onclick=()=>shopAction("buy");$("styleWear").onclick=()=>shopAction("wear");$("styleSave").onclick=()=>shopAction("save");
+$("styleLoad").onclick=()=>{const set=room.me.styles?.sets[$("outfit").selectedIndex];if(!set){$("styleMsg").textContent="저장한 조합이 없습니다.";return}draft250=[...set];pick250=-1;drawShop()};
+const pockets=[0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
+const shade250=n=>!n?"zero":pockets.indexOf(n)%2?"hot":"dark";
+const choices250={R:"빨강",B:"검정",O:"홀수",E:"짝수",L:"1–18",H:"19–36",D1:"1–12",D2:"13–24",D3:"25–36"};
+const pickName=k=>choices250[k]||"숫자 "+k,stake250=()=>/^\d{1,13}$/.test($("orbitStake").value)?Number($("orbitStake").value):0;
+let table250="",spin250=null,sel250="",spinBusy=false,spinFrame=0,rankHits=[],lastTap=-Infinity,spinCash=0,spinStart=0,spinKey="",spinRows=[],spinReady=false;
+function makeWheel(){
+ const a=Math.PI/37;
+ $("rotor").innerHTML=pockets.map((n,i)=>'<g transform="rotate('+i*360/37+')"><path d="M'+(-188*Math.sin(a))+' '+(-188*Math.cos(a))+' H'+188*Math.sin(a)+' L'+120*Math.sin(a)+' -120 H'+(-120*Math.sin(a))+'Z" fill="'+(!n?'#098e66':i%2?'#b73e50':'#111b27')+'" stroke="#eacc8b" stroke-width="1"/><text y="-162" font-size="16" font-weight="700" fill="white" text-anchor="middle">'+n+'</text></g>').join("");
+ const button=(k,c)=>'<button class="'+c+'" data-pocket="'+k+'">'+(choices250[k]||k)+'</button>';
+ $("orbitNums").innerHTML=Array.from({length:37},(_,i)=>button(i,shade250(i))).join("");
+ $("orbitChoices").innerHTML=Object.keys(choices250).map(k=>button(k,k==="R"?"hot":k==="B"?"dark":"")).join("");
+}
+function mySpin(){return spin250?.bets.find(b=>b.name===user.username)}
+function orbitSelect(){
+ document.querySelectorAll("[data-pocket]").forEach(el=>el.setAttribute("aria-pressed",String(el.dataset.pocket===sel250)));
+ $("orbitAmount").textContent=money(stake250());
+ $("wheelMsg").textContent=sel250?pickName(sel250)+" · 당첨 시 "+money(stake250()*(sel250[0]==="D"?3:choices250[sel250]?2:36)):"참가할 칸을 선택하세요.";
+}
+function orbitInput(e){
+ const k=e.target.dataset.pocket;
+ if(!k||spinBusy||mySpin()||!spin250||performance.now()>=spinStart)return;
+ sel250=sel250===k?"":k;orbitSelect();
+}
+$("orbitNums").onclick=$("orbitChoices").onclick=orbitInput;$("orbitStake").oninput=orbitSelect;
+function paintSpin(data){
+ const s=data.wheel;
+ if(!s?.id||!table250)return;
+ if(spin250&&s.at<spin250.at){
+  if(!data.log||spin250.id!==s.id)return;
+  data.wheel=spin250;
+  spinReady=true;spinCash=data.cash;spinRows=data.log;$("orbitCash").textContent=money(spinCash);return;
+ }
+ if(data.log){spinReady=true;spinRows=data.log;spinCash=data.cash;$("orbitCash").textContent=money(spinCash)}
+ if(s.id!==spin250?.id){
+  sel250="";spinKey="";spinStart=performance.now()+s.close-s.at;orbitSelect();
+  $("orbitRecent").innerHTML=s.recent.map(n=>'<span class="chip '+shade250(n)+'">'+n+'</span>').join("");
+  $("orbitSummary").textContent="";$("orbitPeople").textContent="";
+ }else spinStart=Math.min(spinStart,performance.now()+s.close-s.at);
+ spin250=s;
+ const mine=mySpin();
+ if(mine&&sel250!==mine.pick){sel250=mine.pick;$("orbitStake").value=mine.stake;orbitSelect()}
+ if(mine&&mine.paid!=null)$("wheelMsg").textContent="이번 판 참가 마감";
+ if(mine&&mine.paid==null)$("wheelMsg").textContent="참가 확정 · "+pickName(mine.pick)+" · "+money(mine.stake);
+ spinKey="";spinList(false);
+}
+function spinList(show){
+ const s=spin250;if(!s)return;
+ const key=s.id+show;if(spinKey===key)return;spinKey=key;
+ const line=(b,who)=>'<div><b>'+esc(who)+'</b> · '+pickName(b.pick)+' · '+money(b.stake)+(b.paid==null?'':'<br>지급 '+money(b.paid)+' · <b class="'+pnlClass(b.paid-b.stake)+'">'+signedMoney(b.paid-b.stake)+'</b>')+'</div>';
+ $("orbitPeople").innerHTML=s.bets.map(b=>line(show?b:{...b,paid:null},b.name)).join("")||"아직 참가자가 없습니다.";
+ $("orbitLog").innerHTML=spinRows.filter(x=>show||x.at<s.close).map(x=>line(x,kstBar(x.at)+" · "+x.result+"번")).join("")||"아직 정산 기록이 없습니다.";
+ if(show){
+  const m=mySpin();$("orbitSummary").textContent=m?"지급 "+money(m.paid)+" · 순손익 "+signedMoney(m.paid-m.stake):"관전";
+  $("orbitRecent").innerHTML=s.recent.map(n=>'<span class="chip '+shade250(n)+'">'+n+'</span>').join("");
+ }
+}
+function spinDraw(){
+ if(!table250)return;
+ spinFrame=requestAnimationFrame(spinDraw);
+ const s=spin250;if(!s)return;
+ const now=performance.now(),t=(now-spinStart)/1000,done=s.result!=null,open=t<0&&!done;
+ const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+ const put=(id,v)=>{if($(id).textContent!==v)$(id).textContent=v};
+ // One acceleration, then coast until a committed result arrives. Land at twelve o'clock.
+ if(!done)spinDraw.coast=undefined;
+ if(done&&spinDraw.id!==s.id){
+  spinDraw.id=s.id;spinDraw.coast=now;spinDraw.t=Math.max(0,t);
+  const at=spinDraw.t,base=(at<1?at*at/2:at-.5)*240;
+  spinDraw.base=base;spinDraw.target=Math.ceil((base+180+pockets.indexOf(s.result)*360/37)/360)*360-pockets.indexOf(s.result)*360/37;
+ }
+ const u=done?(reduced?1:Math.min(1,(now-spinDraw.coast)/2100)):0,show=done&&u===1;
+ const base=t<=0?0:(t<1?t*t/2:t-.5)*240;
+ const angle=done?spinDraw.base+(spinDraw.target-spinDraw.base)*(1-(1-u)**2):base;
+ const ball=done?-2*spinDraw.base+(Math.floor((-2*spinDraw.base-340)/360)*360+2*spinDraw.base)*(1-(1-u)**2):-2*base;
+ if((!reduced||show||open)&&spinDraw.angle!==angle){
+  spinDraw.angle=angle;
+  $("rotor").style.transform="rotate("+angle+"deg)";
+  $("marble").style.transform="rotate("+ball+"deg)";
+ }
+ put("orbitPhase",show?"추첨 결과":open?"참가 마감까지":!done&&t>5?"서버 확인 중":"참가 마감");
+ put("orbitValue",show?String(s.result):open?(-t).toFixed(1)+"초":"•");
+ put("orbitOutcome",show?(s.result===0?"그린":shade250(s.result)==="hot"?"빨강":"검정"):open?"선택 가능":"회전 중");
+ if(show)spinList(true);
+ if(!open&&!spinDraw.followed&&mySpin()&&t<3){spinDraw.followed=true;$("orbit").scrollTop=0}
+ if(open)spinDraw.followed=false;
+ const b=$("orbitBet"),m=mySpin(),v=stake250();
+ const disabled=!!(spinBusy||!spinReady||m||!open||!sel250||v<100||v>1e12||v>spinCash);
+ if(b.disabled!==disabled)b.disabled=disabled;
+ put("orbitBet",spinBusy?"서버 접수 확인 중":!open?"참가 마감":m?"참가 완료":v>spinCash?"잔액 부족":"이번 판 참가 확정");
+ const lock=!!(m||spinBusy||!open);if($("orbitStake").disabled!==lock)$("orbitStake").disabled=lock;
+}
+async function tableCall(action){
+ const table=table250;if(!table)return;
+ try{
+  const d=await api("/rooms/PUBLIC/spin","POST",{table,action,pick:sel250,stake:stake250(),id:spin250?.id});
+  if(table===table250)paintSpin(d);
+ }catch(e){if(table===table250){$("wheelMsg").textContent=e.message+" · 접수 내역 확인 중";refresh()}}
+}
+$("orbitBet").onclick=async()=>{if(spinBusy||$("orbitBet").disabled||!spin250||performance.now()>=spinStart)return;spinBusy=true;$("orbitBet").disabled=true;try{await tableCall("bet")}finally{spinBusy=false}};
+function joinTable(){
+ if(table250||document.hidden||!$("orbit").open)return;
+ spinDraw.angle=null;spinDraw.id=null;
+ table250=crypto.randomUUID();spinReady=false;spin250=null;spinRows=[];spinKey="";sel250="";
+ for(const k of ["orbitCash","orbitOutcome","orbitRecent","orbitSummary","orbitPeople","orbitLog","orbitValue","wheelMsg"])$(k).textContent="";
+ $("orbitStake").value="10000";$("orbitPhase").textContent="연결 중";$("orbitBet").disabled=true;
+ if(wire?.readyState===1)wire.send("table:"+table250);
+ tableCall("enter");spinDraw();
+}
+function leaveTable(){
+ const table=table250;table250="";if(spinFrame)cancelAnimationFrame(spinFrame);spinFrame=0;
+ if(table)fetch("/api/rooms/PUBLIC/spin",{method:"POST",keepalive:true,headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({table,action:"exit"})}).catch(()=>{});
+}
+$("orbit").onclose=()=>{leaveTable();if(roomCode==="PUBLIC")refresh()};
+document.addEventListener("visibilitychange",()=>{rankHits=[];if(document.hidden)leaveTable();else joinTable()});
+window.addEventListener("pagehide",leaveTable);window.addEventListener("pageshow",joinTable);
+function rankTap(){
+ view("rank");
+ if(!room?.publicMarket||roomCode!=="PUBLIC"||room.operator||$("orbit").open)return;
+ const now=performance.now();rankHits=rankHits.filter(x=>now-x<3000);rankHits.push(now);
+ if(rankHits.length===5){rankHits=[];makeWheel();$("orbit").showModal();joinTable()}
+}
+const rankBtn=document.querySelector?.('[data-page="rank"]');
+if(rankBtn){
+ let start;
+ rankBtn.ontouchstart=e=>{start=e.touches.length===1?e.touches[0]:null};
+ rankBtn.ontouchcancel=()=>{start=null};
+ rankBtn.ontouchend=e=>{if(e.cancelable)e.preventDefault();lastTap=performance.now();const t=e.changedTouches[0];if(start&&t&&t.identifier===start.identifier&&Math.hypot(t.clientX-start.clientX,t.clientY-start.clientY)<18)rankTap();start=null};
+ rankBtn.onclick=e=>{if(performance.now()-lastTap>700||!e.detail)rankTap()};
+}
+
 (async()=>{if(token){busy=true;["login","register"].forEach(id=>$(id).disabled=true);try{const d=await api("/auth/verify","POST",{});user=d.user||{id:d.userId,username:d.username,admin:d.admin};const invite=new URL(location.href).searchParams.get("room")||"",legacy=localStorage.getItem("cb_room")||"";await openLobby({invite,legacy});}catch{localStorage.removeItem("cb_token");token=null;user=null;show("auth")}finally{busy=false;["login","register"].forEach(id=>$(id).disabled=false);if(user)renderRoomHistory();}}else show("auth")})();
 </script></body></html>
