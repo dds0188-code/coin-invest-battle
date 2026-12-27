@@ -717,7 +717,7 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 .orbitGrid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 .orbitGrid section{min-width:0}
 #disc{position:relative;width:min(100%,48vh);margin:auto}
-#disc svg{width:100%;display:block}#rotor,#marble{transform-origin:center;transform-box:view-box;will-change:transform}
+#disc svg{width:100%;aspect-ratio:1;display:block}
 #disc>div{position:absolute;inset:25%;display:grid;place-content:center;text-align:center;line-height:1.25}
 #orbitValue{font-size:clamp(25px,4vw,52px);color:#ffdd9a}
 #orbitRecent{display:flex;justify-content:center;gap:4px;flex-wrap:wrap;margin:10px 0}
@@ -2927,15 +2927,14 @@ function spinDraw(){
  const ball=done?-2*spinDraw.base+(Math.floor((-2*spinDraw.base-340)/360)*360+2*spinDraw.base)*(1-(1-u)**2):-2*base;
  if((!reduced||show||open)&&spinDraw.angle!==angle){
   spinDraw.angle=angle;
-  $("rotor").style.transform="rotate("+angle+"deg)";
-  $("marble").style.transform="rotate("+ball+"deg)";
+  // The SVG viewBox is centered on (0,0). Use user coordinates for both pivots.
+  $("rotor").setAttribute("transform","rotate("+angle+" 0 0)");
+  $("marble").setAttribute("transform","rotate("+ball+" 0 0)");
  }
  put("orbitPhase",show?"추첨 결과":open?"참가 마감까지":!done&&t>5?"서버 확인 중":"참가 마감");
  put("orbitValue",show?String(s.result):open?(-t).toFixed(1)+"초":"•");
  put("orbitOutcome",show?(s.result===0?"그린":shade250(s.result)==="hot"?"빨강":"검정"):open?"선택 가능":"회전 중");
  if(show)spinList(true);
- if(!open&&!spinDraw.followed&&mySpin()&&t<3){spinDraw.followed=true;$("orbit").scrollTop=0}
- if(open)spinDraw.followed=false;
  const b=$("orbitBet"),m=mySpin(),v=stake250();
  const disabled=!!(spinBusy||!spinReady||m||!open||!sel250||v<100||v>1e12||v>spinCash);
  if(b.disabled!==disabled)b.disabled=disabled;
