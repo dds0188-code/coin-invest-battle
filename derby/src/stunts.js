@@ -1,3 +1,4 @@
+import {assemble,perform} from './encore.js'
 // Pose from simulation time and recorded reach, so rewinding also rewinds the gag.
 import * as T from 'three'
 const block=new T.BoxGeometry(),ring=new T.TorusGeometry(1,.085,6,28),paint=new Map()
@@ -7,13 +8,15 @@ function prop(r,geo,color){
 }
 export function rig(r){
  r.props=[]
+ if(r.encore)assemble(r)
  if(r.c.id==='robot'){
   for(const c of [0xb15221,0xffda8c])r.props.push(prop(r,block,c))
  }
- if(r.c.id==='penguin'||r.c.id==='shark'){
+ // The new wake and noodles replace the old decorative rings.
+ if(!r.encore&&(r.c.id==='penguin'||r.c.id==='shark')){
   for(let i=0;i<3;i++)r.props.push(prop(r,ring,[0x47b6fa,0x71ebee,0xedffff][i]))
  }
- if(r.c.id==='ramen'){
+ if(!r.encore&&r.c.id==='ramen'){
   for(let i=0;i<3;i++)r.props.push(prop(r,ring,i===1?0xffb029:0xffeb8c))
  }
  if(r.c.id==='roo'){
@@ -22,8 +25,12 @@ export function rig(r){
  r.props.forEach(o=>o.visible=false)
 }
 export function stunt(r,s,t){
+ original(r,s,t)
+ if(r.encore)perform(r,s,t)
+}
+function original(r,s,t){
  const id=r.c.id,k=Math.min(1,(s.reach||0)/1.3),a=6*t+r.i,w=Math.sin(a),hop=Math.abs(w)
- for(const p of r.props)p.visible=k>0
+ if(!r.costume?.length)for(const p of r.props)p.visible=k>0
  if(!k)return
  const special=r.special
  if(special)special.visible=true

@@ -240,7 +240,7 @@ async function prepare(newRoster=true){
     r.head=model.getObjectByName('joint_head');
     r.neck=new THREE.Mesh(neckShape,neckPaint[c.id]);r.neck.visible=false;r.head.parent.add(r.neck);r.anchor=r.head.position.clone();r.axis=new THREE.Vector3()
    }
-   dress(r);if(shared)rig(r);
+   r.encore=!!course.rally;dress(r);if(shared)rig(r);
    if(course.rally){r.contact=new THREE.Mesh(shadowGeo,shadowPaint[i]);g.add(r.contact)}
 
    racers.push(r);thumbnail(c,base)
@@ -367,7 +367,7 @@ function pose(r,s,t,dt){
    }
   }
   // Orient the visible nose at the simulation's leading point in racer-local coordinates.
-  r.model.position.x=r.baseX*r.model.scale.x-(r.head?reach:0);
+  r.model.position.x=r.baseX*r.model.scale.x-(r.head?reach:0)+(r.pivot||0);
   if(s.x>course.length-14){
    const obj=r.head||r.model;
    r.model.updateWorldMatrix(true,true);
@@ -396,6 +396,21 @@ function renderRacers(rs,t,dt,emitting=true){
  if(course.metric)r.g.scale.setScalar(size)
  if(reduceGeometry)detail(r,state==='running'&&s.x<course.length-23&&r.h*size*canvas.height/18<155)
  pose(r,s,t,dt);
+ // A flying pass briefly sweeps both racers’ active props into the gap.
+ // Derive entirely from recorded neighbours so replay needs no mutable timers.
+ if(course.rally&&s.skill&&s.x<course.length-30){
+  for(const j of [r.i-1,r.i+1]){
+   const other=rs[j]
+   if(!other?.skill||!(s.skill==='ultimate'||other.skill==='ultimate'))continue
+   const mix=Math.max(0,1-Math.abs(other.x-s.x)/7)*envelope(other,t)*r.power
+   if(!mix)continue
+   for(const o of r.trim)if(o.visible){
+    o.position.z+=(j-r.i)*mix*.72
+    o.position.y+=mix*(1.4+.35*Math.cos(t*4))
+    o.rotation.z+=mix*Math.PI
+   }
+  }
+ }
  if(r.contact){
   r.contact.position.set(-r.width*.42,-r.height+.064,0);r.contact.visible=state!=='result'||!$('medals').classList.contains('awards')
   r.contact.scale.set(1.45*r.width,1,1.58)
@@ -415,9 +430,28 @@ function setCamera(rs,dt,instant=false){
   const runnerUp=positions.reduce((best,x)=>x<front?Math.max(x,best):best,back)
   const chasing=rs.some(s=>s.skill==='ultimate'&&front-s.x<48&&front-s.x>0)
   const start=ready?0:front-Math.min(mobile?6:8,3+(front-runnerUp)*.19)
-  const aim=Math.min(start,course.length-10)
+  let aim=Math.min(start,course.length-10)
+  let leadStation=front
+  if(course.rally&&!ready&&side<1){
+   // Convert to actual lane positions before framing. Unwrap the lap seam.
+   let predicted=-Infinity, challenger=Infinity
+   for(let i=0;i<rs.length;i++){
+    const s=rs[i],gap=front-s.x
+    const station=doubleLoop.station(s.x,racers[i].lane)+Math.floor(s.x/doubleLoop.lap)*doubleLoop.lap
+    if(!gap)leadStation=station
+    const ahead=station+Math.min(6,s.v*pace()*.08)
+    predicted=Math.max(predicted,ahead-gap*.72)
+    if(s.skill==='ultimate'&&gap<32)challenger=Math.min(challenger,ahead)
+   }
+   const frame=predicted-3-clamp((predicted-challenger)*.32,0,6)
+   aim+=(clamp(frame,leadStation-8,leadStation+6)-aim)*(1-side)
+  }
   if(instant||ready||!Number.isFinite(follow))follow=aim
   else follow+=(aim-follow)*(1-Math.exp(-dt*11))
+  if(course.rally&&!ready&&side<1){
+   const limit=mobile?11:13
+   follow+=(clamp(follow,leadStation-limit,leadStation+limit)-follow)*(1-side)
+  }
   finishMode=side===1
   const f=pathInfo(follow),n=f.normal
   const wide=clamp((74-remain)/44,0,1)
@@ -445,10 +479,11 @@ function setCamera(rs,dt,instant=false){
   const target=f.pos;target.y=2.3
   if(course.rally)target.addScaledVector(n,laneFocus*(1-side)*.73)
   if(course.rally){
-   const pan=(1-side)*(.26*Math.sin(front*.012)+.14)
-   const eye=broadcast.position.copy(target).addScaledVector(n,34).addScaledVector(f.dir,pan*32)
+   // No longitudinal offset during tracking. Ease back to the original finish lens.
+   const eye=broadcast.position.copy(target).addScaledVector(n,34+(1-side)*4)
    eye.y=14.6+1.8*Math.sin(front*.016)*(1-side)+side*2
-   broadcast.fov=THREE.MathUtils.radToDeg(2*Math.atan(Math.max(9.2-1.65*solo*(1-side),half/broadcast.aspect)/36))
+   const framing=half*side+(mobile?19:22)*(1-side)
+   broadcast.fov=THREE.MathUtils.radToDeg(2*Math.atan(Math.max(9.2,framing/broadcast.aspect)/36))
    broadcast.lookAt(target);broadcast.updateProjectionMatrix()
   }
   camera.position.copy(target).addScaledVector(n,35);camera.position.y=20-3*side

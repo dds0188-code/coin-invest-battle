@@ -16,7 +16,7 @@ assert.ok((await req('owner','studio')).ok);
 const room=()=>rows.get('room'),cash=id=>room().players[id].cash;
 assert.ok(!room().derby);
 let r=await watch('a');assert.ok(!('seed'in r));
-assert.equal(r.start-now,15000);assert.equal(r.pace,3.6);assert.equal(r.track,3);
+assert.equal(r.start-now,20000);assert.equal(r.pace,3.6);assert.equal(r.track,3);
 assert.equal(r.pool,16);
 assert.equal((await req('a','ticket',{round:r.id,kind:'win',a:1,b:null,stake:1000,pool:12})).status,409);
 const initial=cash('a'),bet=(id,a,b=null,kind='win',stake=1000)=>req(id,'ticket',{round:r.id,a,b,kind,stake});

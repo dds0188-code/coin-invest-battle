@@ -77,7 +77,7 @@ export function createRace(roster,course,seed,weather='sun',record=true,legs=nul
   }
   if(legs&&finishes.length)finishes.sort((a,b)=>a.t-b.t);
   if(order[0].i!==leader&&t>1&&remain>1){leader=order[0].i;events.push({t,i:leader,type:'lead',name:'선두 교체'});}
-  if(record&&t>=nextFrame){frames.push({t,rs:racers.map(r=>({x:r.x,reach:r.reach,v:r.v,skill:r.skill,duration:r.duration,flourish:r.flourish,until:r.until,finish:r.finish}))});nextFrame=t+1/30}
+  if(record&&t>=nextFrame){frames.push({t,rs:racers.map(r=>({x:r.x,ultimate:r.ultimate,reach:r.reach,v:r.v,skill:r.skill,duration:r.duration,flourish:r.flourish,until:r.until,finish:r.finish}))});nextFrame=t+1/30}
   if(finishes.length===racers.length&&t>Math.max(...finishes.map(f=>f.t))+1.65){done=true;finishes.sort((a,b)=>a.t-b.t)}
  }
  return {racers,events,frames,finishes,step,get t(){return t},get done(){return done},length};

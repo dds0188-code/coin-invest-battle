@@ -1605,7 +1605,7 @@ export class GameRoom {
     const previous=signature(r.draw,r.pool??12);
     while(signature(draw)===previous)draw=crypto.getRandomValues(new Uint32Array(1))[0];
    }
-   r=room.derby={id:crypto.randomUUID(),draw,seed,track:3,pool:16,legs:Array.from(crypto.getRandomValues(new Uint32Array(48))),odds:raceOdds,pace:3.6,start:now+15000,bets:[]};
+   r=room.derby={id:crypto.randomUUID(),draw,seed,track:3,pool:16,legs:Array.from(crypto.getRandomValues(new Uint32Array(48))),odds:raceOdds,pace:3.6,start:now+20000,bets:[]};
    await this.persist(room);
   }
   if(!r)return fail("경기 대기 중",409);
