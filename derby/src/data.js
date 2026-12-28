@@ -10,8 +10,13 @@ export const characters=[
 {id:'shark',name:'수륙양용상어',title:'스케이트보드 상어',color:'#72bbec',normal:'수압 부스터',ultimate:'육지의 해일',motion:'wheel',fx:'water',boost:1.5,ult:2.31,desc:'바다를 떠나 스케이트를 배우고 육상에 진출했다.'},
 {id:'ramen',name:'국물까지완주',title:'라멘 포장마차',color:'#f3b460',normal:'끓는 육수 터보',ultimate:'대왕 라멘 풀가동',motion:'wheel',fx:'steam',boost:1.45,ult:2.20,desc:'영업 중이지만 배달 속도가 너무 빠르다.'},
 {id:'duck',name:'오리배선장',title:'육상 고무오리',color:'#ffdc70',normal:'선풍기 추진',ultimate:'프로펠러 항공모드',motion:'waddle',fx:'bubble',boost:1.47,ult:2.3,desc:'선장 모자 하나로 모든 것이 해결된다고 믿는다.'},
-{id:'wizard',name:'마법카펫대리',title:'양탄자 탑승 마법사',color:'#c8a0fa',normal:'양탄자 가속 주문',ultimate:'금빛 카펫 초월비행',motion:'hover',fx:'magic',boost:1.47,ult:2.34,desc:'뛰지 않는다. 가만히 앉아서 마법만 쓴다.'}
+{id:'wizard',name:'마법카펫대리',title:'양탄자 탑승 마법사',color:'#c8a0fa',normal:'양탄자 가속 주문',ultimate:'금빛 카펫 초월비행',motion:'hover',fx:'magic',boost:1.47,ult:2.34,desc:'뛰지 않는다. 가만히 앉아서 마법만 쓴다.'},
+{id:'crab',name:'집게발주차단속',title:'게 눈 뜬 견인차',color:'#ff7751',normal:'불법주차 싹둑',ultimate:'공중견인 대작전',motion:'wheel',fx:'spark',boost:1.33,ult:1.9,desc:'두 집게로 허공을 접어 당기고 견인 붐을 치켜든다.'},
+{id:'puff',name:'가시풍선유랑단',title:'열기구 고슴도치',color:'#ff86bf',normal:'까치발 이륙',ultimate:'성층권 무임승차',motion:'hop',fx:'bubble',boost:1.33,ult:1.9,desc:'가시에 찔리지 않게 풍선을 밀어 올리고 공중에서 전력질주한다.'},
+{id:'glider',name:'접어타는기장',title:'종이비행기 여우',color:'#74dfea',normal:'접었다 펴기',ultimate:'색종이 곡예비행',motion:'hover',fx:'paper',boost:1.33,ult:1.9,desc:'뒷날개를 접고 스카프를 휘날리며 저공 회전을 선보인다.'},
+{id:'vacuum',name:'먼지먹는역주행',title:'거꾸로 청소기',color:'#a990ff',normal:'흡입구 조준',ultimate:'진공 회오리 발진',motion:'wheel',fx:'steam',boost:1.33,ult:1.9,desc:'바닥 솔을 돌리다 호스로 앞쪽 공기를 빨아들여 튀어 오른다.'},
 ];
+export const finishers={horse:'퇴근 서류 살포',snail:'패각 냉각 해제',roo:'택배 낙하산',ostrich:'깃털 부채춤',penguin:'빙하 파도타기',robot:'버터 토스트 발사',octo:'문어 헬리콥터',cactus:'가시꽃 회전검',shark:'등지느러미 잠항',ramen:'공중 면 뽑기',duck:'프로펠러 수상택시',wizard:'별자리 비행',crab:'쌍집게 박수',puff:'풍선 과팽창',glider:'옆바람 서핑',vacuum:'터보 먼지포'};
 export const courses=[
 {id:'sprint',name:'직선 단거리',meters:800,length:85,shape:'straight',time:'약 25~40초'},
 {id:'classic',name:'그랑프리 중거리',meters:1600,length:128,shape:'straight',time:'약 40~60초'},

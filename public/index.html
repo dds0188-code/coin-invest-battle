@@ -1439,7 +1439,7 @@ function connectFeed(){
    value+=pos.margin+pos.pnl;
   }
   me.total=value;me.unrealizedPnl=Object.entries(me.holdings).reduce((total,[s,q])=>total+q*((point.prices[s]||0)-(me.avgCost?.[s]||0)),0)+(me.positions||[]).reduce((a,p)=>a+p.pnl,0);
-  if(catViewer||table250)return; // Keep the underlying market data current without painting behind the modal.
+  if(catViewer||table250||paddockTab)return; // Keep the underlying market data current without painting behind the modal.
   priceHeader();updateBreadth();marketInfo();queueLiveChart();renderTape();renderBook();
   balanceUI(me);
   const profit=(value/room.settings.startingCash-1)*100;
@@ -1680,7 +1680,7 @@ function leaveTrack(){
  const tab=paddockTab;paddockTab="";
  if(tab)api("/rooms/PUBLIC/derby","POST",{action:"exit",tab}).catch(()=>{});
  $("trackFrame").replaceChildren();if($("trackDialog").open)$("trackDialog").close();
- if(tab&&roomCode==="PUBLIC"&&!document.hidden)refresh()
+ if(tab&&roomCode==="PUBLIC"&&!document.hidden){render();refresh()}
 }
 $("trackExit").onclick=leaveTrack;
 $("trackDialog").onclose=()=>{if(paddockTab)leaveTrack()};
@@ -2154,7 +2154,7 @@ async function operate(kind,sign=1){
 }
 $("whaleBuy").onclick=()=>operate("buy");$("whaleSell").onclick=()=>operate("sell");
 $("whaleUp").onclick=()=>operate("shift");$("whaleDown").onclick=()=>operate("shift",-1);
-function render(){if(!room)return;catSync(room.launch);if(catViewer){catRecover();return}drawShop();announcements();renderChat();
+function render(){if(!room||paddockTab)return;catSync(room.launch);if(catViewer){catRecover();return}drawShop();announcements();renderChat();
  $("game").dataset.operator=room.operator?"yes":"no";
  if(room.operator&&!$("inventoryTab")){
   const tab=document.createElement("button");tab.id="inventoryTab";tab.dataset.page="inventory";tab.textContent="보유 현황·운영";

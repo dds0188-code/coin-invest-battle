@@ -10,3 +10,5 @@ for(const file of files.filter(f=>f.endsWith('.glb.gz'))){
  await writeFile(resolve(dest,file.slice(0,-3)),unpacked)
 }
 console.log('Unpacked',files.length,'offline 3D models');
+
+await import('./rookies.mjs')

@@ -1,0 +1,74 @@
+// Local-space animated accessories. Child of the racer root, outside the scoring mesh.
+import * as T from 'three'
+const box=new T.BoxGeometry(),orb=new T.SphereGeometry(.5,10,7),spike=new T.ConeGeometry(.5,1,8),hoop=new T.TorusGeometry(.5,.055,6,18)
+const cloth=new Map(),gold=0xffc74b,coral=0xff674d,ice=0x7addff,ivory=0xfff3c9
+function piece(r,g,c){
+ if(!cloth.has(c))cloth.set(c,new T.MeshStandardMaterial({color:c,roughness:.34,metalness:.24,emissive:c,emissiveIntensity:.1}))
+ const o=new T.Mesh(g,cloth.get(c));r.g.add(o);o.visible=false;return o
+}
+const kits={
+ horse:[box,ivory,5],snail:[hoop,0xff823d,4],roo:[orb,coral,5],ostrich:[spike,ivory,6],
+ penguin:[spike,ice,6],robot:[box,gold,4],octo:[box,0xf09af7,4],cactus:[orb,0xff5989,6],
+ shark:[spike,0x5ae0e9,5],ramen:[hoop,0xffbe48,5],duck:[orb,0xffe344,4],wizard:[spike,0xbba4ff,6],
+ crab:[box,gold,4],puff:[orb,0x58e2db,4],glider:[box,ivory,5],vacuum:[hoop,0xe695ff,3]
+}
+export function dress(r){
+ const [g,c,n]=kits[r.c.id]
+ r.trim=Array.from({length:n},(_,i)=>piece(r,g,i%2?c:r.c.id==='horse'?0x82e4ff:gold))
+}
+export function act(r,s,t){
+ const id=r.c.id,level=!s.skill?0:s.skill==='ultimate'?3:s.flourish?2:1
+ const k=Math.min((s.reach||0)/1.4,1),v=level*.32,a=t*4+r.i,b=Math.sin(a),u=level===3
+ const strength=Math.max(v,k)
+ for(const {o} of r.joints){
+  const n=o.name
+  if(n.startsWith('joint_jaw'))o.rotation.z+=(n.endsWith('_1')?1:-1)*(.18+.33*Math.sin(a*(1+strength)))
+  if(n.startsWith('joint_boom'))o.rotation.z+=.16*b+.46*strength
+  if(n==='joint_balloons'){o.rotation.z=.17*b;o.scale.setScalar(1+strength*.47)}
+  if(n==='joint_scarf')o.rotation.z=.27*b
+  if(n.startsWith('joint_flap'))o.rotation.x=(n.endsWith('-1')?-1:1)*(.2+b*.28+strength*.78)
+  if(n==='joint_hose')o.rotation.z=b*(.22+.3*strength)
+  if(n==='joint_brush')o.rotation.y=t*(s.skill?14:6)
+ }
+ if(id==='crab')r.height+=strength*(.18+.14*b)
+ if(id==='puff')r.height+=strength*(.69+.24*b)
+ if(id==='glider'){r.model.rotation.x+=.2*b+strength*.64*Math.sin(a*.53);r.height+=.25+strength*(.59+.32*b)}
+ if(id==='vacuum'){r.model.rotation.z=.13*b*strength;r.height+=strength*(.4+.4*b)}
+ if(!k&&level>=2){
+  if(id==='duck'||id==='wizard')r.model.rotation.x+=b*.32
+  if(id==='shark')r.height+=.36*b
+  if(id==='snail')r.special.rotation.x=a*2
+  if(id==='octo')r.special.rotation.y=a*2
+  if(id==='cactus')r.special.rotation.z=a
+  if(id==='penguin')r.model.rotation.x=b*.38
+  if(id==='robot')r.model.scale.y=1+.15*Math.abs(b)
+  if(id==='ramen')r.special.position.y=1.75+.55*Math.abs(b)
+ }
+ const n=r.trim.length
+ for(let i=0;i<n;i++){
+  const o=r.trim[i];o.visible=level>=2&&(u||i%2===0)
+  if(!o.visible)continue
+  const f=(i/n+t*.94)%1,h=i*2*Math.PI/n,L=u?1.35:1
+  const set=(x,y,z,w,d,l,rz=0,rx=0,ry=0)=>{
+   o.position.set(x,y+r.height,z);o.scale.set(w*L,d*L,l*L);o.rotation.set(rx,ry,rz)
+  }
+  switch(id){
+   case 'horse':set(-1-2*f,1.7+.46*Math.sin(a+h),.45*Math.cos(h),.4,.035,.32,a+h,h);break
+   case 'snail':set(-1.4-1.5*f,.73,0,.8-f*.55,.8-f*.55,.76,0,0,Math.PI/2);break
+   case 'roo':set(-1.05+.5*Math.cos(h),2.12+.21*Math.sin(a),.48*Math.sin(h),.69,.39,.77);break
+   case 'ostrich':set(-1.1-.67*Math.cos(h*.4),1.4+.64*Math.sin(h*.4),.13*Math.sin(h),.23,.9,.24,h*.44+.5+.26*b);break
+   case 'penguin':set(-.52-2.5*f,.12,(i%2?1:-1)*.38,.29,.75*(1-f),.4,.63);break
+   case 'robot':set(-.7+.28*Math.cos(h),2+Math.abs(Math.sin(a+h))*.75,.3*Math.sin(h),.34,.12,.28,a+h);break
+   case 'octo':set(-.86+.56*Math.sin(a+h),2.1,.56*Math.cos(a+h),.17,.06,1,0,0,a+h);break
+   case 'cactus':set(-.86+.43*Math.cos(h+a),2.06+.43*Math.sin(h+a),.05,.68,.27,.21,h+a);break
+   case 'shark':set(-.4-2*f,.23+.24*Math.sin(f*3),.47*Math.cos(h),.37,.94*(1-f),.43,.75);break
+   case 'ramen':set(-1,1.4+f,.1*Math.sin(h),.85-f*.52,.85-f*.52,.45,0,1.36+.25*b);break
+   case 'duck':set(-1.25-1.9*f,.23+.13*Math.sin(a+h),.34*Math.sin(h),.46,.35,.32);break
+   case 'wizard':set(-.91+Math.cos(h+a),1.12+Math.sin(h+a),.37*Math.cos(h),.35,.51,.23,h+a);break
+   case 'crab':set(-.98,.82+.84*f,(i%2?1:-1)*.71,.48,.12,.09,.7);break
+   case 'puff':set(-.79+Math.cos(h+a)*.78,1.32+.54*Math.sin(a+h),.57*Math.sin(h),.25,.33,.25);break
+   case 'glider':set(-1.5-f*1.67,.56+f,(i%2?1:-1)*.76,.42,.04,.21,a+h);break
+   case 'vacuum':set(-.16-.9*f,1.3+f,.12,.52+f,.52+f,.6,0,1.35);break
+  }
+ }
+}

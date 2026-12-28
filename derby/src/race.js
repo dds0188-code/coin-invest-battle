@@ -1,11 +1,11 @@
-import {characters} from './data.js';
+import {characters,finishers} from './data.js';
 export function rng(seed){let a=seed>>>0;return ()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296}}
-export function chooseRoster(count,seed){const rand=rng(seed);const pool=[...characters];for(let i=pool.length-1;i>0;i--){let j=Math.floor(rand()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}return pool.slice(0,count)}
-const morphNames={horse:'목요일 무한 연장근무',ostrich:'기린 면접 합격',duck:'잠망경 선장',shark:'잔디 잠수 영법',roo:'초장거리 특송',robot:'토스트 위성 발사',ramen:'면발 새총 발사',wizard:'양탄자 증축',cactus:'가시 풍차 대회전',octo:'트랙 당겨 출근',penguin:'얼음 파도 서핑',snail:'터보 패각 폭주'};
+export function chooseRoster(count,seed,size=characters.length){const rand=rng(seed);const pool=characters.slice(0,size);for(let i=pool.length-1;i>0;i--){let j=Math.floor(rand()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}return pool.slice(0,count)}
+const morphNames={crab:'무한 견인 레일',puff:'초대형 풍선 편대',glider:'접이식 장거리 여객기',vacuum:'진공터널 개통',horse:'목요일 무한 연장근무',ostrich:'기린 면접 합격',duck:'잠망경 선장',shark:'잔디 잠수 영법',roo:'초장거리 특송',robot:'토스트 위성 발사',ramen:'면발 새총 발사',wizard:'양탄자 증축',cactus:'가시 풍차 대회전',octo:'트랙 당겨 출근',penguin:'얼음 파도 서핑',snail:'터보 패각 폭주'};
 export function createRace(roster,course,seed,weather='sun',record=true,legs=null){
  let rand=rng(seed),steps=0;const length=course.length;let t=0, done=false, nextFrame=0, leader=-1;const frames=[],events=[],finishes=[];
  const racers=roster.map((c,i)=>({i,c,x:0,v:0,noise:rand()*6.28,phase:rand()*6.28,base:legs?3.54*(.98+rand()*.04):2.88*(.94+rand()*.12),next:4+rand()*5,skill:null,until:0,ultimate:false,ultCheck:0,finish:null,surge:0,reach:0,last:0}));
- const push=(r,type)=>{r.skill=type;r.until=t+(type==='ultimate'?2.6+rand()*1.2:1.65+rand()*.65);events.push({t,i:r.i,type,name:type==='ultimate'?r.c.ultimate:r.c.normal});if(type==='ultimate')r.ultimate=true;};
+ const push=(r,type)=>{r.skill=type;r.flourish=type==="normal"&&r.x>=length/3;r.until=t+(type==='ultimate'?2.6+rand()*1.2:1.65+rand()*.65);events.push({t,i:r.i,type,name:type==='ultimate'?'초필살 · '+r.c.ultimate:r.flourish?'필살 · '+finishers[r.c.id]:r.c.normal});if(type==='ultimate')r.ultimate=true;};
  function step(dt){
   if(done)return;
   if(legs&&steps%108===0){
@@ -47,7 +47,7 @@ export function createRace(roster,course,seed,weather='sun',record=true,legs=nul
   }
   if(legs&&finishes.length)finishes.sort((a,b)=>a.t-b.t);
   if(order[0].i!==leader&&t>1&&remain>1){leader=order[0].i;events.push({t,i:leader,type:'lead',name:'선두 교체'});}
-  if(record&&t>=nextFrame){frames.push({t,rs:racers.map(r=>({x:r.x,reach:r.reach,v:r.v,skill:r.skill,until:r.until,finish:r.finish}))});nextFrame=t+1/30}
+  if(record&&t>=nextFrame){frames.push({t,rs:racers.map(r=>({x:r.x,reach:r.reach,v:r.v,skill:r.skill,flourish:r.flourish,until:r.until,finish:r.finish}))});nextFrame=t+1/30}
   if(finishes.length===racers.length&&t>Math.max(...finishes.map(f=>f.t))+1.65){done=true;finishes.sort((a,b)=>a.t-b.t)}
  }
  return {racers,events,frames,finishes,step,get t(){return t},get done(){return done},length};
