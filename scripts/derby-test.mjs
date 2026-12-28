@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {GameRoom} from '../src/index.ts';
-import {official,field,stadium,grand,STEP} from '../derby/src/shared.js';
+import {official,field,stadium,grand,rally,STEP} from '../derby/src/shared.js';
 import {createRace,sampleFrame} from '../derby/src/race.js';
 let now=1800000000000;Date.now=()=>now;
 const rows=new Map(),storage={async get(k){return structuredClone(rows.get(k))},async put(k,v){rows.set(k,structuredClone(v))},async setAlarm(t){this.at=t},async getAlarm(){return this.at}};
@@ -16,7 +16,7 @@ assert.ok((await req('owner','studio')).ok);
 const room=()=>rows.get('room'),cash=id=>room().players[id].cash;
 assert.ok(!room().derby);
 let r=await watch('a');assert.ok(!('seed'in r));
-assert.equal(r.start-now,15000);assert.equal(r.pace,3.6);assert.equal(r.track,2);
+assert.equal(r.start-now,15000);assert.equal(r.pace,3.6);assert.equal(r.track,3);
 assert.equal(r.pool,16);
 assert.equal((await req('a','ticket',{round:r.id,kind:'win',a:1,b:null,stake:1000,pool:12})).status,409);
 const initial=cash('a'),bet=(id,a,b=null,kind='win',stake=1000)=>req(id,'ticket',{round:r.id,a,b,kind,stake});
@@ -30,9 +30,11 @@ const people=(await (await req('a','watch',{tab:secondTab})).json()).viewers;
 assert.deepEqual(people.map(v=>v.name).sort(),['a','b','c']);
 await req('a','exit',{tab:secondTab});await req('owner','exit');
 assert.equal((await watch('a')).viewers.length,3);
+assert.equal(rally.laps,2)
+assert.equal(rally.length/rally.laps,doubleLoop.lap)
 const result=official(r.draw,room().derby.seed,room().derby.legs,16,r.track),[a,b]=result.order;
 assert.equal(result.order.length,8);
-const sim=createRace(field(r.draw),grand,room().derby.seed,'sun',true,room().derby.legs);
+const sim=createRace(field(r.draw),rally,room().derby.seed,'sun',true,room().derby.legs);
 while(!sim.done)sim.step(STEP);
 assert.deepEqual(sim.finishes.map(x=>x.i),result.order);
 assert.ok((await Promise.all([bet('a',a),bet('a',a)])).every(x=>x.ok));
@@ -140,7 +142,7 @@ for(let i=0;i<14000;i++){
 assert.ok(min>.99999&&max<1.00001&&crossError<1e-6)
 const stats=a=>[Math.min(...a),a.reduce((x,y)=>x+y)/a.length,Math.max(...a)]
 console.log('Metric 120 races: min/mean/max',{seconds:stats(durations),gapAtFirst:stats(laneSpread),leadChanges:stats(leaders),min,max,crossError})
-import {station} from '../derby/src/oval.js'
+import {station,doubleLoop} from '../derby/src/oval.js'
 let laneError=0
 for(let lane=-9.45;lane<9.46;lane+=2.7){
  const point=s=>{
@@ -155,3 +157,10 @@ for(let lane=-9.45;lane<9.46;lane+=2.7){
  assert.ok(Math.abs(point(1400)[0])<1e-6)
 }
 assert.ok(laneError<.0001);console.log('Lane arc relative error',laneError)
+
+for(const lane of [-9.45,0,9.45]){
+ for(const t of [0,700,1400])assert.ok(Math.abs(doubleLoop.oval(doubleLoop.station(t,lane))[0])<1e-6)
+}
+for(const {i,t} of sim.finishes){
+ assert.ok(Math.abs(sampleFrame(sim.frames,t).rs[i].x-1400)<1e-6)
+}

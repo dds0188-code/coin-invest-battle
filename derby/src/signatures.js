@@ -18,7 +18,7 @@ export function dress(r){
 }
 export function act(r,s,t){
  const id=r.c.id,level=!s.skill?0:s.skill==='ultimate'?3:s.flourish?2:1
- const k=Math.min((s.reach||0)/1.4,1),v=level*.32,a=t*4+r.i,b=Math.sin(a),u=level===3
+ const k=Math.min((s.reach||0)/1.4,1),v=level*.32*(r.power??1),a=t*4+r.i,b=Math.sin(a),u=level===3
  const strength=Math.max(v,k)
  for(const {o} of r.joints){
   const n=o.name
@@ -35,13 +35,13 @@ export function act(r,s,t){
  if(id==='glider'){r.model.rotation.x+=.2*b+strength*.64*Math.sin(a*.53);r.height+=.25+strength*(.59+.32*b)}
  if(id==='vacuum'){r.model.rotation.z=.13*b*strength;r.height+=strength*(.4+.4*b)}
  if(!k&&level>=2){
-  if(id==='duck'||id==='wizard')r.model.rotation.x+=b*.32
-  if(id==='shark')r.height+=.36*b
+  if(id==='duck'||id==='wizard')r.model.rotation.x+=b*.32*(r.power??1)
+  if(id==='shark')r.height+=.36*b*(r.power??1)
   if(id==='snail')r.special.rotation.x=a*2
   if(id==='octo')r.special.rotation.y=a*2
   if(id==='cactus')r.special.rotation.z=a
-  if(id==='penguin')r.model.rotation.x=b*.38
-  if(id==='robot')r.model.scale.y=1+.15*Math.abs(b)
+  if(id==='penguin')r.model.rotation.x=b*.38*(r.power??1)
+  if(id==='robot')r.model.scale.y=1+.15*Math.abs(b)*(r.power??1)
   if(id==='ramen')r.special.position.y=1.75+.55*Math.abs(b)
  }
  const n=r.trim.length

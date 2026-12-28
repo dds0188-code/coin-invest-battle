@@ -6,7 +6,7 @@
 <main><section class="game" id="game"><div class="bar"><div><span class="live" id="phase">PRE-RACE</span><strong id="courseLabel">직선 단거리</strong><span class="sub" id="weatherLabel">☀ 맑음</span></div><div class="clock"><span id="distance">800m</span><b id="clock">00:00.00</b></div></div>
 <div class="stage" id="stage"><canvas id="view"></canvas><div id="medals" hidden></div><div class="cameraTag"><i></i><span id="cameraTag">CAM 01 · TRACKSIDE</span></div><div id="countdown"></div><div class="ticker" id="ticker"><span class="ticktag">LIVE</span><div id="comment">출전 선수들이 입장하고 있습니다.</div></div><div class="loading" id="loading">3D 경주장 준비 중<span></span></div><div class="finishmask" id="finishmask"></div></div>
 <div class="progress"><span>START</span><div id="trackMap" class="trackMap"></div><span>FINISH</span></div>
-<div class="controlbar"><button id="start" class="primary">▶ 경기 시작</button><button id="new" class="secondary">↻ 새판 준비</button><button id="pause" class="ghost" disabled>Ⅱ 일시정지</button><button id="replay" class="ghost" disabled>◉ 결승 리플레이</button><button id="photo" class="ghost" disabled>📷 사진 판독</button></div></section>
+<div class="controlbar"><button id="quality" class="ghost" title="다음 경기부터 적용">화질 · 원본</button><button id="start" class="primary">▶ 경기 시작</button><button id="new" class="secondary">↻ 새판 준비</button><button id="pause" class="ghost" disabled>Ⅱ 일시정지</button><button id="replay" class="ghost" disabled>◉ 결승 리플레이</button><button id="photo" class="ghost" disabled>📷 사진 판독</button></div></section>
 <aside><div class="panel" id="booth">
 <div class="paneltitle"><span>01</span><h2>승부 예측</h2><small id="timer">연결 중</small></div>
 <p id="slip">경기장을 준비합니다.</p>
@@ -16,7 +16,7 @@
 <button class="primary" id="send" disabled>예측 확정</button></div>
 <div role="status" id="status"></div><p id="account"></p>
 <details><summary>규칙 · 내 정산 기록</summary>
-<p>관전만 해도 자동 진행합니다. 접수 15초 · 경기 시간은 실제 골인에 따라 결정 · 상위 3명 결승 리플레이 및 시상 18초. 총 1,400m · 3바퀴 · 8명. 동일한 기본 능력 범위와 기술 배율로 경쟁합니다. 변신으로 길어진 목과 몸은 결승까지 유지되며, 늘어난 머리나 몸체의 앞끝이 먼저 선을 통과하면 골인입니다. 균등 가정 시 단승 1/8, 복승 1/28, 쌍승 1/56, 삼쌍승 1/336이며 실제 결과는 경기마다 달라집니다. 배당은 원금 포함입니다. 1판 1회, 100원~1조 원. 확정 후 변경 불가. 출발 전 모두 퇴장하면 환불하며 출발 후에는 퇴장해도 정산합니다. 가상 잔액과 순위에 반영됩니다. 전액 손실 가능 · 구매 및 환전 불가.</p><div id="ledger"></div></details>
+<p>관전만 해도 자동 진행합니다. 접수 15초 · 경기 시간은 실제 골인에 따라 결정 · 상위 3명 결승 리플레이 및 시상 18초. 총 1,400m · <span id="laps">2</span>바퀴 · 8명. 동일한 기본 능력 범위와 기술 배율로 경쟁합니다. 변신으로 길어진 목과 몸은 결승까지 유지되며, 늘어난 머리나 몸체의 앞끝이 먼저 선을 통과하면 골인입니다. 균등 가정 시 단승 1/8, 복승 1/28, 쌍승 1/56, 삼쌍승 1/336이며 실제 결과는 경기마다 달라집니다. 배당은 원금 포함입니다. 1판 1회, 100원~1조 원. 확정 후 변경 불가. 출발 전 모두 퇴장하면 환불하며 출발 후에는 퇴장해도 정산합니다. 가상 잔액과 순위에 반영됩니다. 전액 손실 가능 · 구매 및 환전 불가.</p><div id="ledger"></div></details>
 <button id="private" hidden>자유 연습 · 계좌 미연동</button>
 </div>
 <div class="panel settings"><div class="paneltitle"><span>01</span><h2>경기 설정</h2><small>RACE OFFICE</small></div><label>출전 인원<select id="count"><option>3</option><option selected>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label><label>경기장<select id="course"></select></label><label>날씨<select id="weather"><option value="random">무작위</option><option value="sun">맑음</option><option value="rain">비</option><option value="night">야간</option></select></label><details><summary>선수 직접 선택</summary><div id="team"></div><button id="assign">명단 적용</button></details><p class="hint">새판 준비 시 출전 명단이 바뀝니다. 경기 시작 후에는 바뀌지 않습니다.</p></div>
