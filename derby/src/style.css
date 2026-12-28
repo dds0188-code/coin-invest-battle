@@ -15,3 +15,14 @@
 @media(max-width:720px){#ticket{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#mode,#first:has(+[hidden]){grid-column:1/-1}#ticket button{align-self:end;min-height:44px}.lineup{grid-column:1/-1}#roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.runner{min-width:0}.runner img{display:none}.runner strong{overflow-wrap:anywhere}.bar .sub{display:none}.clock{white-space:nowrap}.bar strong{font-size:11px}}
 
 @media(max-width:720px){.racerLabel small{font-size:11px;color:#ffe49e}.racerLabel{padding:1px 4px}}
+
+body:not(.shared) #raceStrip{display:none}
+#raceStrip{position:sticky;top:0;z-index:40;background:#13242e;border:1px solid #45616a;border-radius:10px;margin:0 0 10px;padding:7px 12px;box-shadow:0 3px 14px #0004}
+#raceStrip>div{display:flex;align-items:center;justify-content:space-between;gap:9px}
+#raceTime{font:800 24px/1.25 system-ui;font-variant-numeric:tabular-nums;color:#ffda87}
+#headCount{font-size:13px;color:#75e4c9;white-space:nowrap}
+#crowd{display:flex;flex:1;gap:6px;overflow-x:auto;scrollbar-width:thin;padding:3px 0}
+#crowd span{border-radius:6px;background:#263c49;padding:3px 9px;font-size:13px;white-space:nowrap}
+#crowd em{font-style:normal;color:#ffda87;margin-left:6px}
+#game:fullscreen #raceStrip{flex:none;margin:0}
+@media(max-width:600px){#raceStrip{padding:5px 8px}#stageText{font-size:14px}#raceTime{font-size:21px}}

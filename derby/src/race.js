@@ -1,12 +1,27 @@
 import {characters} from './data.js';
 export function rng(seed){let a=seed>>>0;return ()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296}}
 export function chooseRoster(count,seed){const rand=rng(seed);const pool=[...characters];for(let i=pool.length-1;i>0;i--){let j=Math.floor(rand()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}return pool.slice(0,count)}
-export function createRace(roster,course,seed,weather='sun',record=true){
- const rand=rng(seed), length=course.length;let t=0, done=false, nextFrame=0, leader=-1;const frames=[],events=[],finishes=[];
- const racers=roster.map((c,i)=>({i,c,x:0,v:0,noise:rand()*6.28,phase:rand()*6.28,base:2.88*(.94+rand()*.12),next:4+rand()*5,skill:null,until:0,ultimate:false,ultCheck:0,finish:null,surge:0,last:0}));
+const morphNames={horse:'목요일 무한 연장근무',ostrich:'기린 면접 합격',duck:'잠망경 선장',shark:'잔디 잠수 영법',roo:'초장거리 특송',robot:'토스트 위성 발사',ramen:'면발 새총 발사',wizard:'양탄자 증축',cactus:'가시 풍차 대회전',octo:'트랙 당겨 출근',penguin:'얼음 파도 서핑',snail:'터보 패각 폭주'};
+export function createRace(roster,course,seed,weather='sun',record=true,legs=null){
+ let rand=rng(seed),steps=0;const length=course.length;let t=0, done=false, nextFrame=0, leader=-1;const frames=[],events=[],finishes=[];
+ const racers=roster.map((c,i)=>({i,c,x:0,v:0,noise:rand()*6.28,phase:rand()*6.28,base:legs?3.54*(.98+rand()*.04):2.88*(.94+rand()*.12),next:4+rand()*5,skill:null,until:0,ultimate:false,ultCheck:0,finish:null,surge:0,reach:0,last:0}));
  const push=(r,type)=>{r.skill=type;r.until=t+(type==='ultimate'?2.6+rand()*1.2:1.65+rand()*.65);events.push({t,i:r.i,type,name:type==='ultimate'?r.c.ultimate:r.c.normal});if(type==='ultimate')r.ultimate=true;};
  function step(dt){
-  if(done)return; t+=dt;
+  if(done)return;
+  if(legs&&steps%108===0){
+   const key=legs[steps/108];
+   if(key==null)throw Error("Race segment not available");
+   rand=rng(key);
+   for(const r of racers){
+    r.surge=(rand()-.5)*.32;
+    const trigger=rand(),gain=rand();
+    if(!r.goal&&r.x>length*.36&&r.x<length*.97&&trigger<.16){
+     r.goal=1.6+gain*2.2;
+     events.push({t,i:r.i,type:'morph',name:morphNames[r.c.id]});
+    }
+   }
+  }
+  steps++;t+=dt;
   const order=[...racers].sort((a,b)=>b.x-a.x); const front=order[0].x, remain=length-front;
   for(const r of racers){
    if(r.finish!==null){r.v=Math.max(.45,r.v-dt*.88);r.x=Math.min(length+8,r.x+r.v*dt);continue}
@@ -22,16 +37,19 @@ export function createRace(roster,course,seed,weather='sun',record=true){
    // Independent peaks, weather grip, and drafting, not forced winners.
    const draft=behind>1.5&&behind<8?.055:0;
    const slip=weather==='rain'&&r.c.motion==='wheel'?.94:1;
-   let target=r.base*(1+pulse+draft)*fatigue*slip;
+   let target=r.base*(1+pulse+draft+r.surge)*fatigue*slip;
    if(r.skill)target*=r.skill==='ultimate'?r.c.ult:r.c.boost;
    target*=Math.min(1,t/.65+.09);r.v+=(target-r.v)*Math.min(1,dt*3.5);
-   let old=r.x;r.x+=r.v*dt;
+   // x tracks the leading point. Body travel and extension are distinct.
+   const old=r.x,extra=r.goal?Math.min(r.goal-r.reach,dt*2.1):0;
+   r.reach+=extra;r.x+=r.v*dt+extra;
    if(r.x>=length){const cross=t-dt+dt*(length-old)/(r.x-old);r.finish=cross;r.skill=null;finishes.push({i:r.i,t:cross});}
   }
+  if(legs&&finishes.length)finishes.sort((a,b)=>a.t-b.t);
   if(order[0].i!==leader&&t>1&&remain>1){leader=order[0].i;events.push({t,i:leader,type:'lead',name:'선두 교체'});}
-  if(record&&t>=nextFrame){frames.push({t,rs:racers.map(r=>({x:r.x,v:r.v,skill:r.skill,until:r.until,finish:r.finish}))});nextFrame=t+1/30}
+  if(record&&t>=nextFrame){frames.push({t,rs:racers.map(r=>({x:r.x,reach:r.reach,v:r.v,skill:r.skill,until:r.until,finish:r.finish}))});nextFrame=t+1/30}
   if(finishes.length===racers.length&&t>Math.max(...finishes.map(f=>f.t))+1.65){done=true;finishes.sort((a,b)=>a.t-b.t)}
  }
  return {racers,events,frames,finishes,step,get t(){return t},get done(){return done},length};
 }
-export function sampleFrame(frames,t){if(!frames.length)return null;let l=0,h=frames.length-1;while(l<h){let m=(l+h+1)>>1;if(frames[m].t<=t)l=m;else h=m-1;}let a=frames[l],b=frames[Math.min(l+1,frames.length-1)],d=b.t>a.t?Math.max(0,Math.min(1,(t-a.t)/(b.t-a.t))):0;return {t,rs:a.rs.map((r,i)=>({...r,x:r.x+(b.rs[i].x-r.x)*d,v:r.v+(b.rs[i].v-r.v)*d}))}}
+export function sampleFrame(frames,t){if(!frames.length)return null;let l=0,h=frames.length-1;while(l<h){let m=(l+h+1)>>1;if(frames[m].t<=t)l=m;else h=m-1;}let a=frames[l],b=frames[Math.min(l+1,frames.length-1)],d=b.t>a.t?Math.max(0,Math.min(1,(t-a.t)/(b.t-a.t))):0;return {t,rs:a.rs.map((r,i)=>({...r,reach:r.reach+(b.rs[i].reach-r.reach)*d,x:r.x+(b.rs[i].x-r.x)*d,v:r.v+(b.rs[i].v-r.v)*d}))}}

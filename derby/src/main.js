@@ -1,6 +1,7 @@
 import './style.css';
+import {rig,stunt} from './stunts.js';
 import {field,stadium,STEP} from './shared.js';
-let shared=true,round,offset=0,busy=false,timer,requesting=0;
+let revealed=[],shared=true,round,offset=0,busy=false,timer,requesting=0;
 const serverTime=()=>performance.now()+offset;
 const pace=()=>shared?(round?.pace||1):1;
 let raceClock=0;
@@ -50,9 +51,20 @@ function buildWorld(){
  disposeTree(stageWorld);stageWorld=new THREE.Group();scene.add(stageWorld);
  trackWidth=Math.max(6,count*1.34+1);scene.background=new THREE.Color(weather.sky);scene.fog=new THREE.Fog(weather.sky,44,200);sun.intensity=weather.id==='night'?1.15:weather.id==='rain'?1.3:2.6;hemi.intensity=weather.id==='night'?1.0:1.45;fill.intensity=weather.id==='night'?1.55:.7;
  const ground=meshMat(weather.ground,.96);ground.map=turfTex;const plane=new THREE.Mesh(new THREE.PlaneGeometry(800,800),ground);plane.rotation.x=-Math.PI/2;plane.position.y=-.035;plane.receiveShadow=true;stageWorld.add(plane);
- const trackMat=meshMat(weather.id==='rain'?0x887260:0xc3a37d,.97);const sand=document.createElement('canvas');sand.width=sand.height=128;const sx=sand.getContext('2d');sx.fillStyle='#a89c8e';sx.fillRect(0,0,128,128);const sr=rng(314);for(let q=0;q<8500;q++){let k=100+sr()*100;sx.fillStyle='rgba('+k+','+k+','+k+',.26)';sx.fillRect(sr()*128,sr()*128,1,1)}const sandTex=new THREE.CanvasTexture(sand);sandTex.wrapS=sandTex.wrapT=THREE.RepeatWrapping;sandTex.repeat.set(5,7);sandTex.colorSpace=THREE.SRGBColorSpace;trackMat.map=sandTex;trackMat.side=THREE.DoubleSide;const laneMat=meshMat(0x9b906d);laneMat.side=THREE.DoubleSide;const borderMat=meshMat(0xb1b78c);borderMat.side=THREE.DoubleSide;
+ const trackMat=meshMat(weather.id==='rain'?0x887260:0xc3a37d,.97);const sand=document.createElement('canvas');sand.width=sand.height=128;const sx=sand.getContext('2d');sx.fillStyle='#a89c8e';sx.fillRect(0,0,128,128);const sr=rng(314);for(let q=0;q<8500;q++){let k=100+sr()*100;sx.fillStyle='rgba('+k+','+k+','+k+',.26)';sx.fillRect(sr()*128,sr()*128,1,1)}const sandTex=new THREE.CanvasTexture(sand);sandTex.wrapS=sandTex.wrapT=THREE.RepeatWrapping;sandTex.repeat.set(shared?18:5,7);sandTex.colorSpace=THREE.SRGBColorSpace;trackMat.map=sandTex;trackMat.side=THREE.DoubleSide;const laneMat=meshMat(0x9b906d);laneMat.side=THREE.DoubleSide;const borderMat=meshMat(0xb1b78c);borderMat.side=THREE.DoubleSide;
  const from=course.shape==='oval'?0:-14,to=course.shape==='oval'?course.length/(course.laps||1):course.length+16;
  strip(0,trackWidth,.018,trackMat,from,to);strip(-trackWidth/2,.18,.026,borderMat,from,to);strip(trackWidth/2,.18,.026,borderMat,from,to);
+ if(shared){
+  // Short alternating rail markings give the tracking camera a fixed speed reference.
+  const edge=new THREE.InstancedMesh(new THREE.BoxGeometry(.92,.08,.21),meshMat(0xffedb0),80);
+  const marker=new THREE.Object3D();
+  for(let i=0;i<80;i++){
+   const x=3*(i%40),v=trackPos(x,(i<40?-1:1)*trackWidth/2);
+   marker.position.set(v.x,.06,v.z);const dir=pathInfo(x).dir;
+   marker.rotation.y=-Math.atan2(dir.z,dir.x);marker.updateMatrix();edge.setMatrixAt(i,marker.matrix)
+  }
+  stageWorld.add(edge)
+ }
  // fine naturally weathered racing lane boundaries
  for(let i=1;i<count;i++)strip((i-count/2)*1.34,.027,.035,laneMat,from,to);
  const railM=meshMat(0xd3dbd6,.42,.12),postM=meshMat(0x66777c,.5,.15),mul=course.shape==='oval'?1:0;
@@ -113,13 +125,21 @@ async function prepare(newRoster=true){
  if(newRoster||roster.length!==count)roster=chooseRoster(count,seed);
  }
  try{const models=await Promise.all(roster.map(load));if(token!==generation)return;raceGroup.clear();racers=[];for(let i=0;i<count;i++){
-   const c=roster[i],base=models[i],g=new THREE.Group(),model=base.clone(true);g.add(model);raceGroup.add(g);const joints=[];model.traverse(o=>{if(o.name.startsWith('joint_'))joints.push({o,rest:o.rotation.clone(),pos:o.position.clone()})});const special=model.getObjectByName('Special');if(special)special.visible=false;const box=new THREE.Box3();model.updateMatrixWorld(true);model.traverse(o=>{if(!o.isMesh)return;let node=o;while(node&&node!==model){if(node===special)return;node=node.parent}o.geometry.computeBoundingBox();box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld));});const h=box.max.y;model.position.x=-box.max.x;const lane=(i-(count-1)/2)*1.34;const r={i,c,g,model,joints,special,h,lane,height:0,dir:new THREE.Vector3(1,0,0)};racers.push(r);thumbnail(c,base)
+   const c=roster[i],base=models[i],g=new THREE.Group(),model=base.clone(true);g.add(model);raceGroup.add(g);const joints=[];model.traverse(o=>{if(o.name.startsWith('joint_'))joints.push({o,rest:o.rotation.clone(),pos:o.position.clone()})});const special=model.getObjectByName('Special');if(special)special.visible=false;const box=new THREE.Box3();model.updateMatrixWorld(true);model.traverse(o=>{if(!o.isMesh)return;let node=o;while(node&&node!==model){if(node===special)return;node=node.parent}o.geometry.computeBoundingBox();box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld));});const h=box.max.y;model.position.x=-box.max.x;const lane=(i-(count-1)/2)*1.34;const r={i,c,g,model,joints,special,h,lane,baseX:-box.max.x,width:box.max.x-box.min.x,height:0,dir:new THREE.Vector3(1,0,0)};if(shared&&['horse','ostrich','duck'].includes(c.id)){
+    r.head=model.getObjectByName('joint_head');
+    r.neck=new THREE.Mesh(neckShape,neckPaint[c.id]);r.neck.visible=false;model.add(r.neck)
+   }
+   if(shared)rig(r);
+   racers.push(r);thumbnail(c,base)
   }
   if(!shared||!stageWorld.children.length)buildWorld();resize();rosterHTML();$('courseLabel').textContent=course.name;$('weatherLabel').textContent=({sun:'☀',rain:'☂',night:'☾'})[weather.id]+' '+weather.name;$('distance').textContent=course.meters.toLocaleString('ko-KR')+'m';$('clock').textContent='00:00.00';setPhase('PRE-RACE');comment('출전 명단 확정. 선수들이 출발선에 대기합니다.');state='ready';$('loading').hidden=true;controls();renderRacers(roster.map(()=>({x:0,v:0})),0,.016,false);setCamera(roster.map(()=>({x:0})),.016,true);if(shared&&round.seed!=null&&!busy)sync();
  }catch(e){console.error(e);$('loading').textContent='3D 모델을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.';state='error';controls()}
 }
+const neckShape=new THREE.CylinderGeometry(1,1,1,12).rotateZ(Math.PI/2);
+const neckPaint={horse:meshMat(0xb47243),ostrich:meshMat(0xe0b790),duck:meshMat(0xffce41)};
+const toLane=new THREE.Matrix4(),partPose=new THREE.Matrix4();
 function pose(r,s,t,dt){
- let moving=s.v>.15,active=s.skill,ult=active==='ultimate',phase=(moving?s.x/Math.sqrt(pace())*(r.c.motion==='stride'?6.0:r.c.motion==='hop'?5.2:5.6):0)+r.i*.6;
+ let moving=s.v>.15,active=s.skill,ult=active==='ultimate',phase=(moving?(s.x-(s.reach||0))/Math.pow(pace(),.44)*(r.c.motion==='stride'?6.0:r.c.motion==='hop'?5.2:5.6):0)+r.i*.6;
  let u=active?clamp((s.until-t)/.4,0,1):0, transform=ult?Math.min(1,u):active?Math.min(.75,u):0;
  r.height=0;let lean=0,tilt=0,scale=1;
  if(r.special){r.special.visible=!!active;r.special.scale.setScalar(Math.max(.01,1+(ult?.16:0)*transform))}
@@ -161,6 +181,37 @@ function pose(r,s,t,dt){
   if(r.c.id==='wizard'){r.height+=ult?1.22*transform:.25;lean=-.08}
  }
  r.model.rotation.z=lean;r.model.rotation.x=tilt;
+ if(shared&&round.legs){
+  const reach=s.reach||0;
+  if(r.special){r.special.rotation.set(0,0,0);if(r.c.id==='ramen')r.special.position.y=1.75}
+  if(r.neck)r.neck.rotation.z=0;
+  if(r.c.id==='octo')for(const j of r.joints)if(j.o.name.startsWith('joint_leg'))j.o.scale.y=1;
+  if(r.head){
+   const p=r.head.position;r.neck.visible=reach>0;
+   const radius=r.c.id==='ostrich'?.085:.155;
+   r.neck.position.set(p.x+reach/2-.08,p.y-.065,p.z);
+   r.neck.scale.set(reach+.36,radius,radius);
+   p.x+=reach;
+  }else if(reach)r.model.scale.x+=reach/r.width;
+  stunt(r,s,t);
+  // Orient the visible nose at the simulation's leading point in racer-local coordinates.
+  r.model.position.x=r.baseX*r.model.scale.x-(r.head?reach:0);
+  if(s.x>course.length-14){
+   const obj=r.head||r.model;
+   r.model.updateWorldMatrix(true,true);
+   toLane.copy(r.g.matrixWorld).invert();
+   const fx=r.special?.visible;if(r.special)r.special.visible=false;
+   let x=-Infinity;
+   obj.traverseVisible(part=>{
+    if(!part.isMesh||part===r.neck||r.props.includes(part))return;
+    const pos=part.geometry.attributes.position,m=partPose.multiplyMatrices(toLane,part.matrixWorld).elements;
+    for(let j=0;j<pos.count;j++)x=Math.max(x,m[0]*pos.getX(j)+m[4]*pos.getY(j)+m[8]*pos.getZ(j)+m[12]);
+
+   });
+   if(r.special)r.special.visible=fx;
+   if(Number.isFinite(x))r.model.position.x-=x*clamp((s.x-course.length+14)/8,0,1)
+  }
+ }
 }
 function renderRacers(rs,t,dt,emitting=true){
  for(let r of racers){let s=rs[r.i]||{x:0,v:0};const lineupOffset=(r.i-(racers.length-1)/2)*2.7;const previewBlend=state==='ready'?(shared?clamp((round.start-serverTime()-700)/2200,0,1):1):state==='countdown'?clamp((countdown-1.8)/1.65,0,1):0;const f=pathInfo(s.x+lineupOffset*previewBlend),p=f.pos.clone().addScaledVector(f.normal,r.lane);r.dir.copy(f.dir);pose(r,s,t,dt);p.y=r.height;r.g.position.copy(p);r.g.rotation.y=-Math.atan2(f.dir.z,f.dir.x);if(s.skill&&emitting)emit(r,s.skill==='ultimate',dt)}
@@ -168,24 +219,38 @@ function renderRacers(rs,t,dt,emitting=true){
 function setCamera(rs,dt,instant=false){
  const positions=rs.map(r=>r.x),front=Math.max(...positions),back=Math.min(...positions);
  let aim=clamp(front-(shared?2.8:4),0,course.length+1);if(state==='ready'||state==='countdown')aim=1;
- if(front>=Math.max(course.length*.80,course.length-camera.right+2.4)&&state==='running'){finishMode=true;aim=course.length-3}
+ if((!shared||!round?.legs)&&front>=Math.max(course.length*.80,course.length-camera.right+2.4)&&state==='running'){finishMode=true;aim=course.length-3}
  if(state==='result'||state==='replay'||state==='photo') {finishMode=true;aim=course.length-1.4}
- if(instant)follow=aim;else follow+=(aim-follow)*(1-Math.exp(-dt*(shared?5.4:4.2)));
- const f=pathInfo(follow),v=f.pos;const targetPos=v.clone();targetPos.y=1.32;const n=f.normal;
+ const side=shared&&round.legs&&!photo&&state!=='replay'&&state!=='photo'&&state!=='ready';
+ // A fixed tangent view of the final bend covers the approach and the line.
+ const blend=side?clamp((front/course.length-.845)/.055,0,1):0;
+ const ease=blend*blend*(3-2*blend);
+ if(ease>0){finishMode=true;aim+=(course.length-16-aim)*ease}
+ const wide=Math.max(1,21/camera.right,10/camera.top);
+ const zoom=1/(1+ease*(wide-1));
+ if(camera.zoom!==zoom){camera.zoom=zoom;camera.updateProjectionMatrix()}
+ if(instant||ease===1)follow=aim;else follow+=(aim-follow)*(1-Math.exp(-dt*(shared?7:4.2)));
+ const f=pathInfo(follow),v=f.pos,n=f.normal;
+ if(ease>0){
+  // Lock to world X at the stripe, keeping the last bend and runoff in view.
+  v.lerp(new THREE.Vector3(-9,0,-6),ease);
+  n.lerp(new THREE.Vector3(0,0,1),ease).normalize()
+ }
+ const targetPos=v.clone();targetPos.y=1.32;
  if(photo){camera.position.copy(v).addScaledVector(f.dir,9).addScaledVector(n,3.2);camera.position.y=3.9;camera.lookAt(targetPos)}else{
   camera.position.copy(v).addScaledVector(n,18);camera.position.y=8.8;camera.lookAt(targetPos);
  }
  sun.position.copy(v).add(new THREE.Vector3(-6,14,10));sun.target.position.copy(v);sun.target.position.y=0;sun.target.updateMatrixWorld();
  $('cameraTag').textContent=photo?'CAM 03 · PHOTO FINISH':finishMode?'CAM 02 · FINISH LINE':'CAM 01 · TRACKSIDE';
 }
-function resize(){const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);const a=w/h,vertical=Math.max(7.9,trackWidth*.67+3.1),horizontal=Math.max(vertical*a,16.3,count*2.44+3);camera.left=-horizontal/2;camera.right=horizontal/2;camera.top=horizontal/(2*a);camera.bottom=-horizontal/(2*a);camera.updateProjectionMatrix()}
+function resize(){const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);const a=w/h,vertical=Math.max(7.9,trackWidth*.67+3.1),horizontal=Math.max(vertical*a,16.3,count*(shared?2.15:2.44)+3);camera.left=-horizontal/2;camera.right=horizontal/2;camera.top=horizontal/(2*a);camera.bottom=-horizontal/(2*a);camera.updateProjectionMatrix()}
 new ResizeObserver(resize).observe(el);
 const worldVec=new THREE.Vector3();function projectLabels(){const w=el.clientWidth,h=el.clientHeight;for(const r of racers){const label=$('label'+r.i);if(!label)continue;worldVec.copy(r.g.position);worldVec.y+=r.h+.20;worldVec.project(camera);label.style.display=Math.abs(worldVec.x)>1.04||Math.abs(worldVec.y)>1.03?'none':'';label.style.left=clamp((worldVec.x*.5+.5)*w,mobile?12:48,w-(mobile?12:48))+'px';label.style.top=(-worldVec.y*.5+.5)*h+'px'}}
 function updateUI(rs,t){
  if(shared){
   const ms=round.start-serverTime();
   $('timer').textContent=ms>0?'마감 '+Math.ceil(ms/1000)+'초':round.result?'다음 '+Math.max(0,Math.ceil((round.next-serverTime())/1000))+'초':'접수 마감';
-  $('send').disabled=busy||!!round.ticket||round.out||ms<=0||state!=='ready';
+  $('send').disabled=busy||!!$('status').dataset.offline||!!round.ticket||round.out||ms<=0||state!=='ready';
   $('distance').textContent='1,400m · '+Math.min(3,1+Math.floor(Math.max(...rs.map(s=>s.x))/120))+'/3';
   if(ms>0&&ms<=3450)$('countdown').textContent=Math.ceil(ms/1000);
   else $('countdown').textContent='';
@@ -194,7 +259,7 @@ $('clock').textContent=fmt(t);const order=rs.map((s,i)=>({i,x:s.x,finish:s.finis
 function start(){
  if(shared||state!=='ready')return;state='countdown';race=createRace(roster,course,seed^0xa55388,weather.id);countdown=3.45;eventsSeen=0;paused=false;setPhase('STARTING');$('countdown').textContent='3';$('log').innerHTML='';comment('출발 3초 전!');rateSound('start');controls();resize();
 }
-function events(){while(eventsSeen<race.events.length){const e=race.events[eventsSeen++],c=roster[e.i];if(e.type==='lead'){comment(c.name+' 선두 탈환!');log(c.name+' 선두 교체',e.t)}else{comment((e.type==='ultimate'?'⚡ 초필살기! ':'')+c.name+' · '+e.name,e.type);log(c.name+' · '+e.name,e.t,e.type);rateSound(e.type)} }}
+function events(){while(eventsSeen<race.events.length){const e=race.events[eventsSeen++],c=roster[e.i];if(e.type==='morph'){comment(c.name+' · '+e.name+'!');log(c.name+' · '+e.name,e.t,'ultimate')}else if(e.type==='lead'){comment(c.name+' 선두 탈환!');log(c.name+' 선두 교체',e.t)}else{comment((e.type==='ultimate'?'⚡ 초필살기! ':'')+c.name+' · '+e.name,e.type);log(c.name+' · '+e.name,e.t,e.type);rateSound(e.type)} }}
 function showResults(){
  state='result';paused=false;setPhase('OFFICIAL');$('lineupTitle').textContent='공식 순위';const results=race.finishes;const winner=roster[results[0].i];comment('우승! '+winner.name+' · '+fmt(results[0].t));$('results').innerHTML=results.slice(0,3).map((f,i)=>'<div class="podium"><b>'+(['🥇 1위','🥈 2위','🥉 3위'][i])+'</b><img src="'+thumbnails.get(roster[f.i].id)+'" alt=""><strong>'+roster[f.i].name+'</strong><small>'+fmt(f.t)+(i?' · +'+((f.t-results[0].t)/pace()).toFixed(3)+'초':'')+'</small></div>').join('')+'<div class="resultList">'+results.slice(3).map((f,i)=>(i+4)+'위 '+roster[f.i].name+' '+fmt(f.t)).join('　')+'</div>';rateSound('finish');controls()
 }
@@ -210,18 +275,19 @@ function rainfall(dt){rain.visible=weather.id==='rain';if(!rain.visible)return;c
 let frameCount=0;
 function frame(now){requestAnimationFrame(frame);let dt=clamp((now-frameLast)/1000,0,.25);frameLast=now;if(state==='loading'||state==='error')return;frameCount++;
  if(state==='countdown'&&!paused){countdown-=dt;if(countdown<=.02){$('countdown').textContent='GO!';state='running';setPhase('LIVE');comment('출발! 모두 출발선을 통과합니다.');setTimeout(()=>{if(state==='running')$('countdown').textContent=''},700);rateSound('start');controls()}else $('countdown').textContent=countdown>3?'3':Math.ceil(countdown).toString()}
- let rs=race?.racers.map(r=>({x:r.x,v:r.v,skill:r.skill,until:r.until,finish:r.finish}))||roster.map(()=>({x:0,v:0}));
+ let rs=race?.racers.map(r=>({x:r.x,reach:r.reach,v:r.v,skill:r.skill,until:r.until,finish:r.finish}))||roster.map(()=>({x:0,v:0}));
  let time=race?race.t:now/1000;
  if(state==='running'&&!paused){
   if(shared){
-   const target=Math.max(0,(serverTime()-round.start)*pace()/1000);
+   const target=Math.max(0,(serverTime()-round.start-(round.legs&&!round.result?320:0))*pace()/1000);
    // Small time corrections converge without reversing the camera or runners.
    const ideal=raceClock+dt*pace();
    raceClock=target-raceClock>pace()*.6?target:Math.max(raceClock,ideal+clamp(target-ideal,-dt*pace()*.18,dt*pace()*.18));
-   const end=raceClock;
+   if(round.result)raceClock=Math.max(raceClock,(round.finish-round.start)*pace()/1000+STEP);
+   const end=round.legs?Math.min(raceClock,7.2*revealed.length):raceClock;
    while(!race.done&&race.t+STEP<=end)race.step(STEP);
   }else simAccumulator+=dt;while(simAccumulator>=1/60){race.step(1/60);simAccumulator-=1/60}
-  rs=race.racers.map(r=>({x:r.x,v:r.v,skill:r.skill,until:r.until,finish:r.finish}));time=race.t;
+  rs=race.racers.map(r=>({x:r.x,reach:r.reach,v:r.v,skill:r.skill,until:r.until,finish:r.finish}));time=race.t;
   if(shared&&race.frames.length&&!race.done){
    time=Math.max(0,raceClock-STEP);
    rs=sampleFrame(race.frames,time).rs;
@@ -243,30 +309,70 @@ function frame(now){requestAnimationFrame(frame);let dt=clamp((now-frameLast)/10
 if(import.meta.env.DEV)window.__derby={get state(){return state},get roster(){return roster},get race(){return race},get models(){return modelCache},get renderer(){return renderer},get stats(){return renderer.info.render},async all(){return Promise.all(characters.map(load))},fast(){if(!race)return;state='running';while(!race.done)race.step(1/60);showResults()}};
 resize();requestAnimationFrame(frame);
 const won=x=>x.toLocaleString('ko-KR',{maximumFractionDigits:2})+'원';
-const slip=x=>({win:'단승',pair:'복승',exact:'쌍승'})[x.kind]+' '+(x.a+1)+'번'+(x.b===null?'':' · '+(x.b+1)+'번')+' / '+won(x.stake);
+const slip=x=>({win:'단승',pair:'복승',exact:'쌍승',triple:'삼쌍승'})[x.kind]+' '+(x.a+1)+'번'+(x.b===null?'':' · '+(x.b+1)+'번')+(x.c==null?'':' · '+(x.c+1)+'번')+' / '+won(x.stake);
+const raceStrip=$('raceStrip'),home=raceStrip.nextElementSibling;
+document.addEventListener('fullscreenchange',()=>{
+ if(document.fullscreenElement===$('game'))$('game').prepend(raceStrip);
+ else home.before(raceStrip);
+ resize()
+});
+const put=(el,value)=>{if(el.textContent!==value)el.textContent=value};
+let lastCrowd='';
+function updateStrip(){
+ if(!shared||!round||document.hidden)return;
+ const t=serverTime(),pre=t<round.start,done=!!round.result;
+ const ms=(done?round.next:pre?round.start:round.finish)-t;
+ const n=Math.ceil(ms/1000);
+ const stale=$('status').dataset.offline;
+ put($('stageText'),stale?'연결 재확인 중':done?'결과 발표 · 다음 접수까지':pre?'예측 접수 중 · 경기 시작까지':!round.finish?'출발 확인 중':ms>0?'경기 진행 중 · 결과까지':'결과 확인 중');
+ put($('raceTime'),stale||!Number.isFinite(n)?'--:--':n<=0?'00:00':String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'));
+ if(!pre||stale)$('send').disabled=true;
+ const people=round.viewers||[],key=JSON.stringify([stale,people,pre,done]);
+ if(key===lastCrowd)return;
+ lastCrowd=key;
+ put($('headCount'),stale?'접속 확인 중':'접속 '+people.length+'명');
+ $('crowd').replaceChildren(...(stale?[]:people).map(v=>{
+  const chip=document.createElement('span'),tag=document.createElement('em');
+  chip.textContent=v.name;tag.textContent=!v.entered?'관전':done?'결과 확정':pre?'참가':'참가 중';
+  chip.append(tag);return chip
+ }))
+}
+setInterval(updateStrip,250);
 function schedule(){
  clearTimeout(timer);
  if(!shared||document.hidden)return;
- const boundary=round?.next||round?.finish||round?.start;
+ let boundary=round?.next||round?.finish||round?.start;
+ if(round?.legs&&!round.result)boundary=Math.min(boundary,round.start+round.legs.length*2000);
  timer=setTimeout(()=>sync(),$('status').dataset.offline?4000:Math.max(150,Math.min(9000,(boundary||serverTime()+3500)-serverTime()+70)));
 }
 async function sync(action='watch',data={}){
  if(!shared||document.hidden)return;
- const serial=++requesting,at=performance.now();
+ clearTimeout(timer);const serial=++requesting,at=performance.now();
  try{
-  const d=await parent.trackRequest(action,data);
+  const d=await Promise.race([parent.trackRequest(action,data),new Promise((_,reject)=>{
+   timer=setTimeout(()=>reject(Error('응답 지연')),8500)
+  })]);
   if(serial!==requesting||!shared)return;
-  offset=d.now-(at+performance.now())/2;
+  offset=d.now-performance.now()+Math.min(1000,(performance.now()-at)/2);
   const changed=d.id!==round?.id;
+  if(changed)revealed=[];
+  if(d.legs)revealed.splice(0,revealed.length,...d.legs);
   round=d;
   if(changed){
    $('lineupTitle').textContent='출전 명단';
    const opts=field(d.draw).map((v,i)=>'<option value="'+i+'">'+(i+1)+' · '+v.name+'</option>').join('');
-   $('first').innerHTML=$('second').innerHTML=opts;$('second').value='1';
+   const choice=$('mode').value;
+   const names={win:'단승 · 1위',pair:'복승 · 1·2위 순서 무관',exact:'쌍승 · 1·2위 순서대로',triple:'삼쌍승 · 1~3위 순서대로'};
+   $('mode').replaceChildren(...Object.entries(d.odds).filter(([,v])=>v).map(([k,v])=>new Option(names[k]+' '+v+'배',k)));
+   if(d.odds[choice])$('mode').value=choice;
+   $('mode').onchange();
+   $('first').innerHTML=$('second').innerHTML=$('third').innerHTML=opts;$('third').value='2';$('second').value='1';
    $('status').textContent='';prepare(true)
   }
   if(state==='ready'&&d.seed!=null){
-   raceClock=0;race=createRace(roster,course,d.seed,'sun');eventsSeen=0;state='running';paused=false;
+   raceClock=0;race=createRace(roster,course,d.seed,'sun',true,d.legs?revealed:null);eventsSeen=0;state='running';paused=false;
+   if(!d.result&&!document.fullscreenElement&&$('stage').getBoundingClientRect().top<0)
+    window.scrollTo(0,Math.max(0,scrollY+$('game').getBoundingClientRect().top-raceStrip.offsetHeight-6));
    $('log').innerHTML='';setPhase('LIVE');comment('트리플 파크 · 출발!');controls();rateSound('start');
   }
   $('private').hidden=!d.studio;
@@ -284,16 +390,16 @@ async function sync(action='watch',data={}){
   if(serial!==requesting)return;
   $('status').textContent=e.message+' · 내역 재확인 중';$('status').dataset.offline='1';
   if(!round)$('loading').textContent='공개 거래소에서 입장해 주세요.'
- }finally{if(serial===requesting){busy=false;schedule()}}
+ }finally{if(serial===requesting){busy=false;updateStrip();schedule()}}
 }
-$('mode').onchange=()=>{$('second').hidden=$('mode').value==='win'};
+$('mode').onchange=()=>{$('third').hidden=$('mode').value!=='triple';$('second').hidden=$('mode').value==='win'};
 $('send').onclick=()=>{
  if(!round||busy||serverTime()>=round.start)return;
- const kind=$('mode').value,a=+$('first').value,b=kind==='win'?null:+$('second').value,stake=+$('stake').value;
- if(a===b||!Number.isSafeInteger(stake)||stake<100||stake>1e12||stake>round.cash){$('status').textContent='선수 중복 또는 참가액을 확인하세요.';return}
- if(!confirm(slip({kind,a,b,stake})+'\n가상 원화로 참가합니다. 확정 후 취소할 수 없습니다.'))return;
+ const kind=$('mode').value,a=+$('first').value,b=kind==='win'?null:+$('second').value,c=kind==='triple'?+$('third').value:undefined,stake=+$('stake').value;
+ if(c===a||c===b||a===b||!Number.isSafeInteger(stake)||stake<100||stake>1e12||stake>round.cash){$('status').textContent='선수 중복 또는 참가액을 확인하세요.';return}
+ if(!confirm(slip({kind,a,b,c,stake})+' · '+round.odds[kind]+'배'+'\n가상 원화로 참가합니다. 확정 후 취소할 수 없습니다.'))return;
  busy=true;clearTimeout(timer);$('send').disabled=true;$('status').textContent='접수 확인 중';
- sync('ticket',{round:round.id,kind,a,b,stake})
+ sync('ticket',{round:round.id,kind,a,b,c,stake})
 };
 $('private').onclick=async()=>{
  try{

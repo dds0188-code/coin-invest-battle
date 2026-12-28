@@ -42,8 +42,10 @@ export function reelTenths([a,b,c]:number[]){
  if(a===b&&b===c)return [10000,1000,500,200,100,60,40,30][a];
  return a===b||a===c||b===c?20:0;
 }
-type Ticket={uid:string;stake:number;a:number;b:number|null;kind:"win"|"pair"|"exact";paid?:number};
-type Derby={pace?:number;id:string;draw:number;seed:number;start:number;finish?:number;done?:number;order?:number[];bets:Ticket[]};
+const raceOdds={win:8,pair:27,exact:55,triple:320};
+const oldOdds={win:7,pair:25,exact:50,triple:0};
+type Ticket={c?:number;uid:string;stake:number;a:number;b:number|null;kind:"win"|"pair"|"exact"|"triple";paid?:number};
+type Derby={legs?:number[];odds?:typeof raceOdds;pace?:number;id:string;draw:number;seed:number;start:number;finish?:number;done?:number;order?:number[];bets:Ticket[]};
 type Player = {derbyLog?:(Omit<Ticket,"uid">&{round:string;at:number;refund:boolean;draw:number;order?:number[]})[];reels?:ReelReceipt[];styles?:StyleBag;spins?:SpinLog[]; flightCarry?:number;flights?:Flight[]; spotResults?:Results; contractResults?:Results; entries?:{at:number;symbol:string;side:string;price:number;quantity:number;margin:number;fee:number}[]; lastChat?:number; fundingLog?:{at:number;symbol:string;side:string;amount:number;rate:number}[]; buyFees?:Record<string,number>; adjustment?:number; publicPolicy?:number; lastWave?:string; out?:boolean; periods?:{day:number;week:number;daily:number;weekly:number}; retries?:number; lastFill?:number; admitted?:number; nextAt?:number;lastAt?:number;newsId?:string;target?:string;holdUntil?:number; lastBuys?:Record<string,number>;quick?:number; seed?:number;floor?:number;futuresCount?:number; fees?:number;liquidations?:number;requests?:string[]; positions?:Position[];settlements?:{entry?:number;entryFee?:number;funding?:number;orderId?:string;released?:number;credit?:number;cost?:number;left?:number;quantity?:number;price?:number;levels?:number;symbol:string;side:string;profit:number;reason:string;at:number}[]; userId:string; username:string; cash:number; holdings:Record<string,number>; avgCost?:Record<string,number>; realizedPnl?:number; joinedAt:number; trades:number };
 type LimitOrder = Stops & { automatic?:boolean; id:string; userId:string; symbol:string; side:"buy"|"sell"; price:number; quantity:number; remaining:number; createdAt:number };
 type Fill = { order?:string;fee?:number;basis?:number;entryFee?:number; source?:string; contract?:string; style?:string;impact?:number; id:string; userId:string; username:string; symbol:string; side:"buy"|"sell"; price:number; quantity:number; total:number; at:number };
@@ -1557,7 +1559,7 @@ export class GameRoom {
   if(!refund&&!r.order){
    // @ts-ignore Shared pure JS simulation, also bundled by Vite.
    const engine=await import("../derby/src/shared.js");
-   const result=engine.official(r.draw,r.seed);
+   const result=engine.official(r.draw,r.seed,r.legs);
    r.order=result.order;r.finish=r.start+Math.ceil(result.duration/(r.pace||1));
    if(now<r.finish!){await this.persist(room);return}
   }
@@ -1565,8 +1567,8 @@ export class GameRoom {
   const [a,b]=r.order||[];
   for(const bet of r.bets){
    const p=room.players[bet.uid];
-   const win=bet.kind==="win"?bet.a===a:bet.a===a&&bet.b===b||bet.kind==="pair"&&bet.a===b&&bet.b===a;
-   const paid=refund?bet.stake:win?bet.stake*({win:7,pair:25,exact:50}[bet.kind]):0;
+   const win=bet.kind==="triple"?bet.a===a&&bet.b===b&&bet.c===r.order?.[2]:bet.kind==="win"?bet.a===a:bet.a===a&&bet.b===b||bet.kind==="pair"&&bet.a===b&&bet.b===a;
+   const paid=refund?bet.stake:win?bet.stake*(r.odds||oldOdds)[bet.kind]:0;
    if(!p||!flightTransfer(p,BigInt(paid)*100n))throw Error("Invalid derby settlement");
    bet.paid=paid;
    const {uid,...ticket}=bet;
@@ -1595,29 +1597,40 @@ export class GameRoom {
   this.paddock.set(key,{id:uid,until:now+18000});
   let r=room.derby;
   if(action==="watch"&&(!r||r.done&&now>=r.done+18000)){
-   const [draw,seed]=crypto.getRandomValues(new Uint32Array(2));
-   r=room.derby={id:crypto.randomUUID(),draw,seed,pace:3,start:now+55000,bets:[]};
+   let [draw,seed]=crypto.getRandomValues(new Uint32Array(2));
+   if(r){
+    // @ts-ignore Same public roster used by the race client.
+    const {field}=await import("../derby/src/shared.js");
+    const signature=(n:number)=>field(n).map((v:{id:string})=>v.id).sort().join("/");
+    const previous=signature(r.draw);
+    while(signature(draw)===previous)draw=crypto.getRandomValues(new Uint32Array(1))[0];
+   }
+   r=room.derby={id:crypto.randomUUID(),draw,seed,legs:Array.from(crypto.getRandomValues(new Uint32Array(34))),odds:raceOdds,pace:3.6,start:now+55000,bets:[]};
    await this.persist(room);
   }
   if(!r)return fail("경기 대기 중",409);
   let mine=r.bets.find(x=>x.uid===uid);
   if(action==="ticket"){
-   const {stake,kind,a,b}=body;
+   const {stake,kind,a,b}=body,c=kind==="triple"?body.c:undefined;
    if(room.operator===uid||p.out||r.id!==body.round)return fail("참가할 수 없는 경기입니다.",409);
-   if(mine&&(mine.a!==a||mine.b!==b||mine.kind!==kind||mine.stake!==stake))return fail("이미 참가했습니다.",409);
+   if(mine&&(mine.c!==c||mine.a!==a||mine.b!==b||mine.kind!==kind||mine.stake!==stake))return fail("이미 참가했습니다.",409);
    if(!mine){
     if(now>=r.start||r.done)return fail("접수 마감",409);
     const lane=(x:number)=>Number.isInteger(x)&&x>=0&&x<8;
-    if(!["win","pair","exact"].includes(kind)||!lane(a)||(kind==="win"?b!==null:!lane(b)||a===b))return fail("선택을 확인하세요.");
+    if((kind==="triple"?(!r.odds?.triple||!lane(c)||c===a||c===b):!["win","pair","exact"].includes(kind))||!lane(a)||(kind==="win"?b!==null:!lane(b)||a===b))return fail("선택을 확인하세요.");
     const cash=this.flightBalance(room,p).availableCash;
     if(!Number.isSafeInteger(stake)||stake<100||stake>1e12||!Number.isFinite(cash)||stake>cash||!flightTransfer(p,-BigInt(stake)*100n))return fail("참가액 또는 주문 가능 잔액을 확인하세요.");
-    mine={uid,stake,a,b,kind};r.bets.push(mine);
+    mine={uid,stake,a,b,c,kind};r.bets.push(mine);
     await this.persist(room);
     const alarm=await this.state.storage.getAlarm?.();
     if(!alarm||alarm>r.start)await this.state.storage.setAlarm(r.start);
    }
   }
-  return json({now,id:r.id,draw:r.draw,start:r.start,pace:r.pace||1,seed:r.order?r.seed:undefined,finish:r.finish,
+  const viewers=[...new Set(Array.from(this.paddock.values(),v=>v.id))]
+   .filter(id=>id!==room.operator&&room.players[id])
+   .map(id=>({name:room.players[id].username,entered:r.bets.some(b=>b.uid===id)}));
+  return json({viewers,odds:r.odds||oldOdds,now,id:r.id,draw:r.draw,start:r.start,pace:r.pace||1,seed:r.order?r.seed:undefined,
+   legs:r.order?r.legs?.slice(0,Math.floor((now-r.start)/2000)+1):undefined,finish:r.finish,
    result:r.done?r.order:undefined,next:r.done?r.done+18000:undefined,
    ticket:mine,log:p.derbyLog||[],cash:this.flightBalance(room,p).availableCash,out:p.out,
    studio:body.identity.admin===true&&room.operator===uid});
