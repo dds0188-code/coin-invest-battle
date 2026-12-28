@@ -72,7 +72,7 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 .positionRow button,#modeTabs button,#futureBox button{flex:1;font-size:13px;padding:8px 5px}
 .positionRow .ticker{text-align:left;background:none;color:#87c9ff;padding:0;font-size:16px}
 #positionsPanel{min-width:0}#settlements{font-size:12px}
-#game #pricepanel{padding:13px 14px 7px}
+#game #pricepanel{padding:13px 14px 7px;overflow:visible;height:auto;max-height:none;min-width:0}
 .instrument,.tools{display:flex;align-items:center;gap:9px}
 #selectedname{margin:0;font-size:17px}
 #lastPrice{display:block;font-size:25px;letter-spacing:-.03em;font-weight:750}
@@ -552,10 +552,10 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
   --desk-height:clamp(596px,77dvh,824px);
   grid-template-columns:clamp(256px,20%,314px) minmax(0,1fr) clamp(226px,17%,306px) clamp(292px,22%,365px)!important;
   grid-template-areas:"market chart flow trade" "market ledger ledger ledger"!important;
-  grid-template-rows:var(--desk-height) auto;align-items:stretch;gap:8px
+  grid-template-rows:minmax(var(--desk-height),max-content) auto;align-items:stretch;gap:8px
  }
- #game[data-view=trade] :is(#tradepanel,#marketpanel,#pricepanel,#flow){
-  height:100%;min-height:0;box-sizing:border-box;overflow:auto;scrollbar-width:thin;align-self:stretch
+ #game[data-view=trade] :is(#tradepanel,#marketpanel,#flow){
+  contain:size;height:100%;min-height:0;box-sizing:border-box;overflow:auto;scrollbar-width:thin;align-self:stretch
  }
  #game[data-view=trade] #marketpanel{contain:size;display:flex;flex-direction:column;gap:2px;min-height:0}
  #game[data-view=trade] #marketpanel>*{flex:none}
@@ -574,9 +574,9 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
  #game[data-view=trade] #tradepanel{align-content:start;grid-auto-rows:max-content;scroll-padding:10px 0 65px}
  #game[data-view=trade] #tradepanel :is(#submittrade,.row:has(>#openLong)){position:sticky;bottom:0;z-index:1;box-shadow:0 10px 0 var(--panel)}
  #game[data-view=trade] #tradepanel .row:has(>#openLong){background:var(--panel);padding-top:5px}
- #game[data-view=trade] #pricepanel{display:flex;flex-direction:column;gap:2px}
+ #game[data-view=trade] #pricepanel{display:flex;flex-direction:column;gap:2px;align-self:stretch;min-height:max-content;box-sizing:border-box;overflow:visible;height:auto}
  #game[data-view=trade] #pricepanel>*{flex:none}
- #game[data-view=trade] #pricepanel #chart{flex:1 0 210px;min-height:210px;height:0;min-width:0}
+ #game[data-view=trade] #pricepanel #chart{flex:1 0 210px;min-height:210px;height:210px;min-width:0;width:100%;contain:size}
  #game[data-view=trade] #flow{
   display:grid;grid-template-columns:minmax(0,1fr)!important;
   grid-template-rows:minmax(0,1.12fr) minmax(0,1fr);overflow:hidden;gap:6px
@@ -617,7 +617,7 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
   #game[data-view=trade] #owned .positionRow .extra[open],#game[data-view=trade] #owned .limitExit{grid-column:1/-1}
  }
  @container terminal (960px <= width < 1220px){
-  #game[data-view=trade] #roomLayout #roomMain #exchangeGrid:is(.grid){grid-template-columns:clamp(238px,24cqw,265px) minmax(0,1fr) clamp(270px,27cqw,300px)!important;grid-template-areas:"market chart trade" "market flow trade" "market ledger ledger"!important;grid-template-rows:clamp(580px,70dvh,695px) 230px auto}
+  #game[data-view=trade] #roomLayout #roomMain #exchangeGrid:is(.grid){grid-template-columns:clamp(238px,24cqw,265px) minmax(0,1fr) clamp(270px,27cqw,300px)!important;grid-template-areas:"market chart trade" "market flow trade" "market ledger ledger"!important;grid-template-rows:minmax(clamp(580px,70dvh,695px),max-content) 230px auto}
   #game[data-view=trade] #roomLayout #exchangeGrid #marketpanel{display:flex}
   #game[data-view=trade] #flow{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:minmax(0,1fr)}
   #game[data-view=trade] #marketpanel .coinlist td{font-size:11px}
@@ -627,12 +627,12 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
   #game[data-view=trade] #marketpanel{display:none}
  }
  @container terminal (width < 927px){
-  #game[data-view=trade] #exchangeGrid{grid-template-columns:minmax(0,1fr) 276px!important;grid-template-areas:"chart trade" "flow trade" "ledger ledger"!important;grid-template-rows:clamp(550px,68dvh,660px) 238px auto}
+  #game[data-view=trade] #exchangeGrid{grid-template-columns:minmax(0,1fr) 276px!important;grid-template-areas:"chart trade" "flow trade" "ledger ledger"!important;grid-template-rows:minmax(clamp(550px,68dvh,660px),max-content) 238px auto}
   #game[data-view=trade] #flow{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:minmax(0,1fr)}
  }
  @container terminal (width < 688px){
   #game[data-view=trade] #ledger #owned{grid-template-columns:minmax(0,1fr)}
-  #game[data-view=trade] #exchangeGrid{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"chart" "flow" "trade" "ledger"!important;grid-template-rows:550px 245px 510px auto}
+  #game[data-view=trade] #exchangeGrid{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"chart" "flow" "trade" "ledger"!important;grid-template-rows:minmax(550px,max-content) 245px 510px auto}
  }
 }
 @media(min-width:801px) and (max-width:1251px){#game #views [data-page=market]{display:block} #game[data-view=market] #exchangeGrid{display:block} #game[data-view=market] #exchangeGrid>:not(#marketpanel){display:none} #game[data-view=market] #marketpanel{display:block}}
@@ -820,6 +820,9 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <div class="boardHead"><button id="versionBack" hidden>‹ 목록으로</button><h2 id="patchTitle">패치노트</h2><form method="dialog"><button autofocus>닫기</button></form></div>
 <div class="boardBody">
 <div id="versionList"></div>
+<article hidden><h3><span>v2.8.2</span>차트 눈금과 과거 봉 조회 개선<time>2026.12.28 KST</time></h3>
+<p><b>가격과 거래대금 눈금 분리</b> 작은 차트에서 맨 아래 가격과 거래대금 제목이 겹치던 문제를 고쳤습니다. 두 영역에 구분선과 여백을 두어 30분봉을 조회할 때도 가격과 거래대금(원) 또는 거래량(코인)을 구분해 읽을 수 있습니다.</p>
+<p><b>과거 조회 버튼 배치</b> 봉 정보가 여러 줄이 되면 차트 안에서 다시 스크롤해야 했습니다. 이제 정보 길이에 따라 패널 높이가 늘어나 이전·다음과 복귀 버튼까지 페이지를 따라 볼 수 있습니다. 화면 크기가 바뀌면 조회 중인 구간을 유지해 다시 그립니다.</p></article>
 <article hidden><h3><span>v2.7.0</span>장세와 종목별 수급 균형 조정<time>2026.12.28 KST</time></h3>
 <p><b>양방향 거래가 더 활발해집니다.</b> 일부 AI는 매수할 자금에 비해 팔 수 있는 종목이 적어 횡보장에도 매수가 쌓였습니다. 새 시장에서는 AI가 시작 자금을 여러 종목과 현금으로 나누고, 기존 시장에서도 실제 보유량과 여유 자금에 따라 매집과 매도를 결정합니다.</p>
 <p><b>알트 순환이 테마별로 나뉩니다.</b> 모든 알트에 함께 들어가던 상승 신호를 없앴습니다. 예를 들어 플랫폼 종목에 관심이 몰리는 동안 다른 테마는 조용하거나 매도세가 강해질 수 있습니다.</p>
@@ -2307,6 +2310,7 @@ function inspectBar(e){
  if(inspected!==stamp){inspected=stamp;drawChart()}
 }
 let chartFrame=0;
+if(typeof ResizeObserver!=="undefined")new ResizeObserver(()=>drawChart()).observe($("chart"));
 function queueLiveChart(){
  if(chartFrame||document.hidden||pinned!==null)return;
  chartFrame=requestAnimationFrame(()=>{chartFrame=0;drawChart()});
@@ -2331,7 +2335,9 @@ function drawChart(){
  if(!shown.length){chartHit=null;$("barInfo").textContent="시세 대기 중";return}
 
  const top=Math.max(...shown.map(c=>c.high)),bottom=Math.min(...shown.map(c=>c.low)),pad=Math.max((top-bottom)*.12,top*.00012);
- const span=top-bottom+2*pad,y=n=>10+(top+pad-n)*(h*.70-15)/span;
+ // Keep the last-price badge clear of the volume heading at every canvas height.
+ const volumeBottom=h-22,vh=Math.max(38,Math.round(volumeBottom*.19)),volumeTop=volumeBottom-vh,priceBottom=volumeTop-32;
+ const span=top-bottom+2*pad,y=n=>10+(top+pad-n)*(priceBottom-10)/span;
  const quantityMode=shown.every(c=>c.units!=null);
  const vol=c=>quantityMode?c.units:c.amount;
  const maxVol=Math.max(...shown.map(vol));
@@ -2345,12 +2351,12 @@ function drawChart(){
   line(0,y(n),plot,y(n),"#263546");ctx.fillStyle="#9aafc8";if(Math.abs(y(n)-mid)>18)ctx.fillText(priceText(n),plot+5,y(n)+4,w-plot-6);
  }
  chartHit={shown,plot,slot};
- const vh=(h-22-h*.72)*.81;
- line(0,h-22-vh,plot,h-22-vh,"#30445b");
+ line(0,priceBottom+13,w,priceBottom+13,"#354962");
+ line(0,volumeTop,plot,volumeTop,"#30445b");
  line(0,h-22,plot,h-22,"#30445b");
  ctx.fillStyle="#b6c8e1";
- ctx.fillText(quantityMode?"거래량 "+selected:"거래대금 원",plot+4,h-26-vh,w-plot-6);
- ctx.fillText(maxVol<1?Number(maxVol.toPrecision(4)).toString():compact(maxVol),plot+4,h-12-vh,w-plot-6);
+ ctx.fillText(quantityMode?"거래량 "+selected:"거래대금 원",plot+4,volumeTop-4,w-plot-6);
+ ctx.fillText(maxVol<1?Number(maxVol.toPrecision(4)).toString():compact(maxVol),plot+4,volumeTop+10,w-plot-6);
  if(maxVol)ctx.fillText("0",plot+4,h-20);
  let labelX=0;
  shown.forEach((c,i)=>{
