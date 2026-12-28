@@ -1,0 +1,22 @@
+export const characters=[
+{id:'horse',name:'퇴근은칼같이',title:'정통파 직장인 경주마',color:'#e8bd6d',normal:'칼퇴근 전력질주',ultimate:'연차 승인! 서류 날개',motion:'gallop',fx:'paper',boost:1.42,ult:2.1,desc:'평범한 명마인 척하다가 서류가 날아다닌다.'},
+{id:'snail',name:'터보달팽이',title:'느림의 미학 · 과급기',color:'#e89650',normal:'과급기 점화',ultimate:'패각 제트 엔진',motion:'slither',fx:'jet',boost:1.55,ult:2.42,desc:'출발은 느리지만 등껍질 속에 숨겨 둔 제트 엔진이 있다.'},
+{id:'roo',name:'총알특급배송',title:'캥거루 배달기사',color:'#ff9a57',normal:'로켓 운동화',ultimate:'당일배송 항공특송',motion:'hop',fx:'parcel',boost:1.46,ult:2.25,desc:'도착 시간 준수에 목숨을 건 배달 기사.'},
+{id:'ostrich',name:'다리값하는새',title:'장신 타조',color:'#e4c4a5',normal:'초고속 타조 스텝',ultimate:'나는 날 수 있다!',motion:'stride',fx:'feather',boost:1.48,ult:2.2,desc:'두 다리로 달리다가 불가능해 보이는 날갯짓을 시도한다.'},
+{id:'penguin',name:'빙상천재펭수',title:'스키 선수 펭귄',color:'#81d6e6',normal:'더블 폴링',ultimate:'빙판 익스프레스',motion:'waddle',fx:'ice',boost:1.45,ult:2.23,desc:'잔디에서도 스키를 탈 수 있다고 믿는다.'},
+{id:'robot',name:'토스트폭주기관',title:'빈티지 주방 로봇',color:'#66d6ac',normal:'기어 변속',ultimate:'트랜스 토스터 GT',motion:'robot',fx:'spark',boost:1.52,ult:2.28,desc:'다리 수납, 레이싱 바퀴 전개. 주방은 안녕.'},
+{id:'octo',name:'팔손이부장님',title:'여덟 다리의 회사원',color:'#d3a0fb',normal:'문어발 초과근무',ultimate:'회전익 출근 헬기',motion:'tentacles',fx:'ink',boost:1.46,ult:2.35,desc:'문어발로 결재와 달리기를 동시에 처리한다.'},
+{id:'cactus',name:'찌르면가시지',title:'가시 선인장 검객',color:'#b1da73',normal:'대나무 찌르기',ultimate:'일섬! 가시 폭풍',motion:'stride',fx:'thorn',boost:1.44,ult:2.29,desc:'보기에는 꼼짝도 못 할 것 같지만 가시를 접고 돌진한다.'},
+{id:'shark',name:'수륙양용상어',title:'스케이트보드 상어',color:'#72bbec',normal:'수압 부스터',ultimate:'육지의 해일',motion:'wheel',fx:'water',boost:1.5,ult:2.31,desc:'바다를 떠나 스케이트를 배우고 육상에 진출했다.'},
+{id:'ramen',name:'국물까지완주',title:'라멘 포장마차',color:'#f3b460',normal:'끓는 육수 터보',ultimate:'대왕 라멘 풀가동',motion:'wheel',fx:'steam',boost:1.45,ult:2.20,desc:'영업 중이지만 배달 속도가 너무 빠르다.'},
+{id:'duck',name:'오리배선장',title:'육상 고무오리',color:'#ffdc70',normal:'선풍기 추진',ultimate:'프로펠러 항공모드',motion:'waddle',fx:'bubble',boost:1.47,ult:2.3,desc:'선장 모자 하나로 모든 것이 해결된다고 믿는다.'},
+{id:'wizard',name:'마법카펫대리',title:'양탄자 탑승 마법사',color:'#c8a0fa',normal:'양탄자 가속 주문',ultimate:'금빛 카펫 초월비행',motion:'hover',fx:'magic',boost:1.47,ult:2.34,desc:'뛰지 않는다. 가만히 앉아서 마법만 쓴다.'}
+];
+export const courses=[
+{id:'sprint',name:'직선 단거리',meters:800,length:85,shape:'straight',time:'약 25~40초'},
+{id:'classic',name:'그랑프리 중거리',meters:1600,length:128,shape:'straight',time:'약 40~60초'},
+{id:'curve',name:'S자 악명 코스',meters:2000,length:153,shape:'curve',time:'약 50~70초'},
+{id:'oval',name:'타원 순환 트랙',meters:2400,length:174,shape:'oval',time:'약 55~80초'},
+{id:'marathon',name:'초장거리 마라톤',meters:5000,length:260,shape:'curve',time:'약 90~120초'}
+];
+export const weathers=[{id:'sun',name:'맑음',sky:0x9cc5d9,ground:0x587a46},{id:'rain',name:'비',sky:0x70828b,ground:0x415e4d},{id:'night',name:'야간',sky:0x26394f,ground:0x355348}];

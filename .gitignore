@@ -5,3 +5,6 @@ node_modules/
 .env.*
 dist/
 coverage/
+
+/derby/public/models/
+/public/derby/

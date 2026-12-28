@@ -4,11 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
+    "build:derby": "npm ci --prefix derby --no-audit --no-fund && npm --prefix derby test && npm --prefix derby run build",
+    "dev": "npm run build:derby && wrangler dev",
     "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit",
     "check:ui": "node scripts/check-html.mjs",
-    "test": "npm run typecheck && npm run check:ui && npm run test:regression && npm run test:integration",
+    "test": "npm run build:derby && node --experimental-strip-types scripts/derby-test.mjs && npm run typecheck && npm run check:ui && npm run test:regression && npm run test:integration",
     "test:integration": "node scripts/integration-test.mjs",
     "test:regression": "node --experimental-strip-types scripts/regression-test.mjs && node --experimental-strip-types scripts/flight-test.mjs"
   },

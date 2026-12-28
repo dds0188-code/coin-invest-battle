@@ -21,7 +21,7 @@ function drawPocket(){
  do{crypto.getRandomValues(a)}while(a[0]>=4294967296-4294967296%37);
  return a[0]%37;
 }
-function pendingSpin(room:Room,p:Player){return room.spin?.result==null&&room.spin?.bets.some(b=>b.uid===p.userId)}
+function pendingSpin(room:Room,p:Player){return (!room.derby?.done&&room.derby?.bets.some(b=>b.uid===p.userId))||room.spin?.result==null&&room.spin?.bets.some(b=>b.uid===p.userId)}
 type ReelReceipt={seq:number;request:string;at:number;stake:number;symbols:number[];paid:number};
 // Independent uniform tickets 0..99. Reject the incomplete tail before reduction.
 export function reelFace(ticket:number){
@@ -42,12 +42,14 @@ export function reelTenths([a,b,c]:number[]){
  if(a===b&&b===c)return [10000,1000,500,200,100,60,40,30][a];
  return a===b||a===c||b===c?20:0;
 }
-type Player = {reels?:ReelReceipt[];styles?:StyleBag;spins?:SpinLog[]; flightCarry?:number;flights?:Flight[]; spotResults?:Results; contractResults?:Results; entries?:{at:number;symbol:string;side:string;price:number;quantity:number;margin:number;fee:number}[]; lastChat?:number; fundingLog?:{at:number;symbol:string;side:string;amount:number;rate:number}[]; buyFees?:Record<string,number>; adjustment?:number; publicPolicy?:number; lastWave?:string; out?:boolean; periods?:{day:number;week:number;daily:number;weekly:number}; retries?:number; lastFill?:number; admitted?:number; nextAt?:number;lastAt?:number;newsId?:string;target?:string;holdUntil?:number; lastBuys?:Record<string,number>;quick?:number; seed?:number;floor?:number;futuresCount?:number; fees?:number;liquidations?:number;requests?:string[]; positions?:Position[];settlements?:{entry?:number;entryFee?:number;funding?:number;orderId?:string;released?:number;credit?:number;cost?:number;left?:number;quantity?:number;price?:number;levels?:number;symbol:string;side:string;profit:number;reason:string;at:number}[]; userId:string; username:string; cash:number; holdings:Record<string,number>; avgCost?:Record<string,number>; realizedPnl?:number; joinedAt:number; trades:number };
+type Ticket={uid:string;stake:number;a:number;b:number|null;kind:"win"|"pair"|"exact";paid?:number};
+type Derby={id:string;draw:number;seed:number;start:number;finish?:number;done?:number;order?:number[];bets:Ticket[]};
+type Player = {derbyLog?:(Omit<Ticket,"uid">&{round:string;at:number;refund:boolean;draw:number;order?:number[]})[];reels?:ReelReceipt[];styles?:StyleBag;spins?:SpinLog[]; flightCarry?:number;flights?:Flight[]; spotResults?:Results; contractResults?:Results; entries?:{at:number;symbol:string;side:string;price:number;quantity:number;margin:number;fee:number}[]; lastChat?:number; fundingLog?:{at:number;symbol:string;side:string;amount:number;rate:number}[]; buyFees?:Record<string,number>; adjustment?:number; publicPolicy?:number; lastWave?:string; out?:boolean; periods?:{day:number;week:number;daily:number;weekly:number}; retries?:number; lastFill?:number; admitted?:number; nextAt?:number;lastAt?:number;newsId?:string;target?:string;holdUntil?:number; lastBuys?:Record<string,number>;quick?:number; seed?:number;floor?:number;futuresCount?:number; fees?:number;liquidations?:number;requests?:string[]; positions?:Position[];settlements?:{entry?:number;entryFee?:number;funding?:number;orderId?:string;released?:number;credit?:number;cost?:number;left?:number;quantity?:number;price?:number;levels?:number;symbol:string;side:string;profit:number;reason:string;at:number}[]; userId:string; username:string; cash:number; holdings:Record<string,number>; avgCost?:Record<string,number>; realizedPnl?:number; joinedAt:number; trades:number };
 type LimitOrder = Stops & { automatic?:boolean; id:string; userId:string; symbol:string; side:"buy"|"sell"; price:number; quantity:number; remaining:number; createdAt:number };
 type Fill = { order?:string;fee?:number;basis?:number;entryFee?:number; source?:string; contract?:string; style?:string;impact?:number; id:string; userId:string; username:string; symbol:string; side:"buy"|"sell"; price:number; quantity:number; total:number; at:number };
 type Operation={moves?:{symbol:string;old:number;next:number}[];detail?:string;id:string;at:number;actor:string;code:string;symbol:string;kind:string;before:number;after:number;total:number;quantity:number};
 type Plan={reason?:string;id:string;symbol:string;kind:"list"|"delist";announced:number;due:number;at:number;done?:number};
-type Room = {btcCommon?:number;spin?:Spin;pockets?:number[]; launch?:Launch;launchSeq?:number;flightRecent?:number[]; season?:{start:number;phase:string;until:number;strength:number;flow:number;noise:number}; lastFundingTick?:number; chat?:{id:string;name:string;text:string;at:number}[]; regimeUntil?:number;manualRegime?:string;theme?:string;themeUntil?:number;priorBTC?:number;cycleStart?:number;nextCycle?:number;phase?:number;surge?:{symbol:string;remaining:number}; fundingSeconds?:number; fundingReserve?:number; controlVersion?:number; plans?:Plan[];lastStep?:number;retired?:string[];finalBars?:Record<string,Series>;signalId?:string; legacyChart?:boolean;archived?:boolean;archiveFull?:number;clearArchive?:boolean;blocks?:Block[];carry?:Series; reaction?:{id:string;symbol:string;at:number;direction:number;remaining:number};operator?:string;audit?:Operation[]; indexed?:boolean; activityAt?:number; publicMarket?:boolean; contracts?:Contract[]; listing?:string; listingStep?:number; used?:string[]; review?:string; echo?:{symbol:string;move:number;tick:number}[]; flows?:Room["events"]; bars?:Record<string,number[][]>; revision?:number; bots?:Record<string,Player>; quotes?:LimitOrder[]; regime?:string; tick?:number; deleteAt?:number; stopped?:boolean; code:string; hostId:string; settings:{mode?:string;difficulty?:number;volatility?:number;aiRace?:boolean;feeBps?:number;allowFutures?:boolean;maxLeverage?:number;startingCash:number; duration:number; allowLateJoin:boolean; maxPlayers:number}; status:"waiting"|"running"|"finished"; createdAt:number; startedAt:number; endsAt:number|null; coins:Coin[]; players:Record<string,Player>; history:{t:number;ranges?:Record<string,number[]>;amounts?:Record<string,number>;units?:Record<string,number>;volumes?:Record<string,number>;prices:Record<string,number>}[]; events:{id:string;text:string;t:number;sentiment?:"positive"|"negative";impact?:number}[]; orders:LimitOrder[]; fills:Fill[]; playerHistory?:{t:number;values:Record<string,number>}[]; playerFills?:Record<string,Fill[]> };
+type Room = {derby?:Derby;btcCommon?:number;spin?:Spin;pockets?:number[]; launch?:Launch;launchSeq?:number;flightRecent?:number[]; season?:{start:number;phase:string;until:number;strength:number;flow:number;noise:number}; lastFundingTick?:number; chat?:{id:string;name:string;text:string;at:number}[]; regimeUntil?:number;manualRegime?:string;theme?:string;themeUntil?:number;priorBTC?:number;cycleStart?:number;nextCycle?:number;phase?:number;surge?:{symbol:string;remaining:number}; fundingSeconds?:number; fundingReserve?:number; controlVersion?:number; plans?:Plan[];lastStep?:number;retired?:string[];finalBars?:Record<string,Series>;signalId?:string; legacyChart?:boolean;archived?:boolean;archiveFull?:number;clearArchive?:boolean;blocks?:Block[];carry?:Series; reaction?:{id:string;symbol:string;at:number;direction:number;remaining:number};operator?:string;audit?:Operation[]; indexed?:boolean; activityAt?:number; publicMarket?:boolean; contracts?:Contract[]; listing?:string; listingStep?:number; used?:string[]; review?:string; echo?:{symbol:string;move:number;tick:number}[]; flows?:Room["events"]; bars?:Record<string,number[][]>; revision?:number; bots?:Record<string,Player>; quotes?:LimitOrder[]; regime?:string; tick?:number; deleteAt?:number; stopped?:boolean; code:string; hostId:string; settings:{mode?:string;difficulty?:number;volatility?:number;aiRace?:boolean;feeBps?:number;allowFutures?:boolean;maxLeverage?:number;startingCash:number; duration:number; allowLateJoin:boolean; maxPlayers:number}; status:"waiting"|"running"|"finished"; createdAt:number; startedAt:number; endsAt:number|null; coins:Coin[]; players:Record<string,Player>; history:{t:number;ranges?:Record<string,number[]>;amounts?:Record<string,number>;units?:Record<string,number>;volumes?:Record<string,number>;prices:Record<string,number>}[]; events:{id:string;text:string;t:number;sentiment?:"positive"|"negative";impact?:number}[]; orders:LimitOrder[]; fills:Fill[]; playerHistory?:{t:number;values:Record<string,number>}[]; playerFills?:Record<string,Fill[]> };
 const START_COINS:Coin[] = [
  {symbol:"BTC",name:"비트코인",price:95000000,change:0},{symbol:"ETH",name:"이더리움",price:3500000,change:0},
  {symbol:"SOL",name:"솔라나",price:215000,change:0},{symbol:"XRP",name:"리플",price:3200,change:0},
@@ -1456,7 +1458,7 @@ export default {
     const duration=body?.duration??1800;
     if(!(duration===0&&identity.admin)&&(!Number.isInteger(duration)||duration%60!==0||duration<1800||duration>43200))return fail("거래 시간은 30분에서 12시간 사이로 설정하세요.");
     for(let attempt=0;attempt<5;attempt++){const code=rand(3).toUpperCase().slice(0,6);const id=env.GAME.idFromName("ROOM:"+code);const response=await env.GAME.get(id).fetch(new Request("https://do/create",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({identity,settings:body,code,customDuration:true})}));if(response.status!==409){await rememberRoom(registry,identity,response);return response;}}return fail("방 코드 생성에 실패했습니다. 다시 시도해 주세요.",503);}
-   const match=url.pathname.match(/^\/api\/rooms\/(PUBLIC|[A-Fa-f0-9]{6})(?:\/(join|trade|order|cancel|reset|start|finish|delete|futures|remember|bankrupt|retry|leave|operate|inventory|chat|flight|style|spin|reels))?$/);
+   const match=url.pathname.match(/^\/api\/rooms\/(PUBLIC|[A-Fa-f0-9]{6})(?:\/(join|trade|order|cancel|reset|start|finish|delete|futures|remember|bankrupt|retry|leave|operate|inventory|chat|flight|style|spin|reels|derby))?$/);
    if(match){
     if(streaming){
      if(match[2]||req.headers.get("Origin")!==url.origin)return fail("잘못된 연결",403);
@@ -1537,6 +1539,82 @@ export class GameRoom {
   for(const [key,until] of this.viewers)if(until<=now||key.split(":")[0]===room.operator||!room.players[key.split(":")[0]])this.viewers.delete(key);
   if(size!==this.viewers.size)this.announceAudience(room);
   return this.viewers.size>0;
+ }
+ private paddock=new Map<string,{id:string;until:number}>();
+ private async derbyStep(room:Room,now:number){
+  const r=room.derby;
+  for(const [k,v] of this.paddock)if(v.until<=now||!room.players[v.id])this.paddock.delete(k);
+  if(!r||r.done)return;
+  const refund=now<r.start&&!this.paddock.size;
+  if(!this.paddock.size&&!r.bets.length){delete room.derby;await this.persist(room);return}
+  if(now<r.start&&!refund)return;
+  if(!refund&&!r.order){
+   // @ts-ignore Shared pure JS simulation, also bundled by Vite.
+   const engine=await import("../derby/src/shared.js");
+   const result=engine.official(r.draw,r.seed);
+   r.order=result.order;r.finish=r.start+result.duration;
+   if(now<r.finish!){await this.persist(room);return}
+  }
+  if(!refund&&now<r.finish!)return;
+  const [a,b]=r.order||[];
+  for(const bet of r.bets){
+   const p=room.players[bet.uid];
+   const win=bet.kind==="win"?bet.a===a:bet.a===a&&bet.b===b||bet.kind==="pair"&&bet.a===b&&bet.b===a;
+   const paid=refund?bet.stake:win?bet.stake*({win:7,pair:25,exact:50}[bet.kind]):0;
+   if(!p||!flightTransfer(p,BigInt(paid)*100n))throw Error("Invalid derby settlement");
+   bet.paid=paid;
+   const {uid,...ticket}=bet;
+   p.derbyLog=[{...ticket,at:now,round:r.id,refund,draw:r.draw,order:r.order},...p.derbyLog||[]].slice(0,12);
+  }
+  if(refund)delete room.derby;
+  else r.done=now;
+  await this.persist(room);
+ }
+ private async derbyRequest(room:Room,p:Player,body:any,now:number){
+  if(!room.publicMarket||room.code!=="PUBLIC"||room.status!=="running")return fail("공개 거래소 전용",403);
+  const {action,tab}=body,uid=p.userId;
+  if(action==="studio")return body.identity.admin===true&&room.operator===uid?json({studio:true}):fail("권한 없음",403);
+  if(typeof tab!=="string"||!/^[a-f0-9-]{36}$/.test(tab))return fail("탭 확인");
+  const key=uid+":"+tab;
+  if(action==="exit"){
+   this.paddock.delete(key);await this.derbyStep(room,now);return json({ok:true});
+  }
+  if(action!=="watch"&&action!=="ticket")return fail("요청 확인");
+  // A fresh isolate has no in-memory leases. A returning viewer must
+  // reclaim its persisted race before the empty-room cancellation check.
+  if(action==="watch"&&!this.paddock.size)this.paddock.set(key,{id:uid,until:now+18000});
+  await this.derbyStep(room,now);
+  if(action==="ticket"&&!this.paddock.has(key))return fail("경기장에 다시 접속하세요.",409);
+  if(!this.paddock.has(key)&&this.paddock.size>=90)return fail("접속 한도",409);
+  this.paddock.set(key,{id:uid,until:now+18000});
+  let r=room.derby;
+  if(action==="watch"&&(!r||r.done&&now>=r.done+18000)){
+   const [draw,seed]=crypto.getRandomValues(new Uint32Array(2));
+   r=room.derby={id:crypto.randomUUID(),draw,seed,start:now+35000,bets:[]};
+   await this.persist(room);
+  }
+  if(!r)return fail("경기 대기 중",409);
+  let mine=r.bets.find(x=>x.uid===uid);
+  if(action==="ticket"){
+   const {stake,kind,a,b}=body;
+   if(room.operator===uid||p.out||r.id!==body.round)return fail("참가할 수 없는 경기입니다.",409);
+   if(mine&&(mine.a!==a||mine.b!==b||mine.kind!==kind||mine.stake!==stake))return fail("이미 참가했습니다.",409);
+   if(!mine){
+    if(now>=r.start||r.done)return fail("접수 마감",409);
+    const lane=(x:number)=>Number.isInteger(x)&&x>=0&&x<8;
+    if(!["win","pair","exact"].includes(kind)||!lane(a)||(kind==="win"?b!==null:!lane(b)||a===b))return fail("선택을 확인하세요.");
+    const cash=this.flightBalance(room,p).availableCash;
+    if(!Number.isSafeInteger(stake)||stake<100||stake>1e12||!Number.isFinite(cash)||stake>cash||!flightTransfer(p,-BigInt(stake)*100n))return fail("참가액 또는 주문 가능 잔액을 확인하세요.");
+    mine={uid,stake,a,b,kind};r.bets.push(mine);
+    await this.persist(room);
+    const alarm=await this.state.storage.getAlarm?.();
+    if(!alarm||alarm>r.start)await this.state.storage.setAlarm(r.start);
+   }
+  }
+  return json({now,id:r.id,draw:r.draw,start:r.start,seed:r.order?r.seed:undefined,finish:r.finish,
+   result:r.done?r.order:undefined,next:r.done?r.done+18000:undefined,
+   ticket:mine,log:p.derbyLog||[],cash:this.flightBalance(room,p).availableCash,out:p.out,
+   studio:body.identity.admin===true&&room.operator===uid});
  }
  private tables=new Map<string,{id:string;until:number}>();
  private wheelState(room:Room){
@@ -1723,6 +1801,7 @@ export class GameRoom {
    this.leases.delete(ws);this.watchers.delete(ws);ws.close(1000,"idle");
   }
   if(room&&!this.watchers.size){await this.persist(room);this.working=undefined;return}
+  if(room?.derby&&!room.derby.done&&received>=(room.derby.finish??room.derby.start))await this.derbyStep(room,received);
   if(room?.publicMarket){if(room.spin||this.tables.size)await this.spinStep(room,received);if(advanceLaunch(room,received,this.watching(room,received))){await this.persist(room);this.announceAudience(room)}await this.pruneMembers(room);}
   if(!this.watchers.size||!room||room.status!=="running")return;
   if(await this.expire(room,now)||room.status!=="running")return;
@@ -2074,6 +2153,7 @@ export class GameRoom {
   const identity=body.identity;if(!identity?.userId)return fail("인증 오류",401);
   if(room.operator===identity.userId&&!identity.admin)return fail("인증 오류",403);
   if(!room.players[identity.userId])return fail("먼저 방에 참가해 주세요.",403);
+  if(path==="/derby")return this.derbyRequest(room,room.players[identity.userId],body,received);
   if(path==="/style"||path==="/spin"||path==="/reels"){
    const p=room.players[identity.userId];
    if(!room.publicMarket||room.code!=="PUBLIC"||room.operator===p.userId||room.status!=="running")return fail("공개 거래소 전용",403);
@@ -2450,13 +2530,16 @@ export class GameRoom {
   const now=Date.now();
   if(await this.expire(room,now)||room.status!=="running")return;
 
+  if(room.publicMarket&&room.derby)await this.derbyStep(room,now);
   if(room.publicMarket&&room.spin)await this.spinStep(room,now);
   if(this.env.GAME&&!this.watchers.size&&!this.activeUntil){
    this.activeUntil=(await this.state.storage.get<number>("active-until"))||0;
   }
   if(this.env.GAME&&!this.watchers.size&&now>this.activeUntil){
    this.awake=false;
-   if(room.spin?.result==null&&room.spin?.bets.length)await this.state.storage.setAlarm(room.spin.close+4000);
+   const pending=Math.min(room.spin?.result==null&&room.spin?.bets.length?room.spin.close+4000:Infinity,
+    room.derby&&!room.derby.done&&room.derby.bets.length?room.derby.finish??room.derby.start:Infinity);
+   if(Number.isFinite(pending))await this.state.storage.setAlarm(pending);
    if(room.endsAt)await this.state.storage.setAlarm(room.endsAt);
    return;
   }
