@@ -43,7 +43,7 @@ export function reelTenths([a,b,c]:number[]){
  return a===b||a===c||b===c?20:0;
 }
 type Ticket={uid:string;stake:number;a:number;b:number|null;kind:"win"|"pair"|"exact";paid?:number};
-type Derby={id:string;draw:number;seed:number;start:number;finish?:number;done?:number;order?:number[];bets:Ticket[]};
+type Derby={pace?:number;id:string;draw:number;seed:number;start:number;finish?:number;done?:number;order?:number[];bets:Ticket[]};
 type Player = {derbyLog?:(Omit<Ticket,"uid">&{round:string;at:number;refund:boolean;draw:number;order?:number[]})[];reels?:ReelReceipt[];styles?:StyleBag;spins?:SpinLog[]; flightCarry?:number;flights?:Flight[]; spotResults?:Results; contractResults?:Results; entries?:{at:number;symbol:string;side:string;price:number;quantity:number;margin:number;fee:number}[]; lastChat?:number; fundingLog?:{at:number;symbol:string;side:string;amount:number;rate:number}[]; buyFees?:Record<string,number>; adjustment?:number; publicPolicy?:number; lastWave?:string; out?:boolean; periods?:{day:number;week:number;daily:number;weekly:number}; retries?:number; lastFill?:number; admitted?:number; nextAt?:number;lastAt?:number;newsId?:string;target?:string;holdUntil?:number; lastBuys?:Record<string,number>;quick?:number; seed?:number;floor?:number;futuresCount?:number; fees?:number;liquidations?:number;requests?:string[]; positions?:Position[];settlements?:{entry?:number;entryFee?:number;funding?:number;orderId?:string;released?:number;credit?:number;cost?:number;left?:number;quantity?:number;price?:number;levels?:number;symbol:string;side:string;profit:number;reason:string;at:number}[]; userId:string; username:string; cash:number; holdings:Record<string,number>; avgCost?:Record<string,number>; realizedPnl?:number; joinedAt:number; trades:number };
 type LimitOrder = Stops & { automatic?:boolean; id:string; userId:string; symbol:string; side:"buy"|"sell"; price:number; quantity:number; remaining:number; createdAt:number };
 type Fill = { order?:string;fee?:number;basis?:number;entryFee?:number; source?:string; contract?:string; style?:string;impact?:number; id:string; userId:string; username:string; symbol:string; side:"buy"|"sell"; price:number; quantity:number; total:number; at:number };
@@ -1543,16 +1543,22 @@ export class GameRoom {
  private paddock=new Map<string,{id:string;until:number}>();
  private async derbyStep(room:Room,now:number){
   const r=room.derby;
-  for(const [k,v] of this.paddock)if(v.until<=now||!room.players[v.id])this.paddock.delete(k);
+  let lastLease=0;
+  for(const [k,v] of this.paddock){
+   lastLease=Math.max(lastLease,v.until);
+   if(v.until<=now||!room.players[v.id])this.paddock.delete(k);
+  }
   if(!r||r.done)return;
-  const refund=now<r.start&&!this.paddock.size;
+  // A delayed alarm may arrive after the last pre-start lease expired.
+  // Once launched, never undo a race. Cold isolates keep committed tickets.
+  const refund=!r.order&&!this.paddock.size&&(now<r.start||!!(r.pace&&lastLease&&lastLease<r.start));
   if(!this.paddock.size&&!r.bets.length){delete room.derby;await this.persist(room);return}
   if(now<r.start&&!refund)return;
   if(!refund&&!r.order){
    // @ts-ignore Shared pure JS simulation, also bundled by Vite.
    const engine=await import("../derby/src/shared.js");
    const result=engine.official(r.draw,r.seed);
-   r.order=result.order;r.finish=r.start+result.duration;
+   r.order=result.order;r.finish=r.start+Math.ceil(result.duration/(r.pace||1));
    if(now<r.finish!){await this.persist(room);return}
   }
   if(!refund&&now<r.finish!)return;
@@ -1590,7 +1596,7 @@ export class GameRoom {
   let r=room.derby;
   if(action==="watch"&&(!r||r.done&&now>=r.done+18000)){
    const [draw,seed]=crypto.getRandomValues(new Uint32Array(2));
-   r=room.derby={id:crypto.randomUUID(),draw,seed,start:now+35000,bets:[]};
+   r=room.derby={id:crypto.randomUUID(),draw,seed,pace:3,start:now+55000,bets:[]};
    await this.persist(room);
   }
   if(!r)return fail("경기 대기 중",409);
@@ -1611,7 +1617,7 @@ export class GameRoom {
     if(!alarm||alarm>r.start)await this.state.storage.setAlarm(r.start);
    }
   }
-  return json({now,id:r.id,draw:r.draw,start:r.start,seed:r.order?r.seed:undefined,finish:r.finish,
+  return json({now,id:r.id,draw:r.draw,start:r.start,pace:r.pace||1,seed:r.order?r.seed:undefined,finish:r.finish,
    result:r.done?r.order:undefined,next:r.done?r.done+18000:undefined,
    ticket:mine,log:p.derbyLog||[],cash:this.flightBalance(room,p).availableCash,out:p.out,
    studio:body.identity.admin===true&&room.operator===uid});

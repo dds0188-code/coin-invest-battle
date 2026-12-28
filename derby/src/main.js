@@ -1,7 +1,10 @@
 import './style.css';
 import {field,stadium,STEP} from './shared.js';
 let shared=true,round,offset=0,busy=false,timer,requesting=0;
-const serverTime=()=>Date.now()+offset;
+const serverTime=()=>performance.now()+offset;
+const pace=()=>shared?(round?.pace||1):1;
+let raceClock=0;
+
 
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -23,7 +26,7 @@ let stageWorld=new THREE.Group();scene.add(stageWorld);let raceGroup=new THREE.G
 const meshMat=(col,rough=.8,metal=0)=>new THREE.MeshStandardMaterial({color:col,roughness:rough,metalness:metal});
 const turfCanvas=document.createElement('canvas');turfCanvas.width=turfCanvas.height=128;const ct=turfCanvas.getContext('2d');ct.fillStyle='#73844b';ct.fillRect(0,0,128,128);const rr=rng(5327);for(let i=0;i<2400;i++){let h=65+rr()*40;ct.fillStyle='rgba('+Math.floor(h*.7)+','+Math.floor(h*1.2)+','+Math.floor(h*.68)+','+(.11+rr()*.26)+')';ct.fillRect(rr()*128,rr()*128,1+rr()*2,1+rr()*4)}const turfTex=new THREE.CanvasTexture(turfCanvas);turfTex.wrapS=turfTex.wrapT=THREE.RepeatWrapping;turfTex.colorSpace=THREE.SRGBColorSpace;turfTex.repeat.set(200,200);
 let count=4,course=courses[0],weather=weathers[0],roster=[],racers=[],race=null,state='loading',generation=0,elapsed=0,simAccumulator=0,countdown=0,seed=0,eventsSeen=0,replayTime=0,replayEnd=0,finishMode=false,follow=0,frameLast=performance.now(),lastUI=0,paused=false,soundOn=false,actx=null,photo=false,firstFinish=null,allLoaded=false;
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));const fmt=t=>{const n=Math.max(0,t),m=Math.floor(n/60),s=Math.floor(n%60),cs=Math.floor((n%1)*100);return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+String(cs).padStart(2,'0')};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));const fmt=t=>{const n=Math.max(0,t/pace()),m=Math.floor(n/60),s=Math.floor(n%60),cs=Math.floor((n%1)*100);return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+String(cs).padStart(2,'0')};
 const freshSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 let pathFn, trackWidth=8;
 function path(p){
@@ -116,7 +119,7 @@ async function prepare(newRoster=true){
  }catch(e){console.error(e);$('loading').textContent='3D 모델을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.';state='error';controls()}
 }
 function pose(r,s,t,dt){
- let moving=s.v>.15,active=s.skill,ult=active==='ultimate',phase=(moving?s.x*(r.c.motion==='stride'?6.0:r.c.motion==='hop'?5.2:5.6):0)+r.i*.6;
+ let moving=s.v>.15,active=s.skill,ult=active==='ultimate',phase=(moving?s.x/Math.sqrt(pace())*(r.c.motion==='stride'?6.0:r.c.motion==='hop'?5.2:5.6):0)+r.i*.6;
  let u=active?clamp((s.until-t)/.4,0,1):0, transform=ult?Math.min(1,u):active?Math.min(.75,u):0;
  r.height=0;let lean=0,tilt=0,scale=1;
  if(r.special){r.special.visible=!!active;r.special.scale.setScalar(Math.max(.01,1+(ult?.16:0)*transform))}
@@ -160,14 +163,14 @@ function pose(r,s,t,dt){
  r.model.rotation.z=lean;r.model.rotation.x=tilt;
 }
 function renderRacers(rs,t,dt,emitting=true){
- for(let r of racers){let s=rs[r.i]||{x:0,v:0};const lineupOffset=(r.i-(racers.length-1)/2)*2.7;const previewBlend=state==='ready'?1:state==='countdown'?clamp((countdown-1.8)/1.65,0,1):0;const f=pathInfo(s.x+lineupOffset*previewBlend),p=f.pos.clone().addScaledVector(f.normal,r.lane);r.dir.copy(f.dir);pose(r,s,t,dt);p.y=r.height;r.g.position.copy(p);r.g.rotation.y=-Math.atan2(f.dir.z,f.dir.x);if(s.skill&&emitting)emit(r,s.skill==='ultimate',dt)}
+ for(let r of racers){let s=rs[r.i]||{x:0,v:0};const lineupOffset=(r.i-(racers.length-1)/2)*2.7;const previewBlend=state==='ready'?(shared?clamp((round.start-serverTime()-700)/2200,0,1):1):state==='countdown'?clamp((countdown-1.8)/1.65,0,1):0;const f=pathInfo(s.x+lineupOffset*previewBlend),p=f.pos.clone().addScaledVector(f.normal,r.lane);r.dir.copy(f.dir);pose(r,s,t,dt);p.y=r.height;r.g.position.copy(p);r.g.rotation.y=-Math.atan2(f.dir.z,f.dir.x);if(s.skill&&emitting)emit(r,s.skill==='ultimate',dt)}
 }
 function setCamera(rs,dt,instant=false){
  const positions=rs.map(r=>r.x),front=Math.max(...positions),back=Math.min(...positions);
- let aim=clamp(front-4,0,course.length+1);if(state==='ready'||state==='countdown')aim=1;
+ let aim=clamp(front-(shared?2.8:4),0,course.length+1);if(state==='ready'||state==='countdown')aim=1;
  if(front>=Math.max(course.length*.80,course.length-camera.right+2.4)&&state==='running'){finishMode=true;aim=course.length-3}
  if(state==='result'||state==='replay'||state==='photo') {finishMode=true;aim=course.length-1.4}
- if(instant)follow=aim;else follow+=(aim-follow)*(1-Math.exp(-dt*4.2));
+ if(instant)follow=aim;else follow+=(aim-follow)*(1-Math.exp(-dt*(shared?5.4:4.2)));
  const f=pathInfo(follow),v=f.pos;const targetPos=v.clone();targetPos.y=1.32;const n=f.normal;
  if(photo){camera.position.copy(v).addScaledVector(f.dir,9).addScaledVector(n,3.2);camera.position.y=3.9;camera.lookAt(targetPos)}else{
   camera.position.copy(v).addScaledVector(n,18);camera.position.y=8.8;camera.lookAt(targetPos);
@@ -193,7 +196,7 @@ function start(){
 }
 function events(){while(eventsSeen<race.events.length){const e=race.events[eventsSeen++],c=roster[e.i];if(e.type==='lead'){comment(c.name+' 선두 탈환!');log(c.name+' 선두 교체',e.t)}else{comment((e.type==='ultimate'?'⚡ 초필살기! ':'')+c.name+' · '+e.name,e.type);log(c.name+' · '+e.name,e.t,e.type);rateSound(e.type)} }}
 function showResults(){
- state='result';paused=false;setPhase('OFFICIAL');$('lineupTitle').textContent='공식 순위';const results=race.finishes;const winner=roster[results[0].i];comment('우승! '+winner.name+' · '+fmt(results[0].t));$('results').innerHTML=results.slice(0,3).map((f,i)=>'<div class="podium"><b>'+(['🥇 1위','🥈 2위','🥉 3위'][i])+'</b><img src="'+thumbnails.get(roster[f.i].id)+'" alt=""><strong>'+roster[f.i].name+'</strong><small>'+fmt(f.t)+(i?' · +'+(f.t-results[0].t).toFixed(3)+'초':'')+'</small></div>').join('')+'<div class="resultList">'+results.slice(3).map((f,i)=>(i+4)+'위 '+roster[f.i].name+' '+fmt(f.t)).join('　')+'</div>';rateSound('finish');controls()
+ state='result';paused=false;setPhase('OFFICIAL');$('lineupTitle').textContent='공식 순위';const results=race.finishes;const winner=roster[results[0].i];comment('우승! '+winner.name+' · '+fmt(results[0].t));$('results').innerHTML=results.slice(0,3).map((f,i)=>'<div class="podium"><b>'+(['🥇 1위','🥈 2위','🥉 3위'][i])+'</b><img src="'+thumbnails.get(roster[f.i].id)+'" alt=""><strong>'+roster[f.i].name+'</strong><small>'+fmt(f.t)+(i?' · +'+((f.t-results[0].t)/pace()).toFixed(3)+'초':'')+'</small></div>').join('')+'<div class="resultList">'+results.slice(3).map((f,i)=>(i+4)+'위 '+roster[f.i].name+' '+fmt(f.t)).join('　')+'</div>';rateSound('finish');controls()
 }
 function replay(startPhoto=false){if(!race?.done)return;clearFX();photo=startPhoto;state=startPhoto?'photo':'replay';paused=false;const when=race.finishes[0].t;replayTime=startPhoto?when:Math.max(0,when-2.2);replayEnd=Math.min(race.t,Math.max(...race.finishes.map(f=>f.t))+1.4);setPhase(startPhoto?'PHOTO FINISH':'SLOW MOTION');comment(startPhoto?'실제 통과 시각 · '+roster[race.finishes[0].i].name+' '+fmt(when):'결승선 리플레이 · 실제 기록 기반');controls();if(startPhoto){const frame=sampleFrame(race.frames,replayTime);renderRacers(frame.rs,replayTime,.016,false);setCamera(frame.rs,.016,true)}}
 $('start').onclick=start;$('new').onclick=()=>{if(shared)return;$('lineupTitle').textContent='출전 명단';prepare(true)};$('pause').onclick=()=>{if(shared)return;paused=!paused;controls()};$('replay').onclick=()=>{if(state==='replay'){state='result';photo=false;paused=false;controls()}else replay(false)};$('photo').onclick=()=>{if(state==='photo'){state='result';photo=false;controls()}else replay(true)};
@@ -211,12 +214,16 @@ function frame(now){requestAnimationFrame(frame);let dt=clamp((now-frameLast)/10
  let time=race?race.t:now/1000;
  if(state==='running'&&!paused){
   if(shared){
-   const end=Math.max(0,(serverTime()-round.start)/1000);
+   const target=Math.max(0,(serverTime()-round.start)*pace()/1000);
+   // Small time corrections converge without reversing the camera or runners.
+   const ideal=raceClock+dt*pace();
+   raceClock=target-raceClock>pace()*.6?target:Math.max(raceClock,ideal+clamp(target-ideal,-dt*pace()*.18,dt*pace()*.18));
+   const end=raceClock;
    while(!race.done&&race.t+STEP<=end)race.step(STEP);
   }else simAccumulator+=dt;while(simAccumulator>=1/60){race.step(1/60);simAccumulator-=1/60}
   rs=race.racers.map(r=>({x:r.x,v:r.v,skill:r.skill,until:r.until,finish:r.finish}));time=race.t;
   if(shared&&race.frames.length&&!race.done){
-   time=Math.max(0,(serverTime()-round.start)/1000-STEP);
+   time=Math.max(0,raceClock-STEP);
    rs=sampleFrame(race.frames,time).rs;
   }
   events();
@@ -228,7 +235,7 @@ function frame(now){requestAnimationFrame(frame);let dt=clamp((now-frameLast)/10
  }
  if(state==='replay'&&!paused){const cross=race.finishes[0].t;const scale=Math.abs(replayTime-cross)<.7?.19:.75;replayTime+=dt*scale;if(replayTime>=replayEnd){state='result';photo=false;setPhase('OFFICIAL');controls()}else{const f=sampleFrame(race.frames,replayTime);rs=f.rs;time=f.t}}
  if(state==='photo'&&race){const f=sampleFrame(race.frames,replayTime);rs=f.rs;time=f.t}
- if(!paused){renderRacers(rs,time,dt,state==='running'||state==='replay');updateEffects(dt);setCamera(rs,dt);rainfall(dt)}
+ if(!paused){renderRacers(rs,time,dt,state==='running'||state==='replay');updateEffects(dt);setCamera(rs,dt,shared&&state==='running'&&Math.abs(Math.max(...rs.map(r=>r.x))-follow)>24);rainfall(dt)}
  if(frameCount%3===0)projectLabels();
  if(now-lastUI>120){lastUI=now;updateUI(rs,state==='ready'||state==='countdown'?0:time)}
  renderer.render(scene,camera)
@@ -241,15 +248,15 @@ function schedule(){
  clearTimeout(timer);
  if(!shared||document.hidden)return;
  const boundary=round?.next||round?.finish||round?.start;
- timer=setTimeout(()=>sync(),Math.max(650,Math.min(9000,(boundary||serverTime()+3500)-serverTime()+120)));
+ timer=setTimeout(()=>sync(),$('status').dataset.offline?4000:Math.max(150,Math.min(9000,(boundary||serverTime()+3500)-serverTime()+70)));
 }
 async function sync(action='watch',data={}){
  if(!shared||document.hidden)return;
- const serial=++requesting,at=Date.now();
+ const serial=++requesting,at=performance.now();
  try{
   const d=await parent.trackRequest(action,data);
   if(serial!==requesting||!shared)return;
-  offset=d.now-(at+Date.now())/2;
+  offset=d.now-(at+performance.now())/2;
   const changed=d.id!==round?.id;
   round=d;
   if(changed){
@@ -259,7 +266,7 @@ async function sync(action='watch',data={}){
    $('status').textContent='';prepare(true)
   }
   if(state==='ready'&&d.seed!=null){
-   race=createRace(roster,course,d.seed,'sun');eventsSeen=0;state='running';paused=false;
+   raceClock=0;race=createRace(roster,course,d.seed,'sun');eventsSeen=0;state='running';paused=false;
    $('log').innerHTML='';setPhase('LIVE');comment('트리플 파크 · 출발!');controls();rateSound('start');
   }
   $('private').hidden=!d.studio;

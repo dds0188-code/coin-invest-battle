@@ -16,6 +16,7 @@ assert.ok((await req('owner','studio')).ok);
 const room=()=>rows.get('room'),cash=id=>room().players[id].cash;
 assert.ok(!room().derby);
 let r=await watch('a');assert.ok(!('seed'in r));
+assert.equal(r.start-now,55000);assert.equal(r.pace,3);
 const initial=cash('a'),bet=(id,a,b=null,kind='win',stake=1000)=>req(id,'ticket',{round:r.id,a,b,kind,stake});
 for(const stake of [0,100.1,initial+1,null])assert.ok(!(await bet('a',0,null,'win',stake)).ok);
 await bet('a',2);assert.equal(cash('a'),initial-1000);
@@ -32,9 +33,10 @@ assert.equal((await bet('a',b)).status,409);
 assert.ok((await bet('b',b,a,'pair')).ok);
 assert.ok((await bet('c',b,a,'exact')).ok);
 game=new GameRoom({storage},{});assert.equal((await watch('a')).ticket.a,a);
-now=r.start;assert.equal((await watch('a')).seed,room().derby.seed);
+while(now+9000<r.start){now+=9000;await watch("a")}now=r.start;assert.equal((await watch('a')).seed,room().derby.seed);
 assert.ok(!(await bet('a',b)).ok);
-await req('a','exit');now+=result.duration+100;
+assert.equal(room().derby.finish-r.start,Math.ceil(result.duration/3));
+await req('a','exit');now+=Math.ceil(result.duration/3)+100;
 await game.alarm();
 assert.equal(cash('a'),initial+6000);assert.equal(cash('b'),initial+24000);assert.equal(cash('c'),initial-1000);
 assert.equal(cash('owner'),initial);
@@ -42,3 +44,21 @@ now+=60000;await game.alarm();assert.equal(room().derby.id,r.id);assert.equal(ca
 assert.equal((await watch('a')).log.length,2);
 assert.notEqual(room().derby.id,r.id);
 console.log('PASS derby: shared finish, private practice, refund, restart, duplicate, idle, 3 payouts',result);
+
+// Automatic races require a visible spectator, not a ticket.
+for(let i=0;i<2;i++){
+ const spectator=await watch('a');
+ assert.equal(room().derby.bets.length,0);
+ while(now<spectator.start){now=Math.min(now+9000,spectator.start);await watch('a')}
+ const running=await watch('a');assert.equal(typeof running.seed,'number');
+ while(now<running.finish){now=Math.min(now+9000,running.finish);await watch('a')}
+ assert.equal((await watch('a')).result.length,8);
+ now+=9000;await watch('a');now+=9000;
+ assert.notEqual((await watch('a')).id,spectator.id);
+}
+r=await watch('a');const wallet=cash('a');await bet('a',0);
+now+=56000;await game.alarm();assert.equal(cash('a'),wallet);assert.equal(room().derby,undefined);
+r=await watch('a');delete room().derby.pace;while(now+9000<r.start){now+=9000;await watch("a")}now=r.start;
+const legacy=await watch('a');assert.equal(legacy.pace,1);assert.equal(legacy.finish-r.start,official(r.draw,legacy.seed).duration);
+const times=Array.from({length:120},(_,i)=>official(i+1,9821+i).duration/3000);
+console.log('120 races seconds',Math.min(...times),times.reduce((a,b)=>a+b)/120,Math.max(...times));
