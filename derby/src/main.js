@@ -2,7 +2,8 @@ import {ceremony} from './ceremony.js';
 import './style.css';
 import {dress,act} from './signatures.js';
 import {rig,stunt} from './stunts.js';
-import {field,stadium,STEP} from './shared.js';
+import {oval,station} from './oval.js';
+import {field,stadium,grand,STEP} from './shared.js';
 let revealed=[],shared=true,round,offset=0,busy=false,timer,requesting=0;
 const serverTime=()=>performance.now()+offset;
 const pace=()=>shared?(round?.pace||1):1;
@@ -18,20 +19,33 @@ const $=id=>document.getElementById(id), el=$('stage'), canvas=$('view');
 const mobile=matchMedia('(max-width:720px)').matches;
 let renderer;
 try{renderer=new THREE.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance',preserveDrawingBuffer:false})}catch(e){$('loading').textContent='이 기기는 WebGL 2를 지원하지 않습니다.';throw e}
-let density=Math.min(devicePixelRatio,mobile?1.15:1.4);
+const gl=renderer.getContext(),debug=gl.getExtension('WEBGL_debug_renderer_info')
+const software=debug&&/swiftshader|llvmpipe|software|warp/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
+const lite=software||mobile||navigator.hardwareConcurrency<=4||navigator.deviceMemory<=4
+let density=Math.min(devicePixelRatio,software?.5:lite?1:1.4);
 renderer.setPixelRatio(density);renderer.shadowMap.enabled=false;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;renderer.outputColorSpace=THREE.SRGBColorSpace;
 const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-15,15,8,-8,.1,600);
 const hemi=new THREE.HemisphereLight(0xeaf8ff,0x455843,1.45);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xffebce,2.45);sun.position.set(-8,14,11);sun.castShadow=true;sun.shadow.mapSize.set(512,512);sun.shadow.camera.left=-15;sun.shadow.camera.right=15;sun.shadow.camera.top=13;sun.shadow.camera.bottom=-13;sun.shadow.camera.near=.1;sun.shadow.camera.far=55;sun.shadow.bias=-.0008;sun.shadow.normalBias=.035;scene.add(sun,sun.target);
 const fill=new THREE.DirectionalLight(0x9ac6ef,.80);fill.position.set(6,6,-9);scene.add(fill);
-const pmrem=new THREE.PMREMGenerator(renderer);const room=new RoomEnvironment();scene.environment=pmrem.fromScene(room,.035).texture;room.dispose();pmrem.dispose();
+if(!lite){const pmrem=new THREE.PMREMGenerator(renderer);const room=new RoomEnvironment();scene.environment=pmrem.fromScene(room,.035).texture;room.dispose();pmrem.dispose();}
 // Degrade shading once if the GPU cannot sustain animation. Keep the same rigs and timing.
 const simple=new WeakMap()
-let economical=false
+let economical=lite
 function cutShading(root){
  root.traverse(node=>{
   const m=node.material
   if(!m?.isMeshStandardMaterial)return
+  if(!simple.has(m)&&lite&&(m.vertexColors||software)){
+   // One light ramp per vertex instead of PBR per pixel on software GPUs.
+   const mat=new THREE.MeshBasicMaterial({color:m.color,vertexColors:m.vertexColors,map:m.map,
+    side:m.side,transparent:m.transparent,opacity:m.opacity,toneMapped:false})
+   if(m.vertexColors)mat.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader.replace('#include <color_vertex>',`#include <color_vertex>
+     vColor.rgb *= .54 + .57 * max(0.,dot(normalize(normalMatrix*normal),vec3(-.36,.78,.51)));`)
+   }
+   simple.set(m,mat)
+  }
   if(!simple.has(m))simple.set(m,new THREE.MeshLambertMaterial({
    color:m.color,vertexColors:m.vertexColors,map:m.map,side:m.side,
    emissive:m.emissive,emissiveIntensity:m.emissiveIntensity,transparent:m.transparent,opacity:m.opacity
@@ -39,7 +53,7 @@ function cutShading(root){
   node.material=simple.get(m)
  })
 }
-const loader=new GLTFLoader(), modelCache=new Map(), thumbnails=new Map();const ASSET=import.meta.env.BASE_URL+'models/';
+const loader=new GLTFLoader(), modelCache=new Map(), thumbnails=new Map();const ASSET=import.meta.env.BASE_URL+(lite?'lite/':'models/');
 let stageWorld=new THREE.Group();scene.add(stageWorld);let raceGroup=new THREE.Group();scene.add(raceGroup);
 const meshMat=(col,rough=.8,metal=0)=>new THREE.MeshStandardMaterial({color:col,roughness:rough,metalness:metal});
 const turfCanvas=document.createElement('canvas');turfCanvas.width=turfCanvas.height=128;const ct=turfCanvas.getContext('2d');ct.fillStyle='#73844b';ct.fillRect(0,0,128,128);const rr=rng(5327);for(let i=0;i<2400;i++){let h=65+rr()*40;ct.fillStyle='rgba('+Math.floor(h*.7)+','+Math.floor(h*1.2)+','+Math.floor(h*.68)+','+(.11+rr()*.26)+')';ct.fillRect(rr()*128,rr()*128,1+rr()*2,1+rr()*4)}const turfTex=new THREE.CanvasTexture(turfCanvas);turfTex.wrapS=turfTex.wrapT=THREE.RepeatWrapping;turfTex.colorSpace=THREE.SRGBColorSpace;turfTex.repeat.set(200,200);
@@ -47,9 +61,10 @@ const finals=ceremony(scene,()=>stageWorld,camera,$('medals'));
 let count=4,course=courses[0],weather=weathers[0],roster=[],racers=[],race=null,state='loading',generation=0,elapsed=0,simAccumulator=0,countdown=0,seed=0,eventsSeen=0,replayTime=0,replayEnd=0,finishMode=false,follow=0,frameLast=performance.now(),lastUI=0,paused=false,soundOn=false,actx=null,photo=false,firstFinish=null,allLoaded=false;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));const fmt=t=>{const n=Math.max(0,t/pace()),m=Math.floor(n/60),s=Math.floor(n%60),cs=Math.floor((n%1)*100);return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+String(cs).padStart(2,'0')};
 const freshSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
-const laneSpace=()=>shared?1.75:1.34;
+const laneSpace=()=>course.metric?2.7:shared?1.75:1.34;
 let pathFn, trackWidth=8;
 function path(p){
+ if(course.metric){const [x,z]=oval(p);return new THREE.Vector3(x,0,z)}
  const d=course.length/(course.laps||1); if(course.shape==='oval'){
   if(shared){
    // A straight at the stripe keeps each lane and the judging plane parallel.
@@ -81,12 +96,16 @@ function buildWorld(){
  const trackMat=meshMat(weather.id==='rain'?0x887260:0xc3a37d,.97);const sand=document.createElement('canvas');sand.width=sand.height=128;const sx=sand.getContext('2d');sx.fillStyle='#a89c8e';sx.fillRect(0,0,128,128);const sr=rng(314);for(let q=0;q<8500;q++){let k=100+sr()*100;sx.fillStyle='rgba('+k+','+k+','+k+',.26)';sx.fillRect(sr()*128,sr()*128,1,1)}const sandTex=new THREE.CanvasTexture(sand);sandTex.wrapS=sandTex.wrapT=THREE.RepeatWrapping;sandTex.repeat.set(shared?18:5,7);sandTex.colorSpace=THREE.SRGBColorSpace;trackMat.map=sandTex;trackMat.side=THREE.DoubleSide;const laneMat=meshMat(0x9b906d);laneMat.side=THREE.DoubleSide;const borderMat=meshMat(0xb1b78c);borderMat.side=THREE.DoubleSide;
  const from=course.shape==='oval'?0:-14,to=course.shape==='oval'?course.length/(course.laps||1):course.length+16;
  strip(0,trackWidth,.018,trackMat,from,to);strip(-trackWidth/2,.18,.026,borderMat,from,to);strip(trackWidth/2,.18,.026,borderMat,from,to);
+ if(course.metric){
+  const stripe=addBox(stageWorld,.06,.018,trackWidth,meshMat(0xffb733),0,.076,0)
+  stripe.name='Scoring centre'
+ }
  if(shared){
   // Short alternating rail markings give the tracking camera a fixed speed reference.
   const edge=new THREE.InstancedMesh(new THREE.BoxGeometry(.92,.08,.21),meshMat(0xffedb0),80);
   const marker=new THREE.Object3D();
   for(let i=0;i<80;i++){
-   const x=3*(i%40),v=trackPos(x,(i<40?-1:1)*trackWidth/2);
+   const x=to*(i%40)/40,v=trackPos(x,(i<40?-1:1)*trackWidth/2);
    marker.position.set(v.x,.06,v.z);const dir=pathInfo(x).dir;
    marker.rotation.y=-Math.atan2(dir.z,dir.x);marker.updateMatrix();edge.setMatrixAt(i,marker.matrix)
   }
@@ -98,7 +117,7 @@ function buildWorld(){
  for(let side of [-1,1]){
   const offset=side*(trackWidth/2+.7);let pts=[];
   for(let j=0;j<=Math.ceil((to-from)/2);j++){let p=from+(to-from)*j/Math.ceil((to-from)/2);const v=trackPos(p,offset);v.y=.60;pts.push(v)}
-  let rail=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),Math.max(30,pts.length*2),.045,6,false),railM);stageWorld.add(rail);
+  let rail=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),Math.max(30,pts.length*(lite?1:2)),.055,lite?3:6,false),railM);stageWorld.add(rail);
   // Front rail kept low so racers and labels remain visible.
   if(side===1)rail.scale.y=.75;
   const posts=new THREE.InstancedMesh(new THREE.BoxGeometry(.09,.75,.09),postM,Math.floor((to-from)/4)+1),matrix=new THREE.Matrix4();for(let j=0;j<posts.count;j++){let p=from+j*4, v=trackPos(p,offset);matrix.makeTranslation(v.x,.35,v.z);posts.setMatrixAt(j,matrix)}stageWorld.add(posts);
@@ -109,9 +128,20 @@ function buildWorld(){
  // Stadium buildings recede behind the rail, with multilevel seats and individualized fans.
  const block=meshMat(0x849ca0),seat=meshMat(0x364d5c),roof=meshMat(0x567585,.55,.3);const fanColors=[0xb99261,0x8faca4,0xdad7b7,0xb26b55,0x597f9a];
  let stadiumPoints=course.shape==='oval'?[0,to*.15,to*.35,to*.55,to*.78]:Array.from({length:Math.ceil(course.length/19)},(_,i)=>i*19+7);
- const crowdPositions=[];for(const p of stadiumPoints){const f=pathInfo(p),v=f.pos.clone().addScaledVector(f.normal,-trackWidth/2-5.4);const stand=new THREE.Group();stand.position.copy(v);stand.rotation.y=-Math.atan2(f.dir.z,f.dir.x);stageWorld.add(stand);addBox(stand,16,1.5,4.8,block,0,.75,0);for(let row=0;row<4;row++){addBox(stand,15.7,.40,1.0,seat,0,1.6+row*.49,1.55-row*.92);for(let j=0;j<29;j++){let pos=new THREE.Vector3(-7.4+j*.52,2.04+row*.49,1.55-row*.92);stand.updateMatrixWorld(true);pos.applyMatrix4(stand.matrixWorld);crowdPositions.push(pos)}}let canopy=addBox(stand,16.4,.15,5.2,roof,0,4.47,-.15);canopy.rotation.x=.06;for(let x of [-7.7,0,7.7])addBox(stand,.10,3.6,.12,roof,x,2.6,-2.3)}
- const mat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.88}),heads=new THREE.InstancedMesh(new THREE.SphereGeometry(.115,7,5),mat,crowdPositions.length),bodies=new THREE.InstancedMesh(new THREE.CapsuleGeometry(.12,.27,3,6),mat,crowdPositions.length),matrix=new THREE.Matrix4(),color=new THREE.Color();
- crowdPositions.forEach((p,i)=>{matrix.makeTranslation(p.x,p.y+.23,p.z);heads.setMatrixAt(i,matrix);heads.setColorAt(i,color.setHex(0xcfaa83));matrix.makeTranslation(p.x,p.y,p.z);bodies.setMatrixAt(i,matrix);bodies.setColorAt(i,color.setHex(fanColors[i%fanColors.length]))});stageWorld.add(heads,bodies);
+ const crowdPositions=[];for(const p of stadiumPoints){const f=pathInfo(p),v=f.pos.clone().addScaledVector(f.normal,-trackWidth/2-5.4);const stand=new THREE.Group();stand.position.copy(v);stand.rotation.y=-Math.atan2(f.dir.z,f.dir.x);stageWorld.add(stand);stand.updateMatrixWorld();addBox(stand,16,1.5,4.8,block,0,.75,0);for(let row=0;row<4;row++){addBox(stand,15.7,.40,1.0,seat,0,1.6+row*.49,1.55-row*.92);for(let j=0;j<29;j+=lite?3:1){let pos=new THREE.Vector3(-7.4+j*.52,2.04+row*.49,1.55-row*.92);pos.applyMatrix4(stand.matrixWorld);crowdPositions.push(pos)}}let canopy=addBox(stand,16.4,.15,5.2,roof,0,4.47,-.15);canopy.rotation.x=.06;for(let x of [-7.7,0,7.7])addBox(stand,.10,3.6,.12,roof,x,2.6,-2.3)}
+ const mat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.88}),heads=new THREE.InstancedMesh(lite?new THREE.OctahedronGeometry(.123):new THREE.SphereGeometry(.115,7,5),mat,crowdPositions.length),bodies=new THREE.InstancedMesh(lite?new THREE.BoxGeometry(.22,.39,.22):new THREE.CapsuleGeometry(.12,.27,3,6),mat,crowdPositions.length),matrix=new THREE.Matrix4(),color=new THREE.Color();
+ crowdPositions.forEach((p,i)=>{matrix.makeTranslation(p.x,p.y+.23,p.z);heads.setMatrixAt(i,matrix);heads.setColorAt(i,color.setHex(0xcfaa83));matrix.makeTranslation(p.x,p.y,p.z);bodies.setMatrixAt(i,matrix);bodies.setColorAt(i,color.setHex(fanColors[i%fanColors.length]))});// Cull each grandstand separately, including when the camera tracks a bend.
+ for(const batch of [heads,bodies]){
+  const per=crowdPositions.length/stadiumPoints.length
+  for(let i=0;i<batch.count;i+=per){
+   const section=new THREE.InstancedMesh(batch.geometry,batch.material,per)
+   for(let j=0;j<per;j++){
+    batch.getMatrixAt(i+j,matrix);section.setMatrixAt(j,matrix)
+    batch.getColorAt(i+j,color);section.setColorAt(j,color)
+   }
+   stageWorld.add(section)
+  }
+ }
  // Advertising boards and course distance markers without obstructing the track.
  for(let p=14;p<to;p+=16){const f=pathInfo(p),v=f.pos.clone().addScaledVector(f.normal,-trackWidth/2-2.3);const m=addBox(stageWorld,3.4,.52,.10,meshMat(0x235056),v.x,.63,v.z);m.rotation.y=-Math.atan2(f.dir.z,f.dir.x);const c=document.createElement('canvas');c.width=256;c.height=48;const ctx=c.getContext('2d');ctx.fillStyle='#204650';ctx.fillRect(0,0,256,48);ctx.fillStyle='#e3c67e';ctx.font='bold 21px sans-serif';ctx.textAlign='center';ctx.fillText(p%32===14?'TURBO DERBY':'WORLD CUP',128,32);const tx=new THREE.CanvasTexture(c);tx.colorSpace=THREE.SRGBColorSpace;const sign=new THREE.Mesh(new THREE.PlaneGeometry(3.3,.48),new THREE.MeshBasicMaterial({map:tx,side:THREE.DoubleSide}));sign.position.copy(v);sign.position.y=.64;sign.position.addScaledVector(f.normal,.066);sign.rotation.y=m.rotation.y;stageWorld.add(sign)}
  // Batch static rails, seats and the chequered stripe by material.
@@ -134,7 +164,7 @@ function buildWorld(){
  }
  stageWorld.traverse(o=>{if(o.isMesh){o.userData.world=true;o.matrixAutoUpdate=false;o.updateMatrix()}});
 }
-async function load(c){if(!modelCache.has(c.id)){const gltf=await loader.loadAsync(ASSET+c.id+'.glb');const root=gltf.scene;root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});modelCache.set(c.id,root)}return modelCache.get(c.id)}
+async function load(c){if(!modelCache.has(c.id)){modelCache.set(c.id,loader.loadAsync(ASSET+c.id+'.glb').then(({scene})=>{if(lite)cutShading(scene);return scene}).catch(e=>{modelCache.delete(c.id);throw e}))}return modelCache.get(c.id)}
 // Actual rendered thumbnail, not another illustration of a different character.
 const thumbScene=new THREE.Scene();thumbScene.background=new THREE.Color(0x25333f);thumbScene.add(new THREE.HemisphereLight(0xeaf7ff,0x7b7780,1.6));const thumbLight=new THREE.DirectionalLight(0xffefcb,2.1);thumbLight.position.set(3,5,5);thumbScene.add(thumbLight);thumbScene.environment=scene.environment;
 const thumbCam=new THREE.PerspectiveCamera(36,1,.1,50);const target=new THREE.WebGLRenderTarget(192,192);const tmpCanvas=document.createElement('canvas');tmpCanvas.width=tmpCanvas.height=192;const tmpCTX=tmpCanvas.getContext('2d');
@@ -153,7 +183,7 @@ const fxConfig={
  bubble:{col:0x75cfe0,geo:new THREE.SphereGeometry(.13,9,6),spread:.8,gravity:-.38},
  magic:{col:0xbe7bf8,geo:new THREE.OctahedronGeometry(.15),spread:.85,gravity:-.28}};
 const fxGroups={};const dummy=new THREE.Object3D();for(const [key,conf] of Object.entries(fxConfig)){const mat=new THREE.MeshStandardMaterial({color:conf.col,emissive:conf.col,emissiveIntensity:key==='jet'||key==='spark'||key==='magic'?.52:.07,roughness:key==='water'?.2:.62,side:THREE.DoubleSide});const mesh=new THREE.InstancedMesh(conf.geo,mat,240);mesh.count=0;mesh.frustumCulled=false;scene.add(mesh);fxGroups[key]={mesh,list:[],conf}}
-let fxRand=rng(123);function emit(r,isUlt,dt){const g=fxGroups[r.c.fx],rate=isUlt?42:17;r.emit=(r.emit||0)+dt*rate;while(r.emit>=1){r.emit--;const pos=r.g.position.clone();pos.addScaledVector(r.dir,-.65-fxRand()*.35);pos.y+=r.height+.3+fxRand()*.75;const scale=(isUlt?1.35:.9)*(.6+fxRand()*.8);const vel=r.dir.clone().multiplyScalar(-.7-fxRand()*2.2);vel.x+=(fxRand()-.5)*g.conf.spread;vel.z+=(fxRand()-.5)*g.conf.spread*2;vel.y=.18+fxRand()*1.6;g.list.push({pos,vel,life:1.1+fxRand()*.8,age:0,scale,rot:fxRand()*6.28});}if(g.list.length>240)g.list.splice(0,g.list.length-240)}
+let fxRand=rng(123);function emit(r,isUlt,dt){const g=fxGroups[r.c.fx],rate=(isUlt?42:17)*(lite?.58:1);r.emit=(r.emit||0)+dt*rate;while(r.emit>=1){r.emit--;const pos=r.g.position.clone();pos.addScaledVector(r.dir,-.65-fxRand()*.35);pos.y+=r.height+.3+fxRand()*.75;const scale=(isUlt?1.35:.9)*(.6+fxRand()*.8);const vel=r.dir.clone().multiplyScalar(-.7-fxRand()*2.2);vel.x+=(fxRand()-.5)*g.conf.spread;vel.z+=(fxRand()-.5)*g.conf.spread*2;vel.y=.18+fxRand()*1.6;g.list.push({pos,vel,life:1.1+fxRand()*.8,age:0,scale,rot:fxRand()*6.28});}if(g.list.length>240)g.list.splice(0,g.list.length-240)}
 function updateEffects(dt){for(const {mesh,list,conf} of Object.values(fxGroups)){for(let j=list.length-1;j>=0;j--){let p=list[j];p.age+=dt;if(p.age>=p.life){list.splice(j,1);continue}p.vel.y-=conf.gravity*dt;p.pos.addScaledVector(p.vel,dt)}mesh.count=list.length;for(let i=0;i<list.length;i++){let p=list[i],s=p.scale*Math.max(.05,1-p.age/p.life);dummy.position.copy(p.pos);dummy.rotation.set(p.rot+p.age,p.rot-p.age*2,p.rot+p.age*.5);dummy.scale.setScalar(s);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix)}mesh.instanceMatrix.needsUpdate=true}}
 function clearFX(){for(const g of Object.values(fxGroups)){g.list=[];g.mesh.count=0}}
 function rateSound(type){if(!soundOn)return;try{actx??=new AudioContext();actx.resume();const now=actx.currentTime;for(let i=0;i<(type==='finish'?3:1);i++){const o=actx.createOscillator(),g=actx.createGain();o.type=type==='ultimate'?'sawtooth':'triangle';o.frequency.setValueAtTime((type==='finish'?440+i*160:type==='start'?360:type==='ultimate'?180:490),now+i*.13);o.frequency.exponentialRampToValueAtTime(type==='ultimate'?620:260,now+i*.13+.23);g.gain.setValueAtTime(.0001,now+i*.13);g.gain.exponentialRampToValueAtTime(.055,now+i*.13+.015);g.gain.exponentialRampToValueAtTime(.0001,now+i*.13+.25);o.connect(g);g.connect(actx.destination);o.start(now+i*.13);o.stop(now+i*.13+.26)}}catch{}}
@@ -165,32 +195,34 @@ function controls(){const ready=state==='ready',live=state==='running'||state===
 async function prepare(newRoster=true){
  finals.reset(racers);$('roster').querySelectorAll('.runner').forEach(o=>o.hidden=false);
  let token=++generation;state='loading';paused=false;race=null;elapsed=0;simAccumulator=0;firstFinish=null;follow=0;finishMode=false;photo=false;clearFX();$('loading').hidden=false;$('countdown').textContent='';$('results').innerHTML='<span class="muted">경기 종료 후 판독 결과가 공개됩니다.</span>';$('log').innerHTML='<p class="muted">경기가 시작되면 주요 장면이 표시됩니다.</p>';controls();
- if(shared){count=8;course=stadium;weather=weathers[0];roster=field(round.draw,round.pool??12)}
+ if(shared){count=8;course=round.track===2?grand:stadium;weather=weathers[0];roster=field(round.draw,round.pool??12)}
  else{
  count=Number($('count').value);course=courses.find(c=>c.id===$('course').value)||courses[0];seed=freshSeed();weather=$('weather').value==='random'?weathers[Math.floor(rng(seed^47)()*weathers.length)]:weathers.find(w=>w.id===$('weather').value);
  if(newRoster||roster.length!==count)roster=chooseRoster(count,seed);
  }
  try{const models=await Promise.all(roster.map(load));if(token!==generation)return;raceGroup.clear();racers=[];for(let i=0;i<count;i++){
-   const c=roster[i],base=models[i],g=new THREE.Group(),model=base.clone(true);g.add(model);raceGroup.add(g);const joints=[];model.traverse(o=>{if(o.name.startsWith('joint_'))joints.push({o,rest:o.rotation.clone(),pos:o.position.clone()})});const special=model.getObjectByName('Special');if(special)special.visible=false;const box=new THREE.Box3();model.updateMatrixWorld(true);model.traverse(o=>{if(!o.isMesh)return;let node=o;while(node&&node!==model){if(node===special)return;node=node.parent}o.geometry.computeBoundingBox();box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld));});const h=box.max.y;model.position.x=-box.max.x;const lane=(i-(count-1)/2)*laneSpace();const r={i,c,g,model,joints,special,h,lane,baseX:-box.max.x,width:box.max.x-box.min.x,height:0,dir:new THREE.Vector3(1,0,0)};if(shared&&['horse','ostrich','duck'].includes(c.id)){
+   const c=roster[i],base=models[i],g=new THREE.Group(),model=base.clone(true);g.add(model);raceGroup.add(g);const joints=[];model.traverse(o=>{if(o.name.startsWith('joint_'))joints.push({o,rest:o.rotation.clone(),pos:o.position.clone(),scale:o.scale.clone()})});const special=model.getObjectByName('Special');if(special)special.visible=false;const box=new THREE.Box3();model.updateMatrixWorld(true);model.traverse(o=>{if(!o.isMesh)return;let node=o;while(node&&node!==model){if(node===special)return;node=node.parent}o.geometry.computeBoundingBox();box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld));});const h=box.max.y;model.position.x=-box.max.x;const lane=(i-(count-1)/2)*laneSpace();const r={i,c,g,model,joints,special,h,lane,baseX:-box.max.x,width:box.max.x-box.min.x,height:0,dir:new THREE.Vector3(1,0,0)};if(shared&&['horse','ostrich','duck'].includes(c.id)){
     r.head=model.getObjectByName('joint_head');
-    r.neck=new THREE.Mesh(neckShape,neckPaint[c.id]);r.neck.visible=false;model.add(r.neck)
+    r.neck=new THREE.Mesh(neckShape,neckPaint[c.id]);r.neck.visible=false;r.head.parent.add(r.neck);r.anchor=r.head.position.clone();r.axis=new THREE.Vector3()
    }
    dress(r);if(shared)rig(r);
    racers.push(r);thumbnail(c,base)
   }
-  if(!shared||!stageWorld.children.length)buildWorld();if(economical)cutShading(scene);resize();rosterHTML();$('courseLabel').textContent=course.name;$('weatherLabel').textContent=({sun:'☀',rain:'☂',night:'☾'})[weather.id]+' '+weather.name;$('distance').textContent=course.meters.toLocaleString('ko-KR')+'m';$('clock').textContent='00:00.00';setPhase('PRE-RACE');comment('출전 명단 확정. 선수들이 출발선에 대기합니다.');state='ready';$('loading').hidden=true;controls();renderRacers(roster.map(()=>({x:0,v:0})),0,.016,false);setCamera(roster.map(()=>({x:0})),.016,true);if(shared&&round.seed!=null&&!busy)sync();
+  if(!shared||!stageWorld.children.length||stageWorld.userData.course!==course){buildWorld();stageWorld.userData.course=course}if(economical)cutShading(scene);resize();rosterHTML();for(const r of racers){r.row=$('roster').children[r.i];r.rank=r.row?.querySelector('.rank')}$('courseLabel').textContent=course.name;$('weatherLabel').textContent=({sun:'☀',rain:'☂',night:'☾'})[weather.id]+' '+weather.name;$('distance').textContent=course.meters.toLocaleString('ko-KR')+'m';$('clock').textContent='00:00.00';setPhase('PRE-RACE');comment('출전 명단 확정. 선수들이 출발선에 대기합니다.');state='ready';$('loading').hidden=true;controls();renderRacers(roster.map(()=>({x:0,v:0})),0,.016,false);setCamera(roster.map(()=>({x:0})),.016,true);if(shared&&round.seed!=null&&!busy)sync();
  }catch(e){console.error(e);$('loading').textContent='3D 모델을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.';state='error';controls()}
 }
 const neckShape=new THREE.CylinderGeometry(1,1,1,12).rotateZ(Math.PI/2);
 const neckPaint={horse:meshMat(0xb47243),ostrich:meshMat(0xe0b790),duck:meshMat(0xffce41)};
 const toLane=new THREE.Matrix4(),partPose=new THREE.Matrix4();
+const forward=new THREE.Vector3(1,0,0);
 function pose(r,s,t,dt){
- let moving=s.v>.15,active=s.skill,ult=active==='ultimate',phase=(moving?(s.x-(s.reach||0))/Math.pow(pace(),.44)*(r.c.motion==='stride'?6.0:r.c.motion==='hop'?5.2:5.6):0)+r.i*.6;
+ r.model.scale.setScalar(1);
+ let moving=s.v>.15,active=s.skill,ult=active==='ultimate',phase=(moving?(s.x-(s.reach||0))/(course.metric?4.3:Math.pow(pace(),.44))*(r.c.motion==='stride'?6.0:r.c.motion==='hop'?5.2:5.6):0)+r.i*.6;
  let u=active?clamp((s.until-t)/.4,0,1):0, transform=ult?Math.min(1,u):active?Math.min(.75,u):0;
  r.height=0;let lean=0,tilt=0,scale=1;
  if(r.special){r.special.rotation.set(0,0,0);if(r.c.id==='ramen')r.special.position.y=1.75;r.special.visible=!!active;r.special.scale.setScalar(Math.max(.01,1+(ult?.16:0)*transform))}
  for(let k=0;k<r.joints.length;k++){
-  const {o,rest,pos}=r.joints[k];o.rotation.copy(rest);o.position.copy(pos);let n=o.name;
+  const {o,rest,pos,scale}=r.joints[k];o.scale.copy(scale);o.rotation.copy(rest);o.position.copy(pos);let n=o.name;
   const side=n.endsWith('L')||n.endsWith('left')||n.includes('-1')?0:Math.PI;
   const angle=phase+side+(n.includes('rear')?2.48:0);
   const wave=Math.sin(angle),lift=Math.max(0,Math.cos(angle));
@@ -214,7 +246,7 @@ function pose(r,s,t,dt){
   if(r.c.motion==='slither'){r.model.scale.set(1+.035*Math.sin(phase*.38),1-.03*Math.sin(phase*.38),1);lean=.02*Math.sin(phase*.38)}
   if(r.c.motion==='hover'){r.height=.20+.085*Math.sin(t*3.4);lean=.02*Math.sin(t*2.8)}
  }
- if(r.c.motion!=='slither')r.model.scale.setScalar(1);
+
  if(active){
   if(r.c.id==='snail'){r.height+=ult?.85*transform:.12;lean=ult?.10:.04}
   if(r.c.id==='horse'){r.height+=ult?.45*transform:0;lean=-.045}
@@ -233,16 +265,23 @@ function pose(r,s,t,dt){
  if(shared&&round.legs){
   const reach=s.reach||0;
   if(r.special){r.special.rotation.set(0,0,0);if(r.c.id==='ramen')r.special.position.y=1.75}
-  if(r.neck)r.neck.rotation.z=0;
-  if(r.c.id==='octo')for(const j of r.joints)if(j.o.name.startsWith('joint_leg'))j.o.scale.y=1;
-  if(r.head){
-   const p=r.head.position;r.neck.visible=reach>0;
-   const radius=r.c.id==='ostrich'?.085:.155;
-   r.neck.position.set(p.x+reach/2-.08,p.y-.065,p.z);
-   r.neck.scale.set(reach+.52,radius,radius);
-   p.x+=reach;
-  }else if(reach)r.model.scale.x+=reach/r.width;
+  if(r.head)r.head.position.x+=reach;
+  else if(reach){
+   // Bound whole-body squash/stretch, especially on short rigs with spinning props.
+   r.model.scale.x+=.58*Math.tanh(reach/(.58*r.width));
+  }
   stunt(r,s,t);act(r,s,t);
+  if(r.neck){
+   // Connect the two actual attachment points after all skill offsets, also on rewind.
+   const axis=r.axis.subVectors(r.head.position,r.anchor),len=axis.length();
+   r.neck.visible=len>1e-5;
+   if(r.neck.visible){
+    const radius=r.c.id==='ostrich'?.108:r.c.id==='duck'?.19:.21;
+    r.neck.position.lerpVectors(r.anchor,r.head.position,.5);
+    r.neck.quaternion.setFromUnitVectors(forward,axis.normalize());
+    r.neck.scale.set(len+.24,radius,radius);
+   }
+  }
   // Orient the visible nose at the simulation's leading point in racer-local coordinates.
   r.model.position.x=r.baseX*r.model.scale.x-(r.head?reach:0);
   if(s.x>course.length-14){
@@ -268,10 +307,40 @@ function pose(r,s,t,dt){
  }else act(r,s,t);
 }
 function renderRacers(rs,t,dt,emitting=true){
- for(let r of racers){let s=rs[r.i]||{x:0,v:0};const lineupOffset=(r.i-(racers.length-1)/2)*2.7;const previewBlend=state==='ready'?(shared?clamp((round.start-serverTime()-700)/2200,0,1):1):state==='countdown'?clamp((countdown-1.8)/1.65,0,1):0;const f=pathInfo(s.x+lineupOffset*previewBlend),p=f.pos.clone().addScaledVector(f.normal,r.lane);r.dir.copy(f.dir);pose(r,s,t,dt);p.y=r.height;r.g.position.copy(p);r.g.rotation.y=-Math.atan2(f.dir.z,f.dir.x);if(s.skill&&emitting)emit(r,s.skill==='ultimate',dt)}
+ for(let r of racers){let s=rs[r.i]||{x:0,v:0};const lineupOffset=(r.i-(racers.length-1)/2)*2.7;const previewBlend=state==='ready'?(shared?clamp((round.start-serverTime()-700)/2200,0,1):1):state==='countdown'?clamp((countdown-1.8)/1.65,0,1):0;const f=pathInfo((course.metric?station(s.x,r.lane):s.x)+lineupOffset*previewBlend),p=f.pos.clone().addScaledVector(f.normal,r.lane);r.dir.copy(f.dir);
+ const size=course.metric?1.5:1
+ if(course.metric)r.g.scale.setScalar(size)
+ pose(r,s,t,dt);p.y=r.height*size;r.g.position.copy(p);r.g.rotation.y=-Math.atan2(f.dir.z,f.dir.x);if(s.skill&&emitting)emit(r,s.skill==='ultimate',dt)}
 }
 function setCamera(rs,dt,instant=false){
  const positions=rs.map(r=>r.x),front=Math.max(...positions),back=Math.min(...positions);
+ if(course.metric){
+  // Side dolly locks its heading at the final bend. Anchor on the stripe once
+  // the leaders enter the finish window, rather than fitting the entire pack.
+  const ready=state==='ready',remain=course.length-front
+  const ramp=clamp((front/course.length-.85)/.04,0,1),side=ramp*ramp*(3-2*ramp)
+  const start=ready?0:front-3
+  const aim=Math.min(start,course.length-12)
+  if(instant||ready||remain<10||!Number.isFinite(follow))follow=aim
+  else follow+=(aim-follow)*(1-Math.exp(-dt*11))
+  finishMode=side===1
+  const f=pathInfo(follow),n=f.normal
+  const wide=clamp((74-remain)/44,0,1)
+  const half=ready?18:(mobile?15:19)+wide*6
+  camera.zoom=Math.min(camera.right/half,camera.top/9)
+  camera.updateProjectionMatrix()
+  // Follow the track tangent continuously; turn to the stripe on the last straight.
+  const bearing=Math.atan2(n.x,n.z),lock=clamp((118-remain)/30,0,1)
+  n.set(Math.sin(bearing*(1-lock)),0,Math.cos(bearing*(1-lock)))
+  // Tangent points away from the TV side at bend entry. Keep that
+  // camera on the same side until the turn, then ease into the home stretch.
+  const target=f.pos;target.y=1.65
+  camera.position.copy(target).addScaledVector(n,35);camera.position.y=20-3*side
+  camera.lookAt(target)
+  sun.position.copy(target).add(new THREE.Vector3(-6,14,10));sun.target.position.copy(target);sun.target.updateMatrixWorld()
+  put($('cameraTag'),finishMode?'CAM 02 · FINISH LINE':'CAM 01 · TRACKSIDE')
+  return
+ }
  let aim=clamp(front-(shared?2.8:4),0,course.length+1);if(state==='ready'||state==='countdown')aim=1;
  if((!shared||!round?.legs)&&front>=Math.max(course.length*.80,course.length-camera.right+2.4)&&state==='running'){finishMode=true;aim=course.length-3}
  if(state==='result'||state==='replay'||state==='photo') {finishMode=true;aim=course.length-1.4}
@@ -304,11 +373,11 @@ function updateUI(rs,t){
   const ms=round.start-serverTime();
   put($('timer'),ms>0?'마감 '+Math.ceil(ms/1000)+'초':round.result?'다음 '+Math.max(0,Math.ceil((round.next-serverTime())/1000))+'초':'접수 마감');
   $('send').disabled=busy||!!$('status').dataset.offline||!!round.ticket||round.out||ms<=0||state!=='ready'&&state!=='loading';
-  put($('distance'),'1,400m · '+Math.min(3,1+Math.floor(Math.max(...rs.map(s=>s.x))/120))+'/3');
-  if(ms>0&&ms<=3450)$('countdown').textContent=Math.ceil(ms/1000);
+  put($('distance'),'1,400m · '+Math.min(3,1+Math.floor(Math.max(...rs.map(s=>s.x))/(course.length/3)))+'/3');
+  if(ms>0&&ms<=3450)put($('countdown'),String(Math.ceil(ms/1000)));
   else put($('countdown'),'');
  }
-$('clock').textContent=fmt(t);const order=rs.map((s,i)=>({i,x:s.x,finish:s.finish})).sort((a,b)=>a.finish!=null&&b.finish!=null?a.finish-b.finish:a.finish!=null?-1:b.finish!=null?1:b.x-a.x);for(let j=0;j<order.length;j++){let i=order[j].i;const row=$('roster').querySelector('[data-i="'+i+'"]');if(row){put(row.querySelector('.rank'),state==='ready'?'대기':(j+1)+'위');row.classList.toggle('active',!!rs[i].skill)}const m=$('marker'+i);if(m){m.hidden=shared&&!!round.result&&j>=3;m.style.left=clamp(rs[i].x/course.length*100,0,100)+'%'}}}
+$('clock').textContent=fmt(t);const order=rs.map((s,i)=>({i,x:s.x,finish:s.finish})).sort((a,b)=>a.finish!=null&&b.finish!=null?a.finish-b.finish:a.finish!=null?-1:b.finish!=null?1:b.x-a.x);for(let j=0;j<order.length;j++){let i=order[j].i;const row=racers[i]?.row;if(row){put(racers[i].rank,state==='ready'?'대기':(j+1)+'위');row.classList.toggle('active',!!rs[i].skill)}const m=$('marker'+i);if(m){m.hidden=shared&&!!round.result&&j>=3;m.style.left=clamp(rs[i].x/course.length*100,0,100)+'%'}}}
 function start(){
  if(shared||state!=='ready')return;state='countdown';race=createRace(roster,course,seed^0xa55388,weather.id);countdown=3.45;eventsSeen=0;paused=false;setPhase('STARTING');$('countdown').textContent='3';$('log').innerHTML='';comment('출발 3초 전!');rateSound('start');controls();resize();
 }
@@ -328,10 +397,16 @@ $('gallery').onclick=async()=>{$('galleryDialog').showModal();$('galleryList').i
 document.addEventListener('visibilitychange',()=>{if(!shared&&document.hidden&&(state==='running'||state==='countdown'||state==='replay')){paused=true;controls()}});
 const rainGeo=new THREE.BufferGeometry(),rainCount=250,rainArray=new Float32Array(rainCount*6);rainGeo.setAttribute('position',new THREE.BufferAttribute(rainArray,3));const rain=new THREE.LineSegments(rainGeo,new THREE.LineBasicMaterial({color:0x94bfdd,transparent:true,opacity:.45}));rain.frustumCulled=false;scene.add(rain);const randRain=rng(429);const rainDrops=Array.from({length:rainCount},()=>({x:(randRain()-.5)*23,y:randRain()*12,z:(randRain()-.5)*17}));
 function rainfall(dt){rain.visible=weather.id==='rain';if(!rain.visible)return;const f=path(follow);rainDrops.forEach((d,i)=>{d.y-=dt*12;if(d.y<0)d.y+=12;let k=i*6;rainArray[k]=f.x+d.x;rainArray[k+1]=d.y;rainArray[k+2]=f.z+d.z;rainArray[k+3]=f.x+d.x+.10;rainArray[k+4]=d.y+.45;rainArray[k+5]=f.z+d.z});rainGeo.attributes.position.needsUpdate=true}
-let frameCount=0,cost=0,lastRender=0;
+let frameCount=0,cost=0,lastRender=0,fence=null;
 function frame(now){
  requestAnimationFrame(frame);
  if(document.hidden||state==='ready'&&now-lastRender<39)return;
+ // Never block JS on the previous command buffer. Skip submitting
+ // redundant draws while software rasterization is still working.
+ if(fence){
+  if(now-lastRender<110&&gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED)return
+  gl.deleteSync(fence);fence=null
+ }
  const elapsedFrame=now-lastRender;
  lastRender=now;
  if(state==='running'||state==='ready'&&elapsedFrame>70){
@@ -341,7 +416,7 @@ function frame(now){
  }
  let dt=clamp((now-frameLast)/1000,0,.25);frameLast=now;if(state==='loading'||state==='error')return;frameCount++;
  if(state==='countdown'&&!paused){countdown-=dt;if(countdown<=.02){$('countdown').textContent='GO!';state='running';setPhase('LIVE');comment('출발! 모두 출발선을 통과합니다.');setTimeout(()=>{if(state==='running')$('countdown').textContent=''},700);rateSound('start');controls()}else $('countdown').textContent=countdown>3?'3':Math.ceil(countdown).toString()}
- let rs=race?.racers.map(r=>({x:r.x,reach:r.reach,v:r.v,skill:r.skill,flourish:r.flourish,until:r.until,finish:r.finish}))||roster.map(()=>({x:0,v:0}));
+ let rs=race?.racers||roster.map(()=>({x:0,v:0}));
  let time=race?race.t:now/1000;
  if(state==='running'&&!paused){
   if(shared){
@@ -349,19 +424,19 @@ function frame(now){
    const target=Math.min(horizon,Math.max(0,(serverTime()-round.start-360)*pace()/1000));
    // Only fast-forward on initial join. Never rewind, or jump over a late packet.
    const gap=target-raceClock,delta=Math.min(dt,.22)*pace();
-   raceClock=raceClock===0||gap>pace()*4?target:Math.min(horizon,raceClock+Math.max(0,Math.min(gap,delta*clamp(1+gap*.18,1,1.65))));
-   const end=round.result?Math.min(horizon,(round.finish-round.start)*pace()/1000+STEP*2):raceClock;
+   raceClock=raceClock===0||gap>pace()*8?target:Math.min(horizon,raceClock+Math.max(0,Math.min(gap,delta*clamp(1+Math.max(0,gap-delta)*.13,1,1.42))));
+   const end=round.result&&(!course.metric||state!=='running'||serverTime()>round.finish+820)?Math.min(horizon,(round.finish-round.start)*pace()/1000+STEP*2):raceClock;
    while(!race.done&&race.t+STEP<=end+1e-8)race.step(STEP);
    if(round.result&&race.finishes.length===8)race.finishes.sort((a,b)=>a.t-b.t);
   }else simAccumulator+=dt;while(simAccumulator>=1/60){race.step(1/60);simAccumulator-=1/60}
-  rs=race.racers.map(r=>({x:r.x,reach:r.reach,v:r.v,skill:r.skill,flourish:r.flourish,until:r.until,finish:r.finish}));time=race.t;
+  rs=race.racers;time=race.t;
   if(shared&&race.frames.length&&!race.done){
    time=Math.max(0,raceClock-STEP);
    rs=sampleFrame(race.frames,time).rs;
   }
   events(time);
   if(!firstFinish&&race.finishes.length&&time>=race.finishes[0].t){firstFinish=race.finishes[0];comment(roster[firstFinish.i].name+' 결승선 통과! 나머지 선수 판독 중.');$('finishmask').classList.add('flash');setTimeout(()=>$('finishmask').classList.remove('flash'),200)}
-  if((race.done||shared&&race.finishes.length===8)&&(!shared||round.result)){
+  if((race.done||shared&&race.finishes.length===8)&&(!shared||round.result)&&(!course.metric||serverTime()>=round.finish+800)){
    if(shared)race.finishes.sort((a,b)=>round.result.indexOf(a.i)-round.result.indexOf(b.i));
    showResults()
   }
@@ -369,7 +444,7 @@ function frame(now){
  if(state==='replay'&&!paused){const cross=race.finishes[0].t;const scale=Math.abs(replayTime-cross)<.7?.19:.75;replayTime+=dt*scale;if(replayTime>=replayEnd){state='result';photo=false;setPhase('OFFICIAL');controls()}else{const f=sampleFrame(race.frames,replayTime);rs=f.rs;time=f.t}}
  if(state==='photo'&&race){const f=sampleFrame(race.frames,replayTime);rs=f.rs;time=f.t}
  if(shared&&state==='result'&&round.result){
-  const at=Math.max(0,18-(round.next-serverTime())/1000);
+  const at=Math.max(0,18-(round.next-serverTime())/1000-(course.metric?.8:0));
   const shot=finals.shot(at,race,racers,roster,renderRacers,pace());
   put($('cameraTag'),shot);
   if(shot==='PODIUM')put($('comment'),'시상식 · '+roster[race.finishes[0].i].name+' 우승')
@@ -377,6 +452,7 @@ function frame(now){
  
  if(now-lastUI>120){lastUI=now;updateUI(rs,state==='ready'||state==='countdown'?0:time)}
  renderer.render(scene,camera)
+ if(software)fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
 }
 if(import.meta.env.DEV)window.__derby={get state(){return state},get roster(){return roster},get race(){return race},get models(){return modelCache},get renderer(){return renderer},get stats(){return renderer.info.render},async all(){return Promise.all(characters.map(load))},fast(){if(!race)return;state='running';while(!race.done)race.step(1/60);showResults()}};
 resize();requestAnimationFrame(frame);
@@ -429,7 +505,7 @@ async function sync(action='watch',data={}){
   offset=!round||round.id!==d.id||Math.abs(sample-offset)>1500?sample:offset+clamp((sample-offset)*.22,-35,35);
   const changed=d.id!==round?.id;
   if(changed)revealed=[];
-  if(d.legs)revealed.splice(0,revealed.length,...d.legs);
+  if(d.legs)for(let i=revealed.length;i<d.legs.length;i++)revealed.push(d.legs[i]);
   round=d;
   if(changed){
    $('lineupTitle').textContent='출전 명단';
@@ -457,9 +533,11 @@ async function sync(action='watch',data={}){
   else if(d.ticket)$('status').textContent='서버 접수 완료';
   else if(action==='watch'&&$('status').dataset.offline)$('status').textContent='';
   delete $('status').dataset.offline;
+  if(changed||d.log.length!==$('ledger').childElementCount||d.result&&!$('ledger').dataset.done){
+  $('ledger').dataset.done=d.result?'1':'';
   $('ledger').replaceChildren(...d.log.map(x=>{
    const p=document.createElement('p');p.textContent=new Date(x.at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' KST · '+slip(x)+' · '+(x.refund?'취소 환불':'결승 '+x.order.slice(0,3).map(i=>i+1).join(' › '))+' · 지급 '+won(x.paid)+' / 순손익 '+won(x.paid-x.stake);return p
-  }))
+  }))}
  }catch(e){
   if(serial!==requesting)return;
   $('status').textContent=e.message+' · 내역 재확인 중';$('status').dataset.offline='1';

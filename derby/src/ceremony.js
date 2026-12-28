@@ -14,8 +14,15 @@ export function ceremony(scene,world,camera,card){
  const wall=new T.Mesh(block,new T.MeshBasicMaterial({color:0x142739}))
  wall.scale.set(70,50,.2);wall.position.z=-3;stand.add(wall)
  stand.visible=false;scene.add(stand)
+ // Orthographic side view: a hairline at X=0 marks the exact crossing,
+ // independent of which lane is nearest the camera.
+ const judge=new T.Mesh(new T.PlaneGeometry(.035,14),new T.MeshBasicMaterial({
+  color:0xffdc82,transparent:true,opacity:.84,depthTest:false,depthWrite:false
+ }))
+ judge.visible=false;judge.renderOrder=100;scene.add(judge)
  let last=''
  function reset(racers){
+  judge.visible=false
   if(stand.visible){
    stand.visible=false;world().visible=true
    for(const r of racers){r.g.visible=true;r.g.scale.setScalar(1)}
@@ -24,15 +31,20 @@ export function ceremony(scene,world,camera,card){
  }
  function shot(seconds,race,racers,roster,paint,pace){
   const top=race.finishes.slice(0,3),idx=Math.floor(seconds/3.65)
-  card.hidden=false
+  card.hidden=false;judge.visible=false
   if(idx<3){
    const cross=top[idx],local=seconds-idx*3.65
-   const t=cross.t-1.95*Math.max(0,1-local/2.65)
+   const metric=race.length===1400
+   const t=cross.t-(metric?1.32:1.95)*Math.max(0,1-local/2.65)
    const {rs}=sampleFrame(race.frames,t)
    paint(rs,t,0,false)
-   camera.zoom=Math.min(camera.right/8.7,camera.top/4.9)
-   camera.position.set(-1.65,8.4,19);camera.lookAt(-1.65,1,0)
-   const label=(idx+1)+'위  '+roster[cross.i].name+'  ·  '+(local<2.65?'슬로 모션':(cross.t/pace).toFixed(3)+'초')
+   // Render the recorded poses from the side, centre the judged lane and
+   // mark its precise scoring plane. The camera has no X parallax.
+   const lane=metric?racers[cross.i].lane:0
+   judge.position.set(0,2,lane);judge.visible=metric&&local>=2.65
+   camera.zoom=Math.min(camera.right/(metric?11:8.7),camera.top/(metric?6:4.9))
+   camera.position.set(-1.65,8.4,19+lane);camera.lookAt(-1.65,1.65,lane)
+   const label=(idx+1)+'위  '+roster[cross.i].name+'  ·  '+(local<2.65?'슬로 모션':(cross.t/pace).toFixed(3)+'초 · 통과')
    if(last!==label){last=label;card.textContent=label}
   }else{
    if(!stand.visible){

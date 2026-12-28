@@ -7,4 +7,5 @@ dist/
 coverage/
 
 /derby/public/models/
+/derby/public/lite/
 /public/derby/

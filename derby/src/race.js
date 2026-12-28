@@ -3,8 +3,8 @@ export function rng(seed){let a=seed>>>0;return ()=>{a=(a+0x6D2B79F5)>>>0;let t=
 export function chooseRoster(count,seed,size=characters.length){const rand=rng(seed);const pool=characters.slice(0,size);for(let i=pool.length-1;i>0;i--){let j=Math.floor(rand()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}return pool.slice(0,count)}
 const morphNames={crab:'무한 견인 레일',puff:'초대형 풍선 편대',glider:'접이식 장거리 여객기',vacuum:'진공터널 개통',horse:'목요일 무한 연장근무',ostrich:'기린 면접 합격',duck:'잠망경 선장',shark:'잔디 잠수 영법',roo:'초장거리 특송',robot:'토스트 위성 발사',ramen:'면발 새총 발사',wizard:'양탄자 증축',cactus:'가시 풍차 대회전',octo:'트랙 당겨 출근',penguin:'얼음 파도 서핑',snail:'터보 패각 폭주'};
 export function createRace(roster,course,seed,weather='sun',record=true,legs=null){
- let rand=rng(seed),steps=0;const length=course.length;let t=0, done=false, nextFrame=0, leader=-1;const frames=[],events=[],finishes=[];
- const racers=roster.map((c,i)=>({i,c,x:0,v:0,noise:rand()*6.28,phase:rand()*6.28,base:legs?3.54*(.98+rand()*.04):2.88*(.94+rand()*.12),next:4+rand()*5,skill:null,until:0,ultimate:false,ultCheck:0,finish:null,surge:0,reach:0,last:0}));
+ let rand=rng(seed),steps=0;const length=course.length,metric=course.metric;let t=0, done=false, nextFrame=0, leader=-1;const frames=[],events=[],finishes=[];
+ const racers=roster.map((c,i)=>({i,c,x:0,v:0,noise:rand()*6.28,phase:rand()*6.28,base:metric?7.35*(.949+rand()*.102):legs?3.54*(.98+rand()*.04):2.88*(.94+rand()*.12),next:4+rand()*5,skill:null,until:0,ultimate:false,ultCheck:0,finish:null,surge:0,reach:0,last:0}));
  const push=(r,type)=>{r.skill=type;r.flourish=type==="normal"&&r.x>=length/3;r.until=t+(type==='ultimate'?2.6+rand()*1.2:1.65+rand()*.65);events.push({t,i:r.i,type,name:type==='ultimate'?'초필살 · '+r.c.ultimate:r.flourish?'필살 · '+finishers[r.c.id]:r.c.normal});if(type==='ultimate')r.ultimate=true;};
  function step(dt){
   if(done)return;
@@ -13,7 +13,7 @@ export function createRace(roster,course,seed,weather='sun',record=true,legs=nul
    if(key==null)throw Error("Race segment not available");
    rand=rng(key);
    for(const r of racers){
-    r.surge=(rand()-.5)*.32;
+    r.surge=(rand()-.5)*(metric?.47:.32);
     const trigger=rand(),gain=rand();
     if(!r.goal&&r.x>length*.36&&r.x<length*.97&&trigger<.16){
      r.goal=1.6+gain*2.2;
@@ -24,13 +24,25 @@ export function createRace(roster,course,seed,weather='sun',record=true,legs=nul
   steps++;t+=dt;
   const order=[...racers].sort((a,b)=>b.x-a.x); const front=order[0].x, remain=length-front;
   for(const r of racers){
+   if(metric&&r.finish!==null){
+    // Keep the crossing velocity, then coast past the cameras without pinning x.
+    const age=t-r.finish
+    if(t>=r.until)r.skill=null
+    r.v*=Math.exp(-dt*(age<1.1?.07:.54))
+    r.x+=r.v*dt
+    continue
+   }
    if(r.finish!==null){r.v=Math.max(.45,r.v-dt*.88);r.x=Math.min(length+8,r.x+r.v*dt);continue}
    const progress=r.x/length,behind=front-r.x, rank=order.indexOf(r), pulse=Math.sin(t*.29+r.phase)*.15+Math.sin(t*.61+r.noise)*.055;
    if(r.skill&&t>=r.until){r.skill=null}
-   if(!r.skill&&t>=r.next&&remain>4&&t>3){
+   if(!r.skill&&t>=r.next&&(metric?length-r.x:remain)>4&&t>3){
       push(r,'normal');r.next=t+6.5+rand()*6.8;
    }
-   if(!r.ultimate&&!r.skill&&progress>.35&&progress<.87&&rank>=Math.ceil(racers.length*.55)&&behind>2.4&&t>r.ultCheck&&remain>9){
+   if(metric&&!r.ultimate&&!r.skill&&progress>.33&&progress<.93&&t>r.ultCheck){
+    r.ultCheck=t+7.3
+    if(rand()<.145){push(r,'ultimate');r.next=t+9}
+   }
+   if(!metric&&!r.ultimate&&!r.skill&&progress>.35&&progress<.87&&rank>=Math.ceil(racers.length*.55)&&behind>2.4&&t>r.ultCheck&&remain>9){
       r.ultCheck=t+4.5;if(rand()<.28){push(r,'ultimate');r.next=t+9}
    }
    let fatigue=progress>.82?(.97+Math.sin(r.phase+t*.43)*.1):1;
@@ -43,7 +55,7 @@ export function createRace(roster,course,seed,weather='sun',record=true,legs=nul
    // x tracks the leading point. Body travel and extension are distinct.
    const old=r.x,extra=r.goal?Math.min(r.goal-r.reach,dt*2.1):0;
    r.reach+=extra;r.x+=r.v*dt+extra;
-   if(r.x>=length){const cross=t-dt+dt*(length-old)/(r.x-old);r.finish=cross;r.skill=null;finishes.push({i:r.i,t:cross});}
+   if(r.x>=length){const cross=t-dt+dt*(length-old)/(r.x-old);r.finish=cross;if(!metric)r.skill=null;finishes.push({i:r.i,t:cross});}
   }
   if(legs&&finishes.length)finishes.sort((a,b)=>a.t-b.t);
   if(order[0].i!==leader&&t>1&&remain>1){leader=order[0].i;events.push({t,i:leader,type:'lead',name:'선두 교체'});}

@@ -30,11 +30,11 @@ export function stunt(r,s,t){
  // The mesh attachments sit behind the official leading edge.
  switch(id){
  case 'horse':
-  for(const j of r.joints)if(j.o.name.startsWith('joint_wing'))j.o.rotation.x=Math.sin(a*1.6)*1.16
+  for(const j of r.joints)if(j.o.name.startsWith('joint_wing'))j.o.rotation.x+=Math.sin(a*1.6)*.72
   r.height+=k*hop*.21;break
  case 'ostrich':
-  r.head.position.y+=k*(.55+.25*w);r.neck.position.y+=k*(.55+.25*w)/2
-  r.neck.rotation.z=Math.atan2(k*(.55+.25*w),s.reach);r.neck.scale.x=Math.hypot(s.reach,k*(.55+.25*w))+.56
+  r.head.position.y+=k*(.55+.25*w)
+
   for(const j of r.joints)if(j.o.name.startsWith('joint_knee'))j.o.rotation.z+=k*hop*1.1
   break
  case 'duck':
@@ -45,7 +45,7 @@ export function stunt(r,s,t){
   r.model.scale.y=1+k*(.2+.19*w);r.height+=k*hop*.26;break
  case 'octo':
   r.joints.forEach(({o},j)=>{if(o.name.startsWith('joint_leg')){
-   const z=a+j*1.65;o.rotation.z+=k*Math.sin(z);o.scale.y=1+k*.62*Math.max(0,Math.cos(z));o.position.x+=.035*k*Math.sin(z)
+   const z=a+j*1.65;o.rotation.z+=k*Math.sin(z);o.scale.y=1+k*.62*Math.max(0,Math.cos(z))
   }})
   special.rotation.y=t*11;r.height+=.19*k*hop;break
  case 'ramen':

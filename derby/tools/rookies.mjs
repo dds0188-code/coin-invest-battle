@@ -74,7 +74,7 @@ function puff(p,s){
  const pack=part(p,'joint_balloons',-.18,.95,0)
  for(const k of [-1,0,1]){
   const x=k*.52-.28,y=k?1.15:1.51
-  rod(pack,D,.015,[0,0,0],[x*.74,.51,k*.14],[x,y,k*.21])
+  rod(pack,D,.033,[0,0,0],[x*.74,.51,k*.14],[x,y,k*.21])
   oval(pack,[P,B,Y][k+1],x,y,k*.21,.36,.47,.34)
   oval(pack,W,x+.14,y+.22,k*.21+.24,.057,.105,.04,-.4)
  }

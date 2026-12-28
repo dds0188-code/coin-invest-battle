@@ -50,7 +50,7 @@ export function act(r,s,t){
   if(!o.visible)continue
   const f=(i/n+t*.94)%1,h=i*2*Math.PI/n,L=u?1.35:1
   const set=(x,y,z,w,d,l,rz=0,rx=0,ry=0)=>{
-   o.position.set(x,y+r.height,z);o.scale.set(w*L,d*L,l*L);o.rotation.set(rx,ry,rz)
+   o.position.set(x,y,z);o.scale.set(w*L,d*L,l*L);o.rotation.set(rx,ry,rz)
   }
   switch(id){
    case 'horse':set(-1-2*f,1.7+.46*Math.sin(a+h),.45*Math.cos(h),.4,.035,.32,a+h,h);break

@@ -12,3 +12,4 @@ for(const file of files.filter(f=>f.endsWith('.glb.gz'))){
 console.log('Unpacked',files.length,'offline 3D models');
 
 await import('./rookies.mjs')
+await import('./lod.mjs')
