@@ -800,11 +800,43 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 @keyframes mintLatch{from{background-color:#ffedb590}to{background-color:transparent}}
 @keyframes mintGlow{to{box-shadow:0 0 24px #ffe173,0 0 6px #fff9ce}}
 @keyframes mintScatter{0%{transform:translateY(0) rotateY(0deg)}55%{transform:translateY(1200%) translateX(var(--drift)) rotateY(390deg)}100%{transform:translateY(3200%) rotateY(840deg);opacity:0}}
+</style><style>#econ{display:none;container-type:inline-size;min-width:0;padding:clamp(12px,2vw,24px);font-size:14px;line-height:1.55;color:#c1d1e6;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#game[data-view=economy] #econ{display:block}
+#game[data-view=economy] :is(#exchangeGrid,#mobileDesk,#ledger,#newsPanel,#rankpanel){display:none!important}
+#game #views{gap:clamp(1px,.5vw,9px)}
+#game #views button{white-space:nowrap}
+@media(max-width:800px){#game #views button{padding:8px 1px;font-size:13px;min-width:0}#game #views{gap:0}}
+#econ h2,#econ h3,#econ b{margin:0;color:#f3f8ff}
+#econ small,#econ summary{color:#91e7d7}
+#econ summary{cursor:pointer;padding:10px 0}
+#econ .ecHead,#ecBar,#ecTabs,#econ .ecRow,#econ .ecItem{display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap}
+#econ .ecHead>div:last-child{text-align:right}
+#ecBar{margin-top:12px;padding:10px 14px;background:#102839;border-radius:10px}
+#econ .ecHead b,#econ .ecItem b{display:block}
+#econ button,#econ input,#econ select{font-size:14px;min-height:42px;padding:8px;border:1px solid #334960;background:#142237;color:#e5f0ff;border-radius:9px}
+#econ button:hover,#econ button.on{color:#84f3d9;border-color:#58c7b2;background:#123733}
+#econ input,#ecSubmit{width:100%;margin:5px 0}
+#econ #ecSubmit{background:#6ae5c8;color:#102435;font-weight:800}
+#ecTabs button,#econ .ecRow>*{flex:1;min-width:0}
+#ecTabs{gap:4px!important;flex-wrap:nowrap!important}
+#ecTabs button{padding:6px 1px}
+#ecGrid{display:grid;grid-template-columns:minmax(210px,32%) minmax(0,1fr);gap:16px}
+#ecList button{width:100%;text-align:left;margin-bottom:5px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
+#ecMsg{color:#ffe391;min-height:24px}
+#econ .ecItem,#ecOwned,#ecEstimate{border-top:1px solid #30415a;padding:10px 0}
+#ecOwned{margin-top:14px}
+#econ svg{display:block;width:100%;height:115px;background:#0b1725;margin:8px 0;border-radius:8px}
+#ecQuote{margin-bottom:14px}
+#econ .ask{color:#83b7ff}#econ .bid{color:#ff909b}
+#econ .depth{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:right}
+#econ .depth div{padding:6px;background:#101e2e}
+@container(max-width:650px){#ecGrid{grid-template-columns:minmax(0,1fr);gap:8px}#ecList{display:flex;gap:5px;overflow:auto}#ecList button{flex:0 0 128px;display:block}#ecList button span{display:block}#econ .depth{font-size:13px}#ecTabs button{font-size:13px}}
 </style></head><body><main class="wrap">
 <header class="top"><div class="brand">COIN<span>⚡</span>BATTLE <small class="muted">가상 투자 리그</small></div><div id="userbar" class="row hidden"><span id="who" class="pill"></span><button id="noticeOpen" aria-haspopup="dialog" aria-controls="noticeBoard">공지사항</button><button id="patchOpen" aria-haspopup="dialog" aria-controls="releaseNotes">패치노트</button><button id="logout">로그아웃</button></div></header>
 <dialog class="bulletins" id="noticeBoard" aria-labelledby="noticeTitle">
 <div class="boardHead"><h2 id="noticeTitle">공지사항</h2><form method="dialog"><button autofocus>닫기</button></form></div>
 <div class="boardBody">
+<details data-notice="economy-1"><summary><span>신규</span>공개 거래소 경제 메뉴 이용 안내</summary><p>공개 거래소 → 경제에서 원자재·외환을 거래하거나 기업과 건물을 직접 운영할 수 있습니다. 코인 계좌와 같은 가상 원화를 사용합니다. 실물 인도·환전·현금 지급은 없습니다. 시작 전 경제 화면의 가이드를 확인하세요.</p></details>
 <details data-notice="simulation-1"><summary><span>필독</span>모의 투자 서비스 이용 안내</summary>
 <p>시세, 주문, 거래소 뉴스와 공시는 모두 게임 안에서 생성됩니다. 실제 자금을 입금하거나 출금할 수 없으며, 표시된 금액은 가상의 원화입니다.</p>
 <p>특정 코인의 상장 일정과 시장 소식은 거래 화면의 <b>뉴스</b>에서 확인하세요. 예정 시각은 한국 시간(KST)으로 표시됩니다.</p></details>
@@ -820,6 +852,12 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <div class="boardHead"><button id="versionBack" hidden>‹ 목록으로</button><h2 id="patchTitle">패치노트</h2><form method="dialog"><button autofocus>닫기</button></form></div>
 <div class="boardBody">
 <div id="versionList"></div>
+<article hidden><h3><span>v3.0.0</span>실물경제 · 원자재와 외환, 기업과 부동산<time>2026.12.29 KST</time></h3>
+<p><b>공개 거래소에서 경제를 선택하세요.</b> 기존 가상 원화로 원유·천연가스·금·은·구리·탄산리튬·산화네오디뮴과 달러·엔·유로를 거래합니다. 상품마다 단위가 다릅니다. 예를 들어 엔화 3묶음은 300엔입니다. 시세와 수요, 금리, 사건 모두 게임 안에서 생성됩니다.</p>
+<p><b>호가와 거래 비용을 먼저 확인하세요.</b> 시장가는 5단계 공급 물량까지 체결하고 나머지는 취소합니다. 지정가는 미체결 자금이나 수량을 예약합니다. 매수·매도 각각 0.1% 수수료가 발생합니다. 경제 → 내역에서 최근 40건의 체결과 운영 기록을 확인하세요.</p>
+<p><b>사업체 전체를 인수해 운영합니다.</b> 정유·운송·배터리·광산·호텔 중 고르세요. 유가가 오르면 정유사의 매출과 원가가 함께 움직이고 운송사의 연료비가 오릅니다. 판매가 인상으로 단가를 높이면 수요가 줄 수 있습니다.</p>
+<p><b>임대료와 공실 사이에서 선택하세요.</b> 원룸·상가·물류센터마다 경기 민감도가 다릅니다. 높은 금리는 비용과 매각 가치에 불리합니다. 인수 시 운영금 5%가 별도로 필요합니다. 활성 약 5분마다 운영금에 순익·손실을 반영하며 적자 잔액이 되면 폐업합니다. 매각 시 시세에서 2%를 빼고 운영금을 돌려드립니다. 운영 대출은 가치의 20%까지이며 결산 때 이자가 발생하고 매각 때 원금을 공제합니다.</p>
+<p><b>같은 자산으로 순위를 계산합니다.</b> 보유 평가액과 예치금, 사업 가치와 운영금을 합산합니다. 파산하면 이 자산도 정리됩니다. 기존 방은 그대로 유지되며 새 메뉴가 보이지 않으면 새로고침하세요.</p></article>
 <article hidden><h3><span>v2.9.2</span>오래 이어진 상승장과 차익실현<time>2026.12.29 KST</time></h3>
 <p><b>최근 등락과 누적 등락을 나눠 봅니다.</b> 상장가보다 두 배가 된 코인이 고점에서 10% 하락해도 누적 수익률은 여전히 +80%입니다. 시황판에 진행 중인 봉을 포함한 최근 10분봉 6개의 첫 시가 대비 상승·하락 종목 수를 추가했습니다. 봉이 부족한 종목은 제외하며, 거래소가 쉬는 동안 빈 봉을 만들지 않아 실제 한 시간보다 긴 구간일 수 있습니다.</p>
 <p><b>장이 움직인 시간을 확인할 수 있습니다.</b> 아무도 접속하지 않아 시장이 멈춘 동안에는 장세도 진행되지 않습니다. 현재 장세가 시작된 후 시세 엔진이 작동한 시간을 분 단위로 표시합니다. 남은 시간이나 방향 전환 예고는 아닙니다.</p>
@@ -962,8 +1000,27 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 </section>
 <section data-view="trade" id="game" class="hidden"><div class="top"><div><div class="row"><span class="pill" id="roomtag"></span><span class="pill" id="status"></span><span class="pill" id="countdown">-</span></div><h2 id="markettitle">실시간 가상 시장</h2></div><button id="feeInfo">거래 조건/수수료</button><details open><summary>방 관리</summary><div class="row actions"><button id="copy">초대 링크 복사</button><button id="refresh">새로고침</button><button hidden id="leavePublic">공개방 퇴장</button><button id="guideAgain">이용 안내</button><dialog id="guideDialog" style="max-width:min(90vw,480px);background:#142033;color:#fff"><div id="guideText"></div><form method="dialog"><button>닫기</button></form></dialog><button id="backlobby">대기실</button><button id="start" class="primary hidden">경기 시작</button><button id="finish" class="sell">경기 종료</button><button id="reset">새 경기</button></div></details></div>
 <dialog class="bulletins" id="feeDialog"><div class="boardHead"><h2>거래 조건/수수료</h2><form method="dialog"><button>닫기</button></form></div><div class="boardBody" id="rules"></div></dialog>
-<dialog id="trackDialog" style="padding:0;border:none;background:#101820;width:100%;max-width:100%;height:100%;max-height:100%;overflow:hidden"><button id="trackExit" style="width:100%;height:44px;padding:6px">← 거래소로 돌아가기</button><div id="trackFrame" style="height:calc(100% - 44px)"></div></dialog><section class="panel" id="retryPanel" hidden>파산 처리된 계좌입니다. 재참가 시 시작 자금을 지급하며 누적 순위에서는 차감합니다. <button id="retry">같은 거래소 재참가</button></section><section class="panel hidden" id="results"><h2>경기 결과</h2><div id="podium"></div><div id="awards"></div><div id="analysis"></div><small class="muted">단타왕은 60초 내 매도·포지션 종료 횟수, 역전왕은 손실을 만회해 본전 이상으로 마친 참가자 중 시작 자금 대비 회복률이 가장 높은 사람입니다 (최소 0.1%). 칭호는 사람 참가자에게만 부여합니다.</small></section><dialog id="listingDialog"><h3>거래 지원 일정 안내</h3><p id="planText"></p><p>상장 전에는 주문할 수 없습니다. 상폐 전까지 매도할 수 있으며 종료 시 미체결 주문은 취소되고 남은 보유분과 포지션은 마지막 시세로 정산됩니다.</p><small>모의 거래소 · 유휴 상태에서는 시장 시계가 멈춰 일정이 연기될 수 있습니다.</small><button id="ackPlan" class="primary">확인</button></dialog><div id="rail"><nav id="views"><button id="chatToggle">채팅<span id="chatCount"></span></button><button data-page="market">종목</button><button data-page="trade">거래</button><button data-page="assets">자산</button><button data-page="news">뉴스<span id="newsCount"></span></button><button data-page="rank">순위</button><button id="styleTab" data-page="shop" hidden>상점</button></nav><div class="stats" id="balanceStrip" role="button" tabindex="0" aria-label="자산 상세 보기"><div class="panel stat"><span class="muted">총 평가자산</span><b id="total">-</b></div><div class="panel stat"><span class="muted">보유 현금</span><b id="cashstat">-</b></div><div class="panel stat"><span class="muted">수익률</span><b id="profit">-</b></div></div></div><dialog class="bulletins" id="balanceDialog"><div class="boardHead"><h2>자산 상세</h2><form method="dialog"><button>닫기</button></form></div><div class="boardBody" id="balanceText"></div></dialog>
+<dialog id="trackDialog" style="padding:0;border:none;background:#101820;width:100%;max-width:100%;height:100%;max-height:100%;overflow:hidden"><button id="trackExit" style="width:100%;height:44px;padding:6px">← 거래소로 돌아가기</button><div id="trackFrame" style="height:calc(100% - 44px)"></div></dialog><section class="panel" id="retryPanel" hidden>파산 처리된 계좌입니다. 재참가 시 시작 자금을 지급하며 누적 순위에서는 차감합니다. <button id="retry">같은 거래소 재참가</button></section><section class="panel hidden" id="results"><h2>경기 결과</h2><div id="podium"></div><div id="awards"></div><div id="analysis"></div><small class="muted">단타왕은 60초 내 매도·포지션 종료 횟수, 역전왕은 손실을 만회해 본전 이상으로 마친 참가자 중 시작 자금 대비 회복률이 가장 높은 사람입니다 (최소 0.1%). 칭호는 사람 참가자에게만 부여합니다.</small></section><dialog id="listingDialog"><h3>거래 지원 일정 안내</h3><p id="planText"></p><p>상장 전에는 주문할 수 없습니다. 상폐 전까지 매도할 수 있으며 종료 시 미체결 주문은 취소되고 남은 보유분과 포지션은 마지막 시세로 정산됩니다.</p><small>모의 거래소 · 유휴 상태에서는 시장 시계가 멈춰 일정이 연기될 수 있습니다.</small><button id="ackPlan" class="primary">확인</button></dialog><div id="rail"><nav id="views"><button id="chatToggle">채팅<span id="chatCount"></span></button><button data-page="market">종목</button><button data-page="trade">거래</button><button data-page="assets">자산</button><button data-page="news">뉴스<span id="newsCount"></span></button><button data-page="rank">순위</button><button id="ecTab" data-page="economy" hidden>경제</button><button id="styleTab" data-page="shop" hidden>상점</button></nav><div class="stats" id="balanceStrip" role="button" tabindex="0" aria-label="자산 상세 보기"><div class="panel stat"><span class="muted">총 평가자산</span><b id="total">-</b></div><div class="panel stat"><span class="muted">보유 현금</span><b id="cashstat">-</b></div><div class="panel stat"><span class="muted">수익률</span><b id="profit">-</b></div></div></div><dialog class="bulletins" id="balanceDialog"><div class="boardHead"><h2>자산 상세</h2><form method="dialog"><button>닫기</button></form></div><div class="boardBody" id="balanceText"></div></dialog>
 <div id="roomLayout"><div id="roomMain"><section id="relief"><div><b id="eligibility"></b><small id="attempts"></small></div><button id="bankrupt" class="sell" disabled>파산 신청</button></section><div id="roomnotice" class="status-note hidden" role="status"></div><button id="importantNews" hidden></button><div class="panel" id="newsPanel"><section id="planSection" hidden><strong id="planClock"></strong><p>접속자가 없으면 일정이 연기될 수 있습니다. 경기 종료 시 미집행 일정은 취소됩니다.</p><button id="openSchedule">일정 안내 다시 보기</button></section><div class="row"><h3>가상 뉴스 · 공시</h3><span class="muted">모든 종목과 사건은 가상입니다</span></div><select id="newsFilter"><option value="news">전체 뉴스·공시</option><option value="symbol">종목별 공시</option><option value="flow">큰손 거래 동향</option></select><select id="newsSymbol" aria-label="공시 종목" hidden></select><small id="lastNews"></small><div id="news" class="list"><span class="muted">시장 이벤트를 기다리는 중...</span></div></div>
+<section id="econ" class="panel">
+<div class="ecHead"><div><small>PUBLIC / 가상 원화 전용</small><h2>실물경제</h2></div><div>경제 자산 평가<b id="ecTotal"></b></div></div>
+<div id="ecBar"></div>
+<details><summary>처음이라면 · 거래와 운영 가이드</summary>
+<p>① 원자재·외환에서 상품을 고르고 주문하세요. 실제 인도나 환전이 없는 모의 현물입니다. 엔화는 1묶음이 100엔입니다. 모든 상품은 마지막 체결과 별도로 매 회차 공급 기준가로 평가합니다. 정수 단위로 거래하며, 금액은 원화입니다.</p>
+<p>② 시장가는 모의 공급자의 5단계 호가를 순서대로 소진하고 잔량은 취소합니다. 지정가는 유리한 가격부터, 같은 가격이면 접수 순서대로 공급 호가에 체결됩니다. 매수금과 수수료는 예치되며 취소·완료 시 차액을 돌려드립니다. 매도 예약분은 다시 팔 수 없습니다. 주문별 누적 체결액의 0.1%를 원 단위 올림합니다.</p>
+<p>③ 기업은 사업체 전체를, 부동산은 임대 시설 한 곳을 인수합니다. 표시 가격 외에 5%가 운영금으로 옮겨집니다. 같은 업종은 하나씩 보유하며 매각하면 시세의 98%와 남은 운영금을 받습니다. 총자산에는 매각 전 시세와 운영금이 각각 한 번씩 포함되며 대출 원금은 차감됩니다.</p>
+<p>④ 활성 20회차(약 5분)마다 결산합니다. 가격을 높이면 단가가 오르지만 판매 부진·공실 위험이 커집니다. 이익은 운영금에 쌓이며 직접 회수할 수 있습니다. 비용을 감당하지 못하면 폐업해 자산을 잃습니다. 대출은 가치의 20%까지이며 운영금 중 빚을 초과한 돈만 회수됩니다. 매 결산 때 원금 × 표시 금리 ÷ 12를 올림한 이자가 비용에 포함됩니다. 매각 시 원금이 공제되고 담보가 부족하면 청산됩니다. 개인 빚으로 넘어가지는 않습니다. 매각 전 다음 결산을 확인하세요.</p>
+<p>⑤ 원유 급등은 정제 마진에 유리할 수 있지만 운송 연료비도 올립니다. 엔화 강세는 수입 부품비를, 금리 상승은 임대 유지비를 높입니다. 모의 수요 100이 기준이며 수익은 보장되지 않습니다. 거래소가 쉬면 시세·결산도 멈춥니다.</p></details>
+<nav id="ecTabs"><button data-ec="0">원자재</button><button data-ec="1">외환</button><button data-ec="2">기업</button><button data-ec="3">부동산</button><button data-ec="4">내역</button></nav>
+<div id="ecMsg" role="status" aria-live="polite"></div>
+<div id="ecGrid"><div id="ecList"></div><div><div id="ecQuote"></div><div id="ecForm">
+<div class="ecRow"><select id="ecSide" aria-label="주문 방향"><option value="buy">매수</option><option value="sell">매도</option></select><select id="ecType" aria-label="주문 방식"><option value="market">시장가</option><option value="limit">지정가</option></select></div>
+<label id="ecLimitRow" hidden>지정가 (원)<input type="number" min="1" step="1" inputmode="numeric" id="ecLimit"></label>
+<label><span id="ecUnit"></span><input type="number" inputmode="numeric" min="1" step="1" value="1" id="ecQty"></label>
+<div id="ecEstimate"></div><button id="ecSubmit">주문 확인</button></div>
+<div id="ecManage" hidden><label>운영금 조정 (원)<input type="number" inputmode="numeric" min="1" id="ecAmount" value="10000"></label><div class="ecRow"><button data-act="fund">투입</button><button data-act="draw">회수</button><button data-act="borrow">대출</button><button data-act="repay">상환</button></div></div>
+</div></div><div id="ecOwned"></div>
+</section>
 <section id="atelier" class="panel">
 <div class="wardtop"><div><small>PROFILE COLLECTION</small><h2>스타일 상점</h2></div><div>사용 가능 · 가상 원화<br><b id="styleCash"></b></div></div>
 <div class="wardGrid"><div>
@@ -1449,11 +1506,11 @@ function connectFeed(){
    pos.pnl=(pos.levels?.length?pos.levels:[pos]).reduce((sum,l)=>sum+(dir*(pos.price-l.liquidation)<=0?-l.margin:Math.max(-l.margin,l.margin*l.leverage*dir*(pos.price/l.entry-1)+(l.carry||0))),0);
    value+=pos.margin+pos.pnl;
   }
-  me.total=value;me.unrealizedPnl=Object.entries(me.holdings).reduce((total,[s,q])=>total+q*((point.prices[s]||0)-(me.avgCost?.[s]||0)),0)+(me.positions||[]).reduce((a,p)=>a+p.pnl,0);
+  me.total=value+(me.ecoMark||0);me.unrealizedPnl=Object.entries(me.holdings).reduce((total,[s,q])=>total+q*((point.prices[s]||0)-(me.avgCost?.[s]||0)),0)+(me.positions||[]).reduce((a,p)=>a+p.pnl,0);
   if(catViewer||table250||paddockTab)return; // Keep the underlying market data current without painting behind the modal.
   priceHeader();updateBreadth();marketInfo();queueLiveChart();renderTape();renderBook();
   balanceUI(me);
-  const profit=(value/room.settings.startingCash-1)*100;
+  const profit=(me.total/room.settings.startingCash-1)*100;
   $("profit").textContent=(profit>=0?"+":"")+groupPercent(profit.toFixed(2))+"%";$("profit").className=pnlClass(profit);
   document.querySelectorAll("#coins tr[data-symbol]").forEach(row=>{
    const c=room.coins.find(c=>c.symbol===row.dataset.symbol);
@@ -1708,7 +1765,7 @@ function balanceUI(me){
  const short=n=>window.innerWidth<=800&&Math.abs(n)>=10000?compact(n)+" 원":money(n);
  $("total").textContent=short(me.total);
  $("cashstat").textContent=short(me.cash);
- $("balanceText").textContent="총 평가자산  "+won(me.total)+"\n보유 현금  "+won(me.cash)+"\n시작 자금  "+won(room.settings.startingCash);
+ $("balanceText").textContent="총 평가자산  "+won(me.total)+"\n보유 현금  "+won(me.cash)+(me.ecoMark?"\n경제 자산 (예치금 포함)  "+money(me.ecoMark):"")+"\n시작 자금  "+won(room.settings.startingCash);
  const exhausted=!room.publicMarket&&(me.retries||0)>=1;
  const threshold=room.settings.startingCash*.1,eligible=!exhausted&&room.status==="running"&&!me.out&&me.total<threshold;
  $("bankrupt").disabled=!eligible;
@@ -2165,7 +2222,7 @@ async function operate(kind,sign=1){
 }
 $("whaleBuy").onclick=()=>operate("buy");$("whaleSell").onclick=()=>operate("sell");
 $("whaleUp").onclick=()=>operate("shift");$("whaleDown").onclick=()=>operate("shift",-1);
-function render(){if(!room||paddockTab)return;catSync(room.launch);if(catViewer){catRecover();return}drawShop();announcements();renderChat();
+function render(){if(!room||paddockTab)return;catSync(room.launch);if(catViewer){catRecover();return}drawShop();drawEconomy();announcements();renderChat();
  $("game").dataset.operator=room.operator?"yes":"no";
  if(room.operator&&!$("inventoryTab")){
   const tab=document.createElement("button");tab.id="inventoryTab";tab.dataset.page="inventory";tab.textContent="보유 현황·운영";
@@ -2908,6 +2965,96 @@ $("chatForm").onsubmit=async e=>{
  if(roomCode===code&&room?.startedAt===round){receiveChat(d.item);$("chatText").value="";$("chatError").textContent=""}}
  catch(err){$("chatError").textContent=err.message}
 };
+const ecData=[
+ ["WTI","원유","배럴",102000,.006,125],["GAS","천연가스","MMBtu",5100,.009,800],
+ ["XAU","금","트로이온스",4600000,.002,10],["XAG","은","트로이온스",53000,.005,250],
+ ["CU","구리","kg",14200,.005,1200],["LI","탄산리튬","kg",17300,.008,260],
+ ["ND","산화네오디뮴","kg",94000,.007,50],["USD","미국 달러","USD",1410,.0015,40000],
+ ["JPY","일본 엔","100엔 묶음",923,.002,15000],["EUR","유로","EUR",1590,.0018,20000]
+];const ecSites=[
+ ["해오름 정유",3200000,"원유 정제 마진 · 수출 환율"],["바다로 운송",1250000,"유가 · 가스 운송비"],
+ ["청람 배터리",2100000,"리튬 · 희토류 · 엔화 부품"],["은하 광산",4800000,"금 · 은 · 구리 판매와 연료비"],
+ ["하늘항 호텔",2850000,"유럽 관광 수요 · 냉난방비"],["역세권 원룸",1500000,"주거 · 낮은 공실 위험"],
+ ["강변 상가",3600000,"상업 · 소비 경기에 민감"],["항만 물류센터",7200000,"산업 · 수출 경기와 연료비"]
+];
+let ecPage=0,ecPick=0,ecCache="";
+const ecNum=n=>n.toLocaleString("ko-KR",{maximumFractionDigits:2});
+const ecSign=n=>'<b class="'+(n<0?'ask':'bid')+'">'+(n>0?'+':'')+money(n)+'</b>';
+const ecRow=(k,v)=>'<div class="ecItem"><span>'+k+'</span><b>'+v+'</b></div>';
+function ecSwitch(page,i){
+ ecPage=page;ecPick=i;$("ecMsg").textContent="";$("ecQty").value="1";$("ecLimit").value=room.economy.quotes[i].price;
+ drawEconomy(true)
+}
+function ecPreview(){
+ if(!room?.economy||ecPage>1)return;
+ const buy=$("ecSide").value==="buy",q=room.economy.quotes[ecPick],limit=$("ecType").value==="limit",n=+$("ecQty").value;
+ $("ecLimitRow").hidden=!limit;
+ let gross=0,left=n;
+ for(const [price,size] of buy?q.ask:q.bid){const v=Math.min(left,size);gross+=price*v;left-=v}
+ if(limit){gross=n*(+$("ecLimit").value);left=0}
+ const fee=Math.ceil(gross/1000);
+ $("ecEstimate").innerHTML=Number.isSafeInteger(n)&&n>0&&gross>0?ecRow(limit?"지정가 총액":"예상 체결액",money(gross))+ecRow("수수료 0.10%",money(fee))+ecRow(buy?"필요 원화":"수령 예상",money(gross+(buy?fee:-fee)))+(left?"잔량 "+ecNum(left)+" 취소 예상":""):"수량·가격 또는 호가를 확인하세요.";
+ $("ecSubmit").textContent=ecData[ecPick][1]+(buy?" 매수":" 매도")+" 확인"
+}
+function drawEconomy(force=false){
+ const e=room?.economy,m=room?.me;
+ $("ecTab").hidden=!e||!room.publicMarket||room.operator;
+ if($("ecTab").hidden||$("game").dataset.view!=="economy")return;
+ const a=m.port||{units:[],basis:[],sites:[],orders:[],log:[]},i=ecPick,q=e.quotes[i],s=a.sites.find(x=>x.i===i);
+ const key=[e.cycle,e.seq,m.cash,m.ecoMark,a.seq,user.id,ecPage,i].join("/");
+ if(!force&&key===ecCache)return;
+ ecCache=key;
+ const site=ecPage===2||ecPage===3,history=ecPage===4;
+ $("ecTotal").textContent=money(m.ecoMark||0);
+ $("ecBar").innerHTML='<b>주문 가능 '+money(m.availableCash)+'</b><span>수요 '+ecNum(e.demand*100)+' · 금리 '+ecNum(e.interest*100)+'%</span><small>'+esc(e.event)+'</small>';
+ $("ecTabs").querySelectorAll("button").forEach((b,j)=>b.classList.toggle("on",ecPage===j));
+ $("ecGrid").style.display=history?"none":"grid";
+ $("ecForm").hidden=site||history;$("ecManage").hidden=!site||!s;
+ $("ecList").innerHTML=(site?ecSites:ecData).map(([code,name],j)=>{
+  if(site?((j>=5)!==(ecPage===3)):((j>=7)!==(ecPage===1)))return "";
+  return '<button data-pick="'+j+'" class="'+(j===i?"on":"")+'"><b>'+(site?code:name)+'</b><span>'+(site?(a.sites.some(x=>x.i===j)?"운영 중":money(Math.round(e.offers[j]*(j<5?1:[.82,1,1.22][(j+Math.floor(e.cycle/20))%3])))):won(e.quotes[j].ref))+'</span></button>'
+ }).join("");
+ if(site){
+  const factor=s?.factor??(i<5?1:[.82,1,1.22][(i+Math.floor(e.cycle/20))%3]),price=Math.round(e.offers[i]*factor),fund=Math.ceil(price*.05);
+  $("ecQuote").innerHTML='<h2>'+ecSites[i][0]+'</h2><p>'+ecSites[i][2]+(i>=5?" · "+(factor===1?"일반지":factor<1?"외곽":"중심지")+" · 미보유 매물은 20회차마다 교체":"")+'</p>'+ecRow("현재 가치",money(price))+(s?
+  ecRow("인수가 · 평가손익",money(s.basis)+" / "+ecSign(price-s.basis))+ecRow("운영금 · 회수 가능",money(s.fund)+" / "+money(Math.max(0,s.fund-s.debt)))+ecRow("대출 · 추가 한도",money(s.debt)+" / "+money(Math.max(0,Math.floor(s.value*.2)-s.debt)))+ecRow("다음 이자 예상",money(Math.ceil(s.debt*e.interest/12)))+ecRow("누적 영업손익",ecSign(s.net))+ecRow("다음 결산","약 "+ecNum((s.due-e.cycle)*15)+"초 후")+
+  (s.income||s.cost?ecRow(ecPage===3?"임대료 수입":"매출",money(s.income))+ecRow(ecPage===3?"유지비":"영업 비용",money(s.cost))+ecRow(ecPage===3?"공실률":"미판매율",ecNum(s.vacancy*100)+"%")+ecRow("최근 순익",ecSign(s.income-s.cost)):"첫 결산 대기")+
+  '<p>'+(ecPage===3?'임대료':'판매가')+' 설정 · 높일수록 수요 이탈 위험</p><div class="ecRow">'+["할인 −9%","표준","인상 +9%"].map((v,n)=>'<button data-act="policy" data-level="'+(n-1)+'" class="'+(s.policy===n-1?"on":"")+'">'+v+'</button>').join("")+'</div><p><button data-act="sellSite">매각 · '+money(Math.floor(price*.98)+s.fund-s.debt)+' 회수</button></p>':
+  ecRow("초기 운영금 5%",money(fund))+'<p>약 5분마다 결산 · 매각비 2% · 운영금 적자 시 자산 상실</p><button data-act="take">인수 · '+money(price+fund)+'</button>');
+ }else if(!history){
+  const [code,name,unit]=ecData[i],h=[...q.history,q.price],lo=Math.min(...h),hi=Math.max(...h);
+  const depth=(book,label,cls)=>'<div class="'+cls+'">'+label+'<br>'+book.map(([v,n])=>won(v)+' · '+ecNum(n)).join("<br>")+'</div>';
+  $("ecUnit").textContent="수량 ("+unit+")";
+  $("ecQuote").innerHTML='<small>'+code+' / KRW · 1'+unit+'</small><div class="ecHead"><h2>'+name+'</h2><h2>'+won(q.price)+'</h2></div><svg viewBox="0 0 500 115" preserveAspectRatio="none" role="img" aria-label="최근 모의 시세"><polyline fill="none" stroke="#61e1c1" stroke-width="2.5" vector-effect="non-scaling-stroke" points="'+h.map((v,j)=>j*500/(h.length-1)+','+(hi===lo?57:105-95*(v-lo)/(hi-lo))).join(" ")+'"/></svg>최근 '+q.history.length+'회 시세 → 현재 · '+won(lo)+' ~ '+won(hi)+
+  ecRow("평가 기준가",won(q.ref))+ecRow("누적 체결량",ecNum(q.volume)+" "+unit)+'<p>호가 (원) · 잔량 ('+unit+')</p><div class="depth">'+depth(q.ask,"매도","ask")+depth(q.bid,"매수","bid")+'</div>';
+  ecPreview()
+ }
+ $("ecOwned").innerHTML='<h3>보유 · 기준 시세 평가손익</h3>'+((a.units.map((n,j)=>n?ecRow(ecData[j][1]+" "+ecNum(n)+" "+ecData[j][2]+" · 평단 "+won(a.basis[j]),money(n*e.quotes[j].ref)+" / "+ecSign(n*(e.quotes[j].ref-a.basis[j]))):"").join("")+a.sites.map(x=>ecRow(ecSites[x.i][0]+" · 운영금 포함",money(x.value+x.fund-x.debt)+" / "+ecSign(x.value-x.basis))).join(""))||"보유 자산이 없습니다.")+
+ '<h3>미체결 · 예치금</h3>'+(a.orders.map(o=>ecRow(ecData[o.i][1]+(o.buy?" 매수 ":" 매도 ")+ecNum(o.left)+" "+ecData[o.i][2]+" × "+won(o.limit),money(o.held)+' <button data-act="cancel" data-id="'+o.id+'">취소</button>')).join("")||"대기 주문 없음")+
+ (history?'<h3>최근 40건 · 한국 시간</h3>'+(a.log.map(([t,name,action,value,n,fee,pnl])=>ecRow(esc(name)+" · "+esc(action)+"<br>"+new Date(t).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"}),money(value)+(n?" · "+ecNum(n)+" "+ecData.find(x=>x[1]===name)[2]:"")+(fee!=null?"<br>평균 "+won(value/n)+" · 수수료 "+money(fee):"")+(action==="매도"?" · 실현 "+ecSign(pnl):""))).join("")||"기록 없음"):"")
+}
+$("econ").oninput=ecPreview;
+$("econ").onclick=async ev=>{
+ const btn=ev.target.closest("button");if(!btn||busy||!room?.economy)return;
+ const {ec,pick,act,level,id}=btn.dataset;
+ if(ec!=null)return ecSwitch(+ec,[0,7,0,5,0][+ec]);
+ if(pick!=null)return ecSwitch(ecPage,+pick);
+ const order=btn.id==="ecSubmit";if(!order&&!act)return;
+ const m=room.me,action=order?$("ecSide").value:act,qty=+(order?$("ecQty"):$("ecAmount")).value,limit=order&&$("ecType").value==="limit"?+$("ecLimit").value:0;
+ if(order&&$("ecType").value==="limit"&&!(limit>0)){ $("ecMsg").textContent="지정가를 입력하세요.";$("ecMsg").scrollIntoView({block:"center"});return }
+ const payload={action,i:id==null?ecPick:+id,policy:+level,qty,limit,seq:m.port?.seq||0,attempt:m.retries||0,cycle:room.economy.cycle};
+ const label=order?btn.textContent+" "+ecNum(qty)+" "+ecData[ecPick][2]+" · "+(limit?won(limit):"시장가"):""+(act==="cancel"?"주문 #"+id:ecSites[ecPick][0])+" "+btn.textContent+(["draw","fund","borrow","repay"].includes(act)?" "+money(qty):"");
+ if(!confirm(label+"\n가상 원화 계좌에 반영할까요?"))return;
+ $("ecMsg").textContent="처리 중…";busy=true;const key=++epoch;
+ try{
+  const d=await api("/rooms/PUBLIC/economy","POST",payload);
+  if(roomCode!=="PUBLIC"||key!==epoch)return;
+  room=d.room;render();drawEconomy(true);
+  const last=room.me.port.log[0];$("ecMsg").textContent=last[1]+" · "+last[2]+" 처리 완료 · 내역에서 확인"
+ }catch(e){$("ecMsg").textContent=e.message}
+ finally{busy=false;if(roomCode==="PUBLIC")$("ecMsg").scrollIntoView({block:"center"})}
+};
+
 function view(name){
  if(name!=="assets")mintHits=[];
  if(name!=="rank")rankHits=[];
@@ -2918,7 +3065,7 @@ function view(name){
  if(name==="assets"||name==="trade")ledgerTab("assets");
  if(name==="inventory"){if(!room?.operator)return;inventory()}
  else $("inventoryRows").textContent="";
- $("game").dataset.view=name;if(name==="shop")drawShop(true);
+ $("game").dataset.view=name;if(name==="economy")drawEconomy(true);if(name==="shop")drawShop(true);
  if(name==="news"&&room)announcements();
  document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("on",x.dataset.page===name));
  window.scrollTo?.(0,0);

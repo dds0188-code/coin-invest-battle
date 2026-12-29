@@ -11,7 +11,7 @@
     "check:ui": "node scripts/check-html.mjs",
     "test": "npm run build:derby && node --experimental-strip-types scripts/derby-test.mjs && npm run typecheck && npm run check:ui && npm run test:regression && npm run test:integration",
     "test:integration": "node scripts/integration-test.mjs",
-    "test:regression": "node --experimental-strip-types scripts/regression-test.mjs && node --experimental-strip-types scripts/flight-test.mjs"
+    "test:regression": "node --experimental-strip-types scripts/regression-test.mjs && node --experimental-strip-types scripts/flight-test.mjs && node --experimental-strip-types scripts/economy-test.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20241230.0",
