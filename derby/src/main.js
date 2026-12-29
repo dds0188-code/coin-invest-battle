@@ -194,10 +194,14 @@ function buildWorld(){
  stageWorld.traverse(o=>{if(o.isMesh){o.userData.world=true;o.matrixAutoUpdate=false;o.updateMatrix()}});
 }
 async function load(c){if(!modelCache.has(c.id)){modelCache.set(c.id,loader.loadAsync(ASSET+(lite?'lite/':'models/')+c.id+'.glb').then(({scene})=>{if(lite)cutShading(scene);return scene}).catch(e=>{modelCache.delete(c.id);throw e}))}return modelCache.get(c.id)}
-// Actual rendered thumbnail, not another illustration of a different character.
-const thumbScene=new THREE.Scene();thumbScene.background=new THREE.Color(0x25333f);thumbScene.add(new THREE.HemisphereLight(0xeaf7ff,0x7b7780,1.6));const thumbLight=new THREE.DirectionalLight(0xffefcb,2.1);thumbLight.position.set(3,5,5);thumbScene.add(thumbLight);thumbScene.environment=scene.environment;
-const thumbCam=new THREE.PerspectiveCamera(36,1,.1,50);const target=new THREE.WebGLRenderTarget(192,192);const tmpCanvas=document.createElement('canvas');tmpCanvas.width=tmpCanvas.height=192;const tmpCTX=tmpCanvas.getContext('2d');
-function thumbnail(c,root){if(thumbnails.has(c.id))return thumbnails.get(c.id);const model=root.clone(true);let special=model.getObjectByName('Special');if(special)special.visible=false;thumbScene.add(model);const bb=new THREE.Box3().setFromObject(model);const center=bb.getCenter(new THREE.Vector3()),size=bb.getSize(new THREE.Vector3());const radius=Math.max(size.x,size.y,size.z);thumbCam.position.set(center.x+radius*1.15,center.y+radius*.75,center.z+radius*1.95);thumbCam.lookAt(center);thumbCam.updateMatrixWorld();let prev=renderer.getRenderTarget();renderer.setRenderTarget(target);renderer.render(thumbScene,thumbCam);const pixels=new Uint8Array(192*192*4);renderer.readRenderTargetPixels(target,0,0,192,192,pixels);renderer.setRenderTarget(prev);const arr=new Uint8ClampedArray(pixels.length);for(let y=0;y<192;y++)arr.set(pixels.subarray(y*192*4,(y+1)*192*4),(191-y)*192*4);tmpCTX.putImageData(new ImageData(arr,192,192),0,0);const data=tmpCanvas.toDataURL('image/webp',.85);thumbnails.set(c.id,data);thumbScene.remove(model);return data}
+// Generated once from the full rigs in the gallery. Never stall a live frame
+// for a synchronous GPU readback or an image encoder.
+import portraits from '../tools/portraits.json'
+function thumbnail(c){
+ const data='data:image/webp;base64,'+portraits[c.id]
+ thumbnails.set(c.id,data)
+ return data
+}
 const fxConfig={
  paper:{col:0xe8bf6d,geo:new THREE.PlaneGeometry(.22,.31),spread:.85,gravity:1.5},
  jet:{col:0xff6a21,geo:new THREE.ConeGeometry(.12,.45,7),spread:.4,gravity:-.08},
@@ -265,7 +269,7 @@ async function prepare(newRoster=true){
  finals.reset(racers);$('roster').querySelectorAll('.runner').forEach(o=>o.hidden=false);
  let token=++generation;state='loading';paused=false;race=null;elapsed=0;simAccumulator=0;firstFinish=null;follow=0;finishMode=false;photo=false;clearFX();$('loading').hidden=false;$('countdown').textContent='';$('results').innerHTML='<span class="muted">경기 종료 후 판독 결과가 공개됩니다.</span>';$('log').innerHTML='<p class="muted">경기가 시작되면 주요 장면이 표시됩니다.</p>';controls();
  if(lite!==pendingLite){
-  lite=pendingLite;reduceGeometry=false;economical=lite;quality();illuminate();thumbScene.environment=scene.environment
+  lite=pendingLite;reduceGeometry=false;economical=lite;quality();illuminate()
   density=Math.min(devicePixelRatio,lite?.8:mobile?1.5:1.4);renderer.setPixelRatio(density)
   for(const task of modelCache.values())task.then(base=>base.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}})).catch(()=>{})
   modelCache.clear();thumbnails.clear();stageWorld.userData.course=null
@@ -283,7 +287,7 @@ async function prepare(newRoster=true){
    r.encore=!!course.rally;dress(r);if(shared)rig(r);
    if(course.rally){r.contact=new THREE.Mesh(shadowGeo,shadowPaint[i]);g.add(r.contact)}
 
-   racers.push(r);thumbnail(c,base)
+   racers.push(r);thumbnail(c)
   }
   if(!shared||!stageWorld.children.length||stageWorld.userData.course!==course){buildWorld();stageWorld.userData.course=course}cutShading(stageWorld);if(economical)cutShading(raceGroup);if(reduceGeometry&&!lite)prepareDetail(racers);resize();rosterHTML();for(const r of racers){r.row=$('roster').children[r.i];r.rank=r.row?.querySelector('.rank')}$('courseLabel').textContent=course.name;$('weatherLabel').textContent=({sun:'☀',rain:'☂',night:'☾'})[weather.id]+' '+weather.name;$('distance').textContent=course.meters.toLocaleString('ko-KR')+'m';$('clock').textContent='00:00.00';setPhase('PRE-RACE');comment('출전 명단 확정. 선수들이 출발선에 대기합니다.');state='ready';$('loading').hidden=true;controls();renderRacers(roster.map(()=>({x:0,v:0})),0,.016,false);setCamera(roster.map(()=>({x:0})),.016,true);if(shared&&round.seed!=null&&!busy)sync();
  }catch(e){console.error(e);$('loading').textContent='3D 모델을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.';state='error';controls()}
@@ -584,7 +588,7 @@ $('start').onclick=start;$('new').onclick=()=>{if(shared)return;$('lineupTitle')
 $('sound').onclick=()=>{soundOn=!soundOn;$('sound').textContent=soundOn?'🔊 효과음':'🔇 효과음';if(soundOn)rateSound('start')};$('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else if($('game').requestFullscreen)$('game').requestFullscreen().catch(()=>{});else if(canvas.webkitRequestFullscreen)canvas.webkitRequestFullscreen()};
 $('course').innerHTML=courses.map(c=>'<option value="'+c.id+'">'+c.name+' · '+c.meters.toLocaleString('ko-KR')+'m</option>').join('');
 $('count').onchange=()=>!shared&&prepare(true);$('course').onchange=()=>!shared&&prepare(false);$('weather').onchange=()=>!shared&&prepare(false);
-$('gallery').onclick=async()=>{$('galleryDialog').showModal();$('galleryList').innerHTML='<p>3D 선수 이미지 준비 중…</p>';try{const models=await Promise.all(characters.map(load));$('galleryList').innerHTML=characters.map((c,i)=>'<article class="galleryCard"><img src="'+thumbnail(c,models[i])+'" alt="'+c.name+'"><h3>'+c.name+'</h3><small>'+c.title+'</small><p>'+c.desc+'</p><b>기술 · '+c.normal+'</b><b>필살기 · '+finishers[c.id]+'</b><b>초필살기 · '+c.ultimate+'</b></article>').join('')}catch(e){$('galleryList').textContent='선수 도감을 불러오지 못했습니다.'}};$('closeGallery').onclick=()=>$('galleryDialog').close();
+$('gallery').onclick=async()=>{$('galleryDialog').showModal();$('galleryList').innerHTML='<p>3D 선수 이미지 준비 중…</p>';try{$('galleryList').innerHTML=characters.map((c,i)=>'<article class="galleryCard"><img src="'+thumbnail(c)+'" alt="'+c.name+'"><h3>'+c.name+'</h3><small>'+c.title+'</small><p>'+c.desc+'</p><b>기술 · '+c.normal+'</b><b>필살기 · '+finishers[c.id]+'</b><b>초필살기 · '+c.ultimate+'</b></article>').join('')}catch(e){$('galleryList').textContent='선수 도감을 불러오지 못했습니다.'}};$('closeGallery').onclick=()=>$('galleryDialog').close();
 document.addEventListener('visibilitychange',()=>{if(!shared&&document.hidden&&(state==='running'||state==='countdown'||state==='replay')){paused=true;controls()}});
 const rainGeo=new THREE.BufferGeometry(),rainCount=250,rainArray=new Float32Array(rainCount*6);rainGeo.setAttribute('position',new THREE.BufferAttribute(rainArray,3));const rain=new THREE.LineSegments(rainGeo,new THREE.LineBasicMaterial({color:0x94bfdd,transparent:true,opacity:.45}));rain.frustumCulled=false;scene.add(rain);const randRain=rng(429);const rainDrops=Array.from({length:rainCount},()=>({x:(randRain()-.5)*23,y:randRain()*12,z:(randRain()-.5)*17}));
 function rainfall(dt){rain.visible=weather.id==='rain';if(!rain.visible)return;const f=path(follow);rainDrops.forEach((d,i)=>{d.y-=dt*12;if(d.y<0)d.y+=12;let k=i*6;rainArray[k]=f.x+d.x;rainArray[k+1]=d.y;rainArray[k+2]=f.z+d.z;rainArray[k+3]=f.x+d.x+.10;rainArray[k+4]=d.y+.45;rainArray[k+5]=f.z+d.z});rainGeo.attributes.position.needsUpdate=true}
