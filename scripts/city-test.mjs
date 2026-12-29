@@ -201,10 +201,22 @@ try{
  await send(4,'economy',{...deposit,...form(mature,'deposit'),i:0,term:120})
  await send(4,'economy',{...form(await get(4),'redeem'),i:0})
  assert.equal((await get(4)).me.cash,mature.me.cash)
- const a=await get(4),val=Math.round(a.economy.offers[6]*.8)
+ const saved=db.get('room')
+ for(const u of [4,5,6])saved.players[user(u).userId].cash=500000000000
+ game=new GameRoom({storage},{})
+ const a=await get(4),val=Math.round(a.economy.offers[6]*(.8*4200)*a.city.growth[0])
+ const tower=a.city.metro+35
+ const factor=(36*960*3950000*1.52)/3600000
+ const price=Math.round(a.economy.offers[6]*factor*a.city.growth[0])
+ await listLot(4,"buyLot",tower,price)
+ const bought=await get(4)
+ assert.equal(bought.me.total,a.me.total)
+ assert.equal(bought.me.cash,a.me.cash-price-Math.ceil(price*.05))
+ await send(4,'economy',form(a,'buyLot',tower,price),true)
+ console.log("Metro tower price, value conservation, stale rejection",price)
  const copper=a.economy.quotes[4].ref
  const cost=Math.ceil(val*(.4+.68*Math.max(.9,Math.min(1.4,.5+.5*copper/14200))))+Math.ceil(val*.05)
- const build={...form(a,'develop',n),town:true,kind:6,cost}
+ const build={...form(bought,'develop',n),town:true,kind:6,cost}
  await send(4,'economy',{...build,cost:10},true)
  await Promise.all([send(4,'economy',build),send(5,'economy',{...build,seq:0},true)])
  await act(4,'openShop',n,{name:"미완공",kind:0},true)
@@ -213,24 +225,24 @@ try{
  game=new GameRoom({storage},{})
  await advance(1)
  await act(4,'openShop',n,{name:"한빛로스터리",kind:0})
- await act(4,'listShop',n,{price:85000})
+ await act(4,'listShop',n,{price:85000000})
  const first=(await get(5)),owner=(await get(4)).me.cash
  const takeover={...form(first,'buyShop',n),town:true}
  await Promise.all([send(5,'economy',takeover),send(6,'economy',takeover,true)])
  const result=await get(5),unit=result.city.blocks[n]
  assert.equal(result.city.owned.find(x=>x[0]===n)[3],user(4).username)
  assert.equal(unit.store.boss,user(5).username)
- assert.equal((await get(4)).me.cash,owner+85000)
- assert.equal(first.me.cash-result.me.cash,85000+unit.lease.deposit)
- await act(5,'recruit',n,{start:21,hoursShift:5,wage:3800},true)
- await act(5,'recruit',n,{start:9,hoursShift:6,wage:3800})
+ assert.equal((await get(4)).me.cash,owner+85000000)
+ assert.equal(first.me.cash-result.me.cash,85000000+unit.lease.deposit)
+ await act(5,'recruit',n,{start:21,hoursShift:5,wage:3800000},true)
+ await act(5,'recruit',n,{start:9,hoursShift:6,wage:3800000})
  await act(5,'aiHire',n)
  const hired=(await get(5)).city.blocks[n].store.job
  assert.equal(hired.start,9)
  const initial=(await get(5)).city.people.find(x=>x.name===hired.worker)
  await advance(20)
  const later=(await get(5)).city.people.find(x=>x.name===hired.worker)
- assert.equal(later.cash,initial.cash+later.income-later.spend+3800)
+ assert.equal(later.cash,initial.cash+later.income-later.spend+3800000)
  assert.ok(later.spend>0)
  console.log("12 plots, 24 households, deposit maturity and cancellation, competing construction and shop acquisitions, AI payroll and consumption OK")
 }finally{Math.random=original}

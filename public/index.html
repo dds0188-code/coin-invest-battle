@@ -842,6 +842,38 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 #econ .depth div{padding:6px;background:#101e2e}
 @container(max-width:650px){#ecGrid{grid-template-columns:minmax(0,1fr);gap:8px}#ecList{display:flex;gap:5px;overflow:auto}#ecList button{flex:0 0 128px;display:block}#ecList button span{display:block}#econ .depth{font-size:13px}#ecTabs button{font-size:13px}}
 </style><style>#hb{margin:10px 0 18px;min-width:0}
+#worldView{display:grid;grid-template-columns:minmax(0,1fr) clamp(282px,28%,380px);height:clamp(480px,74dvh,930px);gap:10px;margin:10px 0}
+#cityPane{position:relative;overflow:hidden;border-radius:16px;min-width:0;min-height:0;background:#184461}
+#cityPane #avenues{position:absolute;width:100%;height:100%;inset:0;touch-action:none;cursor:grab;max-height:none;border:0;margin:0;padding:0}
+#avenues:active{cursor:grabbing}
+#parcelSheet{overflow:auto;min-height:0;min-width:0;background:#0b1b2a;padding:10px;border-radius:14px;overflow-wrap:anywhere}
+#parcelSheet h3{color:#ecf8ff;font-size:19px;margin:8px 0}
+#parcelSheet .ecItem{padding:8px 0;font-size:13px}
+#hb #hbZoom{flex-basis:86px!important}
+.cvTools,.chartCompass,#siteStrip{position:absolute;display:flex;gap:4px;background:#091928ed;border:1px solid #7fa6bf70;border-radius:12px;padding:5px;box-shadow:0 3px 12px #031b2c55}
+.chartCompass{left:12px;top:12px;padding:9px;font-size:12px;color:#a8e7e0;pointer-events:none}
+.cvTools{right:10px;top:10px;flex-direction:column}
+#hb .cvTools button{padding:4px;width:44px;min-height:40px;font-size:13px;color:white}
+#hb .cvTools button:nth-child(-n+2){font-size:21px}
+#siteStrip{bottom:10px;left:10px;right:10px;color:#fff;align-items:center;padding:11px;justify-content:space-between;font-size:13px;pointer-events:none}
+#siteStrip strong{color:#ffe195}#siteStrip small{display:block;color:#c3dfe9}
+#cityResults summary{cursor:pointer;padding:10px}
+#hb.bigMap{position:fixed;inset:0;z-index:99999;background:#091725;overflow:auto;padding:10px;overscroll-behavior:contain}
+#hb.bigMap #worldView{height:calc(100dvh - 205px)}
+#hb #hbMap{grid-template-columns:repeat(auto-fill,minmax(145px,1fr))}
+#hb #hbPan{max-height:360px}
+#hb #hbMap button{font-size:13px;overflow-wrap:anywhere;padding:8px}
+#hb #hbMap button span{font-size:12px}
+@container(max-width:820px){
+ #hb #worldView{display:block;height:auto}
+ #cityPane{height:clamp(410px,65dvh,750px)}
+ #hb.bigMap #cityPane{height:calc(100dvh - 182px);min-height:330px}
+ #parcelSheet{margin-top:8px;overflow:visible}
+ #hb #hbZones{margin:5px 0}
+ #hb #hbZoom{flex-basis:70px!important;font-size:11px}
+ #hb #hbFilter{min-width:80px}
+ #siteStrip{font-size:12px}
+}
 #urbanAtlas{margin:8px 0;color:#b7cee0}#atlas{height:clamp(178px,23vw,262px);position:relative;background:#162939;overflow:hidden;border-radius:14px;margin-top:8px}
 #atlas svg{position:absolute;inset:0;width:100%;height:100%;margin:0}
 #districtPins button{position:absolute;transform:translate(-50%,-50%);width:29%;max-width:134px;background:#081728ec;line-height:1.4;padding:6px 2px;font-size:13px;color:#edf7ff;border:1px solid #60849b}
@@ -879,6 +911,7 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <dialog class="bulletins" id="noticeBoard" aria-labelledby="noticeTitle">
 <div class="boardHead"><h2 id="noticeTitle">공지사항</h2><form method="dialog"><button autofocus>닫기</button></form></div>
 <div class="boardBody">
+<details data-notice="metro60"><summary><span>신규</span>한빛시 신시가지 개장</summary><p>경제에서 도심을 드래그하고 건물을 선택하세요. 소액으로 시작할 때는 구시가지나 구인·임대 모집을 찾아보세요. 신시가지 통건물은 고액의 운영금과 유지비가 필요합니다. 모두 가상 원화로 거래합니다.</p></details>
 <details data-notice="city50"><summary><span>신규</span>한빛시 부지 분양 및 매장 인수 안내</summary><p>공개 거래소 → 경제 → 부동산에서 ‘신규 부지’ 또는 ‘매장 양도’를 선택하세요. 신축은 토지와 공사비를 함께 부담합니다. 가게만 인수하면 건물 소유자는 바뀌지 않으며 보증금과 임대료가 따릅니다. 계약 전에 권리금과 운영 기간을 확인하세요. 게임 안의 가상 계약으로 현금화할 수 없습니다.</p></details>
 <details data-notice="town43"><summary><span>신규</span>한빛시 계약과 가게 운영 안내</summary><p>경제 → 부동산의 임대 모집·구인·내 계약 필터를 이용하세요. 신청 후 상대방이 승인하면 가상 계약이 시작됩니다. 참가자의 게임 닉네임과 역할이 공개됩니다. 공고부터 자동 임대 수익이 멈춥니다. 휴업 중에도 급여와 차임이 발생하며 계약 종료 시 남은 재고가 폐기됩니다. 실제 계약·환전·고용은 없습니다.</p></details>
 <details data-notice="city4"><summary><span>신규</span>한빛광역시 공용 부동산 지도</summary><p>공개 거래소 → 경제 → 부동산에서 주소별 소유자와 매물을 확인하세요. 기존 보유 건물은 기존 자산 구역에 배정됩니다. 소유자의 게임 닉네임과 매물 가격은 공개됩니다. 공고 또는 직접 영업 전에는 기본 임대 수요를 적용합니다.</p></details>
@@ -898,6 +931,11 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <div class="boardHead"><button id="versionBack" hidden>‹ 목록으로</button><h2 id="patchTitle">패치노트</h2><form method="dialog"><button autofocus>닫기</button></form></div>
 <div class="boardBody">
 <div id="versionList"></div>
+<article hidden><h3><span>v6.0.0</span>한빛광역시 · 거리에서 건물을 고르세요<time>2026.12.29 KST</time></h3>
+<p><b>경제를 누르면 도시가 열립니다.</b> 구역별 카드 대신 한 지도에 여섯 구역과 강변, 교량, 도로를 연결했습니다. 드래그로 이동하고 휠이나 두 손가락으로 확대하세요. 전경에서 동네를 누르면 가까워집니다. 보라색은 매물, 민트는 내 소유, 금색은 선택한 주소입니다. 필터와 목록으로도 찾아갈 수 있습니다.</p>
+<p><b>한 호실과 건물 한 채를 구분하세요.</b> 새 주소 432곳 중 36개는 원룸 한 호실이고 나머지는 공동주택·상업빌딩·물류단지입니다. 고층 타워도 여섯 곳 있습니다. 연면적과 입지에 따라 가격이 달라집니다. 기존 구시가지 보유분은 가격 체계와 계약을 그대로 유지합니다.</p>
+<p><b>신시가지 운영</b> · 지역 영업점과 입주, 유동인구가 상권 지수에 반영됩니다. 새 건물은 결산마다 0.025%씩 최대 18% 노후화하며 0.5%부터 보수할 수 있습니다. 공실과 유지비, 대출이자를 확인하세요. 실제 임대·직영을 시작하면 기본 임대 수입은 중단됩니다.</p>
+<p><b>신축과 사업</b> · 빈 부지의 새 공사는 통건물 규모로 견적을 냅니다. 신시가지 매장 개업비는 1억 원이며 급여·상품·설비·매출도 대규모 사업 단위로 운영됩니다. 구시가지와 신시가지의 재고는 교환할 수 없습니다. 시세 변동과 공실로 손실이 생길 수 있습니다.</p></article>
 <article hidden><h3><span>v5.0.0</span>신규 택지와 가게 인수, 한빛은행 개점<time>2026.12.29 KST</time></h3>
 <p><b>새 건물 짓기</b> · 경제 → 부동산에서 ‘신규 부지’를 고르세요. 여섯 구역에 두 곳씩 추가했습니다. 원룸은 활성 약 10분, 상가는 15분, 물류센터는 20분이 걸립니다. 토지가격과 구리 연동 공사비, 초기 운영금 5%를 선납합니다. 공사 중에는 유지비가 나가며 준공 시 가치가 공사비보다 낮을 수도 있습니다.</p>
 <p><b>건물은 그대로, 가게만 양도</b> · 임대차·고용·가맹 계약이 없는 직영점에서 권리금을 정해 등록하면 휴업합니다. 다른 사람이 인수하면 간판·설비·재고가 넘어가고 임대차 12회가 시작됩니다. 등록 시 건물 가치의 10%가 보증금, 회당 0.4%가 임대료입니다. 계약 만료 전에 재고와 직원을 정리하세요.</p>
@@ -1091,21 +1129,17 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <div id="bankOptions"></div><small>표시 금리 × 활성 회차 ÷ 480 (30분 상품은 1.1배) · 가입 시 금리 고정 · 단리로 원 미만 버림 · 중도 해지 시 이자 없음 · 자동 재가입 없음</small></section>
 <div id="ecMsg" role="status" aria-live="polite"></div>
 <div id="hb" hidden>
-<div class="ecHead"><h2>한빛광역시</h2><small>공유 지도 · 가상 부동산</small></div>
-<details id="urbanAtlas" open><summary>한빛광역시 · 구역별 모의 유동인구 지수</summary><div id="atlas">
-<svg viewBox="0 0 600 238" preserveAspectRatio="none" aria-hidden="true">
-<defs><pattern id="streets" width="34" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(-15)"><rect x="2" y="2" width="29" height="19" rx="4" fill="#284359"/></pattern></defs>
-<rect width="600" height="238" fill="url(#streets)"/><path d="M0 0H220L142 80 0 114ZM424 0H600V126L548 91Z" fill="#22564f"/>
-<path d="M0 191Q65 116 202 123T435 107T600 118" stroke="#207698" stroke-width="30" fill="none"/>
-<path d="M0 200L119 81 285 55 523 171 600 183M180 238L253 66 425 60 478 238" stroke="#88a8b4" stroke-width="5" fill="none"/>
-<path d="M65 156L310 70 512 58 488 182 289 176Z" stroke="#e5a95d" stroke-width="3" stroke-dasharray="10 4" fill="none"/></svg><div id="districtPins"></div></div></details>
+<div class="ecHead"><h2>한빛광역시</h2><small>드래그 이동 · 휠 / 두 손가락 확대 · 건물 선택</small></div>
 <div id="hbZones"></div><details id="families"><summary>이웃 소식 · AI 가구의 일자리와 소비</summary><div id="familyRows"></div></details>
-<div class="ecRow"><input type="search" id="hbFind" placeholder="주소 · 소유자 · 종류" aria-label="전체 지역 검색"><select id="hbFilter" aria-label="소유 상태"><option value="">전체</option><option>신규 부지</option><option>매장 양도</option><option>분양</option><option>매물</option><option>내 건물</option><option>보유 중</option><option>경매</option><option>협의</option><option>임대 모집</option><option>구인</option><option>내 계약</option></select><button id="hbZoom" type="button">확대</button></div>
-<div id="hbPan"><div id="hbMap"></div></div>
-<small id="hbLegend"></small>
-<div id="hbTrade"></div><div id="townPanel"></div>
+<div class="ecRow"><input type="search" id="hbFind" placeholder="주소 · 소유자 · 종류" aria-label="전체 지역 검색"><select id="hbFilter" aria-label="소유 상태"><option value="">전체</option><option>통건물</option><option>한 호실</option><option>구시가지</option><option>신규 부지</option><option>매장 양도</option><option>분양</option><option>매물</option><option>내 건물</option><option>보유 중</option><option>경매</option><option>협의</option><option>임대 모집</option><option>구인</option><option>내 계약</option></select><button id="hbZoom" type="button">전체 화면</button></div>
+<div id="worldView"><div id="cityPane">
+<canvas id="avenues" aria-label="한빛시 지도 · 드래그로 이동, 두 손가락 또는 휠로 확대, 건물 선택"></canvas>
+<div class="chartCompass">N ↑　<span id="cvScale"></span></div><div class="cvTools"><button id="cvPlus" aria-label="지도 확대">＋</button><button id="cvMinus" aria-label="지도 축소">−</button><button id="cvAll">전경</button><button id="cvFocus">선택</button></div>
+<div id="siteStrip"></div></div>
+<div id="parcelSheet"><div id="hbTradeStart"></div><div id="hbTrade"></div><div id="townPanel"></div>
 <div id="hbAsk" hidden><label>매도 희망가 (원) · 평가액의 98~125%<input id="hbInput" type="number" inputmode="numeric" step="1"></label><button data-act="listLot">이 가격에 즉시 매도 등록</button></div>
-</div>
+</div></div>
+<details id="cityResults"><summary id="hbLegend"></summary><div id="hbPan"><div id="hbMap"></div></div></details></div>
 <div id="ecGrid"><div id="ecList"></div><div><div id="ecQuote"></div><div id="ecForm">
 <div class="ecRow"><select id="ecSide" aria-label="주문 방향"><option value="buy">매수</option><option value="sell">매도</option></select><select id="ecType" aria-label="주문 방식"><option value="market">시장가</option><option value="limit">지정가</option></select></div>
 <label id="ecLimitRow" hidden>지정가 (원)<input type="number" min="1" step="1" inputmode="numeric" id="ecLimit"></label>
@@ -3080,7 +3114,7 @@ function townPanel(x){
   root.dataset.k="";root.dataset.lot="";
   const copper=room.economy.quotes[4].ref/ecData[4][3];
   root.innerHTML='<h3>HB-'+x.n+' · '+hbZones[x.z]+' 개발 부지</h3><p>토지와 건축비, 초기 운영금 5%를 함께 납부합니다. 공사 중 임대·매각은 불가하며 유지비가 발생합니다. 준공 후 시세는 달라질 수 있습니다.</p><div class="landCards">'+[5,6,7].map((i,k)=>{
-   const value=Math.round(room.economy.offers[i]*x.factor),cost=Math.ceil(value*(.4+.68*Math.max(.9,Math.min(1.4,.5+.5*copper))))+Math.ceil(value*.05);
+   const value=Math.round(room.economy.offers[i]*(x.factor*[2800,4200,2100][k])*(c.growth[x.z]||1)),cost=Math.ceil(value*(.4+.68*Math.max(.9,Math.min(1.4,.5+.5*copper))))+Math.ceil(value*.05);
    return '<article><b>'+ecSites[i][0]+'</b><p>'+["AI 가구 또는 전월세","식음료·소매 등 5개 업종","물류·전자·디자인"][k]+'</p>공사 약 '+(10+5*k)+'분 · 활성 시간<br>현재 평가 '+money(value)+'<button data-town="develop" data-index="" data-kind="'+i+'" data-cost="'+cost+'">신축 · '+money(cost)+'</button></article>'
   }).join("")+'</div>';return
  }
@@ -3094,13 +3128,14 @@ function townPanel(x){
  root.dataset.k=k;root.dataset.lot=x.n;
  const zone=c.zones?.[x.z%6];
  const applicants=(names,yes,no)=>names.map((name,i)=>ecRow(esc(name),townAct(yes,"승인",i)+townAct(no,"거절",i))).join("");
- const act=townAct;
+ const act=townAct,scale=x.modern?1000:1;
  let html='<h3>점유 · '+(x.i===5?'주거 전용':x.i===6?'상가':'산업·업무')+'</h3>';
  const sale=z.sale;
  if(z.family||z.build){
   root.innerHTML=html+(z.build?ecRow(z.fresh?"신축 진행":"증축 진행",(z.build-room.economy.cycle)+"회차 남음"):ecRow(c.people?.[z.family.resident]?.name||"AI 한빛가구 "+x.n,money(z.family.rent)+" × 잔여 "+z.family.left+"회"));return
  }
  if(x.mine&&!x.ask&&!sale&&!l&&!t){
+  if(x.wear>=.005)html+=act("repair","노후 보수 · "+money(Math.ceil(x.value*x.wear*1.4)));
   if(!room.me.port.sites.find(s=>s.lot===x.n)?.built){
    const cost=Math.ceil(x.value*.15*Math.max(.9,Math.min(1.4,.5+.5*room.economy.quotes[4].ref/ecData[4][3])));
    html+='<p>구리 시세 연동 · 공사 중 공실, 활성 40회차 후 가치 기준 +12% · 1회 한정</p>'+act("build","증축 착공 "+money(cost))
@@ -3118,7 +3153,7 @@ function townPanel(x){
   if(sale&&(x.mine&&(!sale.buyer||sale.mode==="offer")||sale.mine&&sale.mode==="offer"))html+=act("rejectBid","거절 · 취소");
   html+='</div>'
  }
- if(zone)html+=ecRow("모의 상권 · "+zone.text,"유동인구 지수 "+Math.round(zone.flow*100)+" · AI 소비 여력 "+money(zone.budget));
+ if(zone)html+=ecRow("모의 상권 · "+zone.text,"유동인구 지수 "+Math.round(zone.flow*100)+" · 잔여 소비 지수 "+Math.round(zone.budget/18000)+"%");
  if(t?.handover){
   const d=t.handover;
   root.innerHTML=html+'<div class="townBox"><h3>'+esc(t.name)+' · 영업권만 인수</h3>'+
@@ -3137,39 +3172,39 @@ function townPanel(x){
   html+='<div class="townBox"><b>입주자 모집</b><p>임대료 0원은 전세입니다. 보증금은 평가액의 85% 이하, 전세는 30% 이상입니다. 월세는 회당 평가액의 2% 이하입니다. 공고·승인·갱신 시 운영금이 가치의 1.5% 이상이어야 합니다. 입주 중 운영금 회수·추가 대출 제한. 공고 기간에도 기본 임대 수익이 중단됩니다.</p>'+townText("hbBond","보증금 (원)",Math.floor(x.value*.3))+townText("hbRent","회당 임대료 (원)",Math.floor(x.value*.004))+townSelect("hbTerm","결산 횟수",[[3,"3회"],[6,"6회"],[12,"12회"]],6)+act("offerLease","임대 공고 등록")+'</div>';
  }
  if(!t&&x.i!==5&&!x.ask&&(l?l.mine:x.mine&&!sale)){
-  html+='<div class="townBox"><h3>직접 창업</h3>'+townText("hbBrand","상호 (2~16자)","","text")+townSelect("hbKind","업종",townKinds.map((v,i)=>[i,v]).filter(([i])=>x.i===6?i<5:i>=5),x.i===6?0:5)+act("openShop","10만 원에 개업 · 재고 30개")+'</div>'
+  html+='<div class="townBox"><h3>직접 창업</h3>'+townText("hbBrand","상호 (2~16자)","","text")+townSelect("hbKind","업종",townKinds.map((v,i)=>[i,v]).filter(([i])=>x.i===6?i<5:i>=5),x.i===6?0:5)+act("openShop",money(100000*scale)+" 개업 · 재고 30개")+'</div>'
  }
  if(t){
   html+='<div class="townBox"><div class="signboard" style="border-color:'+["#60e0c7","#e69d56","#8ea7ff","#ed96d0"][t.sign]+'"><small>'+townKinds[t.kind]+" · "+(t.closed?"휴업":"영업 중")+'</small><h2>'+esc(t.name)+'</h2><span>운영자 '+esc(t.boss)+' · 설비 Lv.'+t.level+'</span></div>';
   const layout=Array.from({length:6},(_,i)=>'<button data-cell="'+i+'" '+(t.mine&&!x.ask?"":"disabled")+'>'+((t.plan>>i)&1?"⚙ 작업대":"▤ 고객석")+'</button>').join("");
   html+='<div id="townLayout">'+layout+'</div>';
   if(t.mine){
-   const others=Object.entries(c.blocks).filter(([id,b])=>+id!==x.n&&b.store?.mine&&b.store.kind===t.kind&&b.store.name===t.name);
+   const others=Object.entries(c.blocks).filter(([id,b])=>+id!==x.n&&b.store?.mine&&hbInfo(+id)?.modern===x.modern&&b.store.kind===t.kind&&b.store.name===t.name);
    const choices=others.filter(([id,b])=>b.store.stock<=270&&!hbInfo(+id)?.ask).map(([id,b])=>{
-    const fee=Math.ceil((hbDistrict(+id)===hbDistrict(x.n)?600:1600)*room.economy.quotes[0].ref/ecData[0][3]);
+    const fee=scale*Math.ceil((hbDistrict(+id)===hbDistrict(x.n)?600:1600)*room.economy.quotes[0].ref/ecData[0][3]);
     return [+id,"HB-"+id+" · "+b.store.stock+"개 · "+money(fee)]
    });
    html+=ecRow("직영 네트워크",1+others.length+"개 지점")+'<p>같은 이름·업종으로 다른 구역에 재고를 갖추고 영업하면 구역당 수요 +3% (최대 +9%). 매물 등록 중에는 배송이 중단됩니다.</p>';
    if(!x.ask&&t.stock>=30&&choices.length)html+=townSelect("hbTarget","도착지 · 보유량 · 유가 연동 운송비",choices,choices[0][0])+act("dispatch","재고 30개 발송");
    const a=[7,1,8,9,1,0,4,7][t.kind],unit=Math.max(600,Math.round(1000*(.6+.4*room.economy.quotes[a].ref/ecData[a][3])));
    html+='<p>칸을 눌러 바꾸고 운영 설정을 저장하세요. 작업대는 처리량을 높이고 고객석은 수용 한도를 늘립니다. 직영 매도 시 구인을 먼저 종료하세요.</p>'+ecRow("상품 재고",t.stock+" / 300개")+ecRow("최근 매출",money(t.sales))+ecRow("에너지·설비비 / 가상세 4%",money(t.cost)+" / "+money(t.tax))+ecRow("누적 영업 현금흐름",ecSign(t.profit))+
-   '<p>개업·설비·임차료 제외 · 조달과 정기 급여 반영. 재고는 개당 500원으로 평가됩니다. 휴업 중에도 급여와 임대료는 나갑니다.</p>'+
-   act("produce","내 "+ecData[a][1]+" "+[20,6,32,18,6,1,2,20][t.kind]+ecData[a][2]+" → 재고 "+(t.kind===5?90:30)+"개")+
-   act("supply",ecData[a][1]+" 연동 · 30개 "+money(unit*30))+(t.level<5?act("upgrade","설비 확장 "+money(t.level*80000)):"")+
+   '<p>개업·설비·임차료 제외 · 조달과 정기 급여 반영. 재고는 단위당 '+money(500*scale)+'으로 평가됩니다. 휴업 중에도 급여와 임대료는 나갑니다.</p>'+
+   act("produce","내 "+ecData[a][1]+" "+ecNum([20,6,32,18,6,1,2,20][t.kind]*scale)+ecData[a][2]+" → 재고 "+(t.kind===5?90:30)+"개")+
+   act("supply",ecData[a][1]+" 연동 · 30개 "+money(unit*30*scale))+(t.level<5?act("upgrade","설비 확장 "+money(t.level*80000*scale)):"")+
    townSelect("hbSign","간판",["민트","오렌지","블루","핑크"].map((v,i)=>[i,v]),t.sign)+townSelect("hbMarkup","판매가",[[-1,"할인 −15%"],[0,"표준"],[1,"프리미엄 +15%"]],t.price)+townSelect("hbHours","영업 시간",[6,8,12].map(v=>[v,v+"시간"]),t.hours)+act("decorate","운영 설정 저장")+act("pauseShop",t.closed?"영업 재개":"휴업")+act("closeShop","폐업 · 재고 폐기 및 급여 정산")
   }
   if(t.mine&&x.mine&&!x.ask&&!l&&!t.job&&!t.late&&!t.chain&&!t.requests?.length)
-   html+='<details><summary>건물을 보유한 채 가게만 양도</summary><p>등록하면 즉시 휴업합니다. 인수 시 보증금 10%, 회당 임대료 0.4%, 12회 계약이 시작됩니다. 권리금 한도 '+money(100000*t.level+t.stock*500)+'</p>'+townText("hbGoodwill","권리금 (원)",100000)+act("listShop","휴업 및 매장 양도 등록")+'</details>';
+   html+='<details><summary>건물을 보유한 채 가게만 양도</summary><p>등록하면 즉시 휴업합니다. 인수 시 보증금 10%, 회당 임대료 0.4%, 12회 계약이 시작됩니다. 권리금 한도 '+money((100000*t.level+t.stock*500)*scale)+'</p>'+townText("hbGoodwill","권리금 (원)",100000*scale)+act("listShop","휴업 및 매장 양도 등록")+'</details>';
   html+='</div><h3>일자리 · 동시 근무 1곳</h3>';
   for(const slot of ["job","late"]){
    const j=t[slot],late=slot==="late";
    html+='<section data-shift="'+slot+'"><b>'+(late?'근무조 B':'근무조 A')+' · '+([0,1,4].includes(t.kind)?11:15)+'시 혼잡</b>';
   if(j){
    html+=ecRow("근무 시간",j.start==null?"기존 근무조":j.start+"시 ~ "+(j.start+j.hours)+"시")+ecRow(j.part?"알바 · 판매 보조":"정직원 · 매장 관리",money(j.wage)+" / 결산")+ecRow("근무자",j.worker?esc(j.worker):"모집 중");
-   if(t.mine)html+=(!j.worker&&j.wage>=(j.part?2200:3600)?act("aiHire","AI 지원자 채용"):"")+applicants(j.apps,"hire","rejectJob")+act("endJob",j.worker?"일할 정산 후 해고":"구인 취소");
+   if(t.mine)html+=(!j.worker&&j.wage>=(j.part?2200:3600)*scale?act("aiHire","AI 지원자 채용"):"")+applicants(j.apps,"hire","rejectJob")+act("endJob",j.worker?"일할 정산 후 해고":"구인 취소");
    else if(j.mine)html+=act("endJob","일할 정산 후 퇴사");
    else if(!j.worker)html+=j.applied?act("withdrawJob","지원 철회"):act("applyJob","급여에 동의하고 지원")
-  }else if(t.mine)html+='<p>혼잡 시간 근무 시 처리량 증가 · 자정 이내 종료 · 정직원 최대 12시간, 알바 최대 6시간</p>'+townSelect("shiftStart"+slot,"출근",Array.from({length:24},(_,v)=>[v,v+"시"]),late?14:8)+townSelect("shiftLen"+slot,"근무",Array.from({length:12},(_,v)=>[v+1,v+1+"시간"]),4)+townText("hbWage"+slot,"회당 급여 (1천~3만 원)",3000)+townSelect("hbPart"+slot,"고용 형태",[[0,"정직원"],[1,"알바"]],0)+act("recruit","1회 급여 예치 후 모집")
+  }else if(t.mine)html+='<p>혼잡 시간 근무 시 처리량 증가 · 자정 이내 종료 · 정직원 최대 12시간, 알바 최대 6시간</p>'+townSelect("shiftStart"+slot,"출근",Array.from({length:24},(_,v)=>[v,v+"시"]),late?14:8)+townSelect("shiftLen"+slot,"근무",Array.from({length:12},(_,v)=>[v+1,v+1+"시간"]),4)+townText("hbWage"+slot,scale===1?"회당 급여 (1천~3만 원)":"회당 급여 (100만~3,000만 원)",3000*scale)+townSelect("hbPart"+slot,"고용 형태",[[0,"정직원"],[1,"알바"]],0)+act("recruit","1회 급여 예치 후 모집")
    html+='</section>'
   }
   html+='<h3>브랜드 제휴</h3>';
@@ -3221,17 +3256,158 @@ $("townPanel").onclick=async ev=>{
  finally{busy=false;$("ecMsg").scrollIntoView({block:"center"})}
 };
 
+function metroSpec(k){
+ const z=Math.floor(k/72),j=k%72,t=(j*37+z*19)%71;
+ const landmark=j===35,unit=j%12===0;
+ const i=unit?5:landmark?6:[6,6,5,7,7,5][z]===6?(t%5===0?5:6):t%4===0?6:[6,6,5,7,7,5][z];
+ const floors=unit?1:landmark?36+z*3:i===7?2+t%4:5+t%12;
+ const area=unit?24+t%17:floors*(landmark?960:i===7?1200+t*12:240+t*4);
+ const rate=[1.52,1.23,1.05,.86,.97,.76][z]*(j%6===2?1.12:1);
+ const base=Math.round(area*(unit?5600000:i===7?1570000:i===6?3950000:2620000)*rate/10000)*10000;
+ return {i,floors,area,base,landmark,unit,z,factor:base/[1500000,3600000,7200000][i-5]}
+}
+const cityCanvas=$("avenues"),pen=cityCanvas.getContext("2d"),atlasState={x:660,y:540,k:.72,items:[],all:[],hits:[],w:0,h:0};
+const streets=["증권대로","네온길","버들로","공단로","물결대로","솔밭길"];
+function nodeXY(a){
+ const z=a.z%6,d=a.n-room.city.metro;
+ const j=a.metroPlot?d%72:a.extension?96+Math.floor((a.n-room.city.plots)/6):a.n<=144?72+(a.n-1)%24:98+(a.n-145)%10;
+ const col=j%12,row=Math.floor(j/12);
+ return [130+(z%3)*1460+col*109+Math.floor(col/4)*36,175+Math.floor(z/3)*1250+row*106+Math.floor(row/3)*24]
+}
+function cityName(x){
+ if(x.land)return "개발 부지";
+ if(!x.modern)return ["소형 주거권","시장 점포권","창고 이용권"][x.i-5]+" · 구시가지";
+ if(x.unit)return "원룸 한 호실";
+ if(x.landmark)return hbZones[x.z]+" 스카이타워";
+ return ["공동주택 한 동","상업빌딩 한 채","물류단지 한 동"][x.i-5]
+}
+function localPrice(n){return n>=1e12?+(n/1e12).toFixed(2)+"조":n>=1e8?+(n/1e8).toFixed(1)+"억":Math.round(n/1e4).toLocaleString("ko-KR")+"만"}
+function cityFrame(){
+ const a=atlasState,w=cityCanvas.clientWidth,h=cityCanvas.clientHeight;
+ if(!w||!h||!a.all.length||!room?.city)return;
+ const r=Math.min(devicePixelRatio,1.7),g=pen;
+ if(cityCanvas.width!==Math.round(w*r)||cityCanvas.height!==Math.round(h*r)){cityCanvas.width=Math.round(w*r);cityCanvas.height=Math.round(h*r)}
+ a.w=w;a.h=h;a.hits=[];
+ const k=a.k,L=a.x-w/2/k,T=a.y-h/2/k,R=L+w/k,B=T+h/k;
+ const rect=(x,y,u,v,c)=>{g.fillStyle=c;g.fillRect(x,y,u,v)};
+ const path=(points,c,line=0)=>{g.beginPath();points.forEach(([x,y],j)=>j?g.lineTo(x,y):g.moveTo(x,y));if(line){g.strokeStyle=c;g.lineWidth=line;g.stroke()}else{g.fillStyle=c;g.fill()}};
+ const dot=(x,y,size,c)=>{g.beginPath();g.arc(x,y,size,0,Math.PI*2);g.fillStyle=c;g.fill()};
+ const tree=(x,y,s)=>{dot(x+2,y+2,s,"#203739");dot(x,y,s,"#347864");dot(x-1,y-2,s*.74,"#61a577")};
+ const title=(x,y,str,bg,ink,size=12)=>{g.font="bold "+size/k+"px system-ui";const width=g.measureText(str).width+14/k;g.fillStyle=bg;g.beginPath();g.roundRect(x-width/2,y-11/k,width,22/k,6/k);g.fill();g.fillStyle=ink;g.textAlign="center";g.fillText(str,x,y+4/k)};
+ g.setTransform(r*k,0,0,r*k,-L*r*k,-T*r*k);
+ rect(L,T,w/k,h/k,"#174866");
+ for(let y=0;y<2400;y+=16)for(let x=0;x<4500;x+=94)if(y>1100&&y<1280||x<60||x>4310)rect(x+(y*3%77),y,25,1.6,"#296380");
+ for(const z of [0,1,2,3,4,5]){
+  const x=z%3*1460,y=Math.floor(z/3)*1250;
+  if(x>R+80||x+1510<L||y>B+100||y+1250<T)continue;
+  rect(x+8,y+12,1436,1111,"#9ca8a5");rect(x+14,y+18,1424,1099,["#405560","#574c5c","#42625b","#505560","#415a65","#3b6450"][z]);
+  for(let i=0;i<=12;i++){
+   const u=x+75+i*109+Math.floor(i/4)*36-(i%4===0?18:0);
+   const size=i%4?13:37;
+   rect(u-size/2,y+30,size,1070,"#263442");
+   if(k>.38)for(let j=0;j<1060;j+=19)rect(u,y+33+j,1,10,"#8d9993")
+  }
+  for(let j=0;j<=9;j++){
+   const v=y+133+j*106+Math.floor(j/3)*24-(j%3===0?12:0);
+   const size=j%3?13:34;
+   rect(x+27,v-size/2,1384,size,"#263442");
+   if(k>.38)for(let i=0;i<1364;i+=22)rect(x+38+i,v,11,1.2,j%3?"#89938d":"#e8bf68");
+   if(k>.5)for(let i=0;i<16;i++){const px=x+35+(j*91+i*193)%1350;rect(px,v+4,9,4,["#ecc05c","#dde2d7","#e57755"][i%3])}
+   if(j%3===0&&k>.5)title(x+697,v,streets[z]+" "+(j/3+1)+"가","#253440","#c7d1d7",10)
+  }
+  rect(x+100,y+39,1260,51,"#326c53");
+  if(k>.33)for(let t=0;t<80;t++)tree(x+116+t*15,y+56+t*19%26,7+t%4);
+  if(z===4)for(let i=0;i<14;i++)rect(x+78+i*88,y-28,45,51,"#7c8791");
+  if(z<3)for(const dx of [512,984]){rect(x+dx-19,1100,38,200,"#889591");rect(x+dx-15,1100,30,200,"#354555");rect(x+dx,1100,2,200,"#ffc371")}
+  if(z%3<2)for(const dy of [451,796])rect(x+1406,y+dy-14,109,27,"#354555");
+  if(k>.32)title(x+350,y+61,hbZones[z]+"  •  "+Math.round((room.city.growth?.[z]||1)*100),"#102332","#d8fff1",14)
+ }
+ if(T<1240&&B>1120)for(let i=0;i<6;i++)title(350+i*730,1180,"한 빛 강","#174866","#6eaed0");
+ const enabled=new Set(a.items.map(v=>v.n));let top;
+ for(const o of a.all){
+  const [x,y]=o.xy;
+  if(x<L-90||x>R+90||y<T-45||y>B+160)continue;
+  const selected=o.n===hbLot,z=room.city.blocks?.[o.n],shop=z?.store;
+  const active=enabled.has(o.n),tone=selected?"#ffcb5b":o.mine?"#49f0bb":o.ask?"#d3a2ff":o.land?"#80d798":"#799499";
+  g.globalAlpha=active?1:.32;
+  rect(x-46,y-35,93,77,selected?"#927339":o.land?"#467858":"#718083");
+  rect(x-43,y-32,87,71,o.land?"#375d47":o.i===7?"#51606a":"#496059");
+  if(k>.4)for(let j=0;j<4;j++)tree(x-37,y-26+j*18,4+j%2);
+  const high=o.modern&&!o.unit,wide=o.i===7?59:high?45:34,dy=high?14:9;
+  const elev=z?.build?15:high?Math.min(84,12+(o.floors||5)*3):14;
+  const X=x-wide/2-4,Y=y+22-elev;
+  if(o.land||z?.build){
+   if(k>.4){for(let i=0;i<5;i++)path([[x-30+i*14,y+25],[x-18+i*14,y-20]],"#899162",3)}
+   if(z?.build){rect(x-20,y-72,4,94,"#ffbc47");rect(x-34,y-71,70,5,"#ffbc47");rect(x+25,y-68,1,50,"#ffd371");rect(x+18,y-20,13,8,"#ea7e41")}
+  }else{
+   const c=o.landmark?["#8d6d49","#59493f","#f1cc88"]:o.i===7?["#956448","#624643","#ed9962"]:o.i===5?["#a9bbc1","#617a91","#e6ece5"]:["#357b98","#22516f","#79d3db"];
+   path([[X,y+23],[X+wide+17,y+23],[X+wide+30,y-10],[X+4,y-7]],"#25334489");
+   rect(X,Y,wide,elev,c[0]);path([[X+wide,Y],[X+wide+11,Y-dy],[X+wide+11,y+22-dy],[X+wide,y+22]],c[1]);
+   path([[X,Y],[X+11,Y-dy],[X+wide+11,Y-dy],[X+wide,Y]],c[2]);
+   if(k>.33){
+    if(o.i===7){for(let v=0;v<3;v++)rect(X+5+v*18,y+9,13,13,"#35465b");for(let j=0;j<4;j++)rect(X+12+j*12,Y-dy+3,9,7,"#23567d")}
+    else{
+     for(let h=4;h<elev-6;h+=7)for(let j=4;j<wide-3;j+=8)rect(X+j,Y+h,5,4,(o.n+h+j)%7<2?"#ffe093":"#213f57");
+     rect(X+wide*.4,y+14,8,8,"#172f42");rect(X+12,Y-dy+1,13,7,"#758d97");rect(X+12,Y-dy,13,4,"#d8dfd9")
+    }
+    if(o.landmark){rect(x-10,Y-22,20,14,"#d6ae6a");rect(x,Y-44,2,23,"#f6c251");dot(x+1,Y-44,3,"#ff7651")}
+    if(shop){rect(X-2,y+7,wide+4,7,["#41dcc8","#ff9260","#809aff","#f57eac"][shop.sign]);for(let j=0;j<shop.level;j++)rect(X+j*7,y+7,3,7,"white")}
+   }
+  }
+  if(selected||o.mine||o.ask||o.land){g.strokeStyle=tone;g.lineWidth=2/k;g.strokeRect(x-46,y-35,93,77)}
+  if(active&&(k>.79||shop||o.mine||o.ask)&&k>.4&&!selected)title(x,y+32,shop?shop.name.slice(0,7):o.land?"신축":localPrice(o.price),shop?"#143340":"#112433e8",shop?"#8ff5d4":"#edf6f9",11);
+  if(selected)top={x,y,o};
+  g.globalAlpha=1;
+  if(active)a.hits.push([x-47,Math.min(y-35,Y-dy),x+47,y+43,o.n])
+ }
+ if(top){const {x,y,o}=top;title(x,y+30,"HB-"+o.n+"  "+(o.land?"신축":localPrice(o.price)),"#ffd36a","#142033")}
+ if(k<=.32)for(let z=0;z<6;z++)title(711+1460*(z%3),520+Math.floor(z/3)*1250,hbZones[z],"#0b182cf5","#fff",14);
+ $("cvScale").textContent=Math.round(k*100)+"%";
+}
+let cityRaf=0;
+function cityPaint(){if(!cityRaf)cityRaf=requestAnimationFrame(()=>{cityRaf=0;cityFrame()})}
+function focusLot(n){const o=atlasState.all.find(v=>v.n===n);if(!o)return;[atlasState.x,atlasState.y]=o.xy;atlasState.k=Math.max(atlasState.k,cityCanvas.clientWidth<550?.85:.94);cityPaint()}
+function scaleTown(k,x=atlasState.w/2,y=atlasState.h/2){
+ const a=atlasState,b=Math.max(.08,Math.min(2.3,k));
+ a.x+=(x-a.w/2)*(1/a.k-1/b);a.y+=(y-a.h/2)*(1/a.k-1/b);a.k=b;cityPaint()
+}
+$("cvPlus").onclick=()=>scaleTown(atlasState.k*1.35);
+$("cvMinus").onclick=()=>scaleTown(atlasState.k/1.35);
+$("cvAll").onclick=()=>{const a=atlasState;a.x=2190;a.y=1175;a.k=Math.min(a.w/4500,a.h/2500);cityPaint()};
+$("cvFocus").onclick=()=>focusLot(hbLot);
+const mapFingers=new Map();let mapDrag=false;
+cityCanvas.onpointerdown=e=>{cityCanvas.setPointerCapture(e.pointerId);mapFingers.set(e.pointerId,[e.clientX,e.clientY]);mapDrag=mapFingers.size>1};
+cityCanvas.onpointermove=e=>{
+ const a=atlasState,p=mapFingers.get(e.pointerId);if(!p)return;
+ const other=[...mapFingers].find(([id])=>id!==e.pointerId)?.[1];
+ if(other){const old=Math.hypot(p[0]-other[0],p[1]-other[1]);if(old>5)scaleTown(a.k*Math.hypot(e.clientX-other[0],e.clientY-other[1])/old,e.offsetX,e.offsetY)}
+ else{const dx=p[0]-e.clientX,dy=p[1]-e.clientY;if(!mapDrag&&Math.abs(dx)+Math.abs(dy)<5)return;mapDrag=true;a.x=Math.max(0,Math.min(4380,a.x+dx/a.k));a.y=Math.max(0,Math.min(2350,a.y+dy/a.k));cityPaint()}
+ mapFingers.set(e.pointerId,[e.clientX,e.clientY])
+};
+cityCanvas.onpointercancel=e=>mapFingers.delete(e.pointerId);
+cityCanvas.onpointerup=e=>{
+ if(!mapFingers.delete(e.pointerId)||mapDrag)return;
+ const a=atlasState,x=a.x+(e.offsetX-a.w/2)/a.k,y=a.y+(e.offsetY-a.h/2)/a.k;
+ if(a.k<.34){a.x=x;a.y=y;a.k=.85;cityPaint();return}
+ const hit=a.hits.slice().reverse().find(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
+ if(hit){$("parcelSheet").scrollTop=0;hbLot=hit[4];hbZone=hbInfo(hbLot).z;drawEconomy(true)}
+};
+cityCanvas.addEventListener("wheel",e=>{e.preventDefault();scaleTown(atlasState.k*Math.exp(-e.deltaY*.0014),e.offsetX,e.offsetY)},{passive:false});
+new ResizeObserver(cityPaint).observe(cityCanvas);
+
+$("hbZoom").onclick=()=>{const on=$("hb").classList.toggle("bigMap");$("hbZoom").textContent=on?"닫기":"전체 화면";if(on)$("hb").scrollTop=0;cityPaint()};
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("hb").classList.contains("bigMap"))$("hbZoom").click()});
 const hbZones=["중앙금융","별빛번화가","한강주거","동부산단","서해항만","푸른교외","기존 자산"];
-let hbZone=0,hbLot=1;
-function hbDistrict(n){const d=n-room.city.plots;return d>=0&&d<12?d%6:Math.floor((n-1)/24)%6}
+let hbZone=0,hbLot=0;
+function hbDistrict(n){const m=n-room.city.metro;if(m>=0&&m<432)return Math.floor(m/72);const d=n-room.city.plots;return d>=0&&d<12?d%6:Math.floor((n-1)/24)%6}
 function hbInfo(n){
- const old=room.city.owned.find(x=>x[0]===n),offset=n-room.city.plots,newSite=offset>=0&&offset<12,z=newSite?offset%6:Math.min(6,Math.floor((n-1)/24)),j=(n-1)%24;
- if(newSite&&!old&&!room.city.locked.includes(n))return {n,z,i:5,land:true,usage:"택지 · 신축",owner:"",state:"신규 부지",factor:.8+.04*z};
- if(!old&&n>144&&!newSite)return null;
- const i=old?old[1]:5+(j%6<3?z%3:j%3),factor=old?old[2]:Math.round([1.35,1.18,1,.89,1.06,.73][z]*(.84+.04*(j%9))*100)/100;
- const value=Math.round(room.economy.offers[i]*factor),owner=old?old[3]:room.city.investors?.includes(n)?"AI 한빛리츠":room.city.locked.includes(n)?"휴면 보유":"",mine=old?.[4],ask=old?.[5]||(room.city.investors?.includes(n)?value:0);
+ const m=n-room.city.metro,spec=m>=0&&m<432?metroSpec(m):null,old=room.city.owned.find(x=>x[0]===n),offset=n-room.city.plots,newSite=offset>=0&&offset<12,z=spec?spec.z:newSite?offset%6:Math.min(6,Math.floor((n-1)/24)),j=(n-1)%24;
+ if(newSite&&!old&&!room.city.locked.includes(n))return {n,z,i:5,land:true,usage:"택지 · 신축",owner:"",extension:true,state:"신규 부지",factor:.8+.04*z};
+ if(!old&&n>144&&!newSite&&!spec)return null;
+ const i=old?old[1]:spec?spec.i:5+(j%6<3?z%3:j%3),factor=old?old[2]:spec?spec.factor:Math.round([1.35,1.18,1,.89,1.06,.73][z]*(.84+.04*(j%9))*100)/100;
+ const value=old?.[6]??Math.round(room.economy.offers[i]*factor*(spec?room.city.growth?.[z]||1:1)),owner=old?old[3]:room.city.investors?.includes(n)?"AI 한빛리츠":room.city.locked.includes(n)?"휴면 보유":"",mine=old?.[4],ask=old?.[5]||(room.city.investors?.includes(n)?value:0);
  const state=mine?"내 건물":ask?"매물":owner?"보유 중":"분양";
- const block=room.city.blocks?.[n],usage=[block?.store?.handover?"매장 양도":"",block?.store?"운영 "+block.store.boss:"",block?.family?(room.city.people?.[block.family.resident]?.name||"AI")+" 입주":block?.build?"공사 중":"",block?.sale?(block.sale.mode==="auction"?"경매":"협의"):"",(block?.lease?.tenant?"입주 "+block.lease.tenant:"")|| (block?.lease?"임대 모집":""),block?.store?.name,block?.store?.late?.worker||(block?.store?.late?"구인":""),block?.store?.job?.worker||(block?.store?.job?"구인":"")].filter(Boolean).join(" · ");return {contract:block?.sale?.mine||block?.lease?.mine||block?.store?.mine||block?.store?.job?.mine||block?.store?.late?.mine,i,n,usage,z,factor,value,owner,mine,ask,state,price:ask||value,area:[24,70,310][i-5]+(n%7)*[2,5,23][i-5]}
+ const block=room.city.blocks?.[n],usage=[block?.store?.handover?"매장 양도":"",block?.store?"운영 "+block.store.boss:"",block?.family?(room.city.people?.[block.family.resident]?.name||"AI")+" 입주":block?.build?"공사 중":"",block?.sale?(block.sale.mode==="auction"?"경매":"협의"):"",(block?.lease?.tenant?"입주 "+block.lease.tenant:"")|| (block?.lease?"임대 모집":""),block?.store?.name,block?.store?.late?.worker||(block?.store?.late?"구인":""),block?.store?.job?.worker||(block?.store?.job?"구인":"")].filter(Boolean).join(" · ");return {modern:!!spec||newSite&&factor>100,wear:old?.[7]||0,extension:newSite,metroPlot:!!spec,unit:spec?.unit,landmark:spec?.landmark,floors:spec?.floors||(factor>100?[8,10,3][i-5]:1),contract:block?.sale?.mine||block?.lease?.mine||block?.store?.mine||block?.store?.job?.mine||block?.store?.late?.mine,i,n,usage,z,factor,value,owner,mine,ask,state,price:ask||value,area:spec?.area||(factor>100?[1600,3800,4200][i-5]:[24,70,310][i-5]+(n%7)*[2,5,23][i-5])}
 }
 function hbIcon(i,mine,ask){
  const tint=mine?"#ffa843":ask?"#cd96ff":["#7fcde9","#ff9082","#6be0bd"][i-5],h=[19,12,8][i-5];
@@ -3239,12 +3415,18 @@ function hbIcon(i,mine,ask){
 }
 function hbDraw(){
  const c=room.city,filter=$("hbFilter").value,find=$("hbFind").value.trim().toLowerCase();
- const visible=[...Array.from({length:144},(_,i)=>i+1),...c.owned.map(x=>x[0]).filter(n=>n>144&&(!c.plots||n<c.plots||n>=c.plots+12)),...(c.plots?Array.from({length:12},(_,j)=>c.plots+j):[])].map(hbInfo).filter(x=>
- (find||filter||x.z===hbZone)&&(!filter||x.state===filter||filter==="매물"&&x.ask||filter==="내 계약"&&x.contract||["매장 양도","경매","협의","임대 모집","구인"].includes(filter)&&x.usage.includes(filter))&&("HB-"+x.n+" "+x.owner+" "+x.usage+" "+hbZones[x.z]+" "+ecSites[x.i][0]).toLowerCase().includes(find));
- if(!visible.some(x=>x.n===hbLot))hbLot=visible[0]?.n||0;
+ const all=[...Array.from({length:432},(_,i)=>c.metro+i),...Array.from({length:144},(_,i)=>i+1),...c.owned.map(x=>x[0]).filter(n=>n>144&&n<c.plots||n>=c.metro+432),...Array.from({length:12},(_,j)=>c.plots+j)].map(hbInfo).filter(Boolean);
+ for(const x of all)x.xy=nodeXY(x);
+ const eligible=all.filter(x=>(!filter||x.state===filter||filter==="매물"&&x.ask||filter==="내 계약"&&x.contract||filter==="통건물"&&x.modern&&!x.unit||filter==="한 호실"&&x.unit||filter==="구시가지"&&!x.modern&&!x.land||["매장 양도","경매","협의","임대 모집","구인"].includes(filter)&&x.usage.includes(filter))&&("HB-"+x.n+" "+x.owner+" "+x.usage+" "+hbZones[x.z]+" "+streets[x.z%6]+" "+cityName(x)).toLowerCase().includes(find));
+ const visible=eligible.filter(x=>find||filter||x.z===hbZone);
+ atlasState.all=all;atlasState.items=eligible;
+ const prev=hbLot;
+ if(!visible.some(x=>x.n===hbLot))hbLot=(!filter&&!find&&visible.find(x=>x.landmark)?.n)||visible[0]?.n||0;
  const l=visible.find(x=>x.n===hbLot);
- $("districtPins").innerHTML=[[49,23],[82,22],[49,76],[83,75],[17,78],[17,24]].map(([left,top],j)=>'<button data-zone="'+j+'" class="'+(!find&&!filter&&j===hbZone?"on":"")+'" style="left:'+left+'%;top:'+top+'%">'+hbZones[j]+'<small>'+Math.round((c.zones?.[j]?.flow??1)*100)+' · '+(c.zones?.[j]?.text||"평시")+'</small></button>').join("");
- $("hbZones").innerHTML=hbZones.map((name,j)=>'<button data-zone="'+j+'" class="'+(!find&&!filter&&j===hbZone?"on":"")+'">'+name+'</button>').join("");
+ if(prev!==hbLot&&l)focusLot(hbLot);
+ cityPaint();
+ $("siteStrip").innerHTML=l?'<div><b>'+hbZones[l.z]+' · HB-'+l.n+'</b><small>'+cityName(l)+'</small></div><strong>'+(l.land?'신축 가능':localPrice(l.price)+' 원')+'</strong>':"일치하는 물건 없음";
+  $("hbZones").innerHTML=hbZones.map((name,j)=>'<button data-zone="'+j+'" class="'+(!find&&!filter&&j===hbZone?"on":"")+'">'+name+'</button>').join("");
  $("families").hidden=hbZone>5;
  const households=Object.entries(c.blocks||{});
  $("familyRows").innerHTML=(c.people||[]).map((v,k)=>{
@@ -3252,15 +3434,18 @@ function hbDraw(){
   const home=households.find(([,z])=>z.family?.resident===k),work=households.find(([,z])=>[z.store?.job,z.store?.late].some(w=>w?.worker===v.name));
   return '<article><b>'+v.name+'</b> · '+(home?"HB-"+home[0]+" 거주":"주거 탐색")+"<small>"+(work?"HB-"+work[0]+" 근무":"구직 중")+" · 가용 "+money(v.cash)+"</small><small>지역 소득 "+money(v.income)+" · 소비 "+money(v.spend)+"</small></article>"
  }).join("");
- $("hbMap").innerHTML=visible.map(x=>'<button data-lot="'+x.n+'" class="'+(x.n===hbLot?'on ':'')+(x.land?'land':'')+'"><b>HB-'+x.n+' · '+(x.land?'택지':["원룸","상가","물류"][x.i-5])+'</b>'+hbIcon(x.i,x.mine,x.ask)+'<span>'+x.state+(x.owner?" · "+esc(x.owner):"")+(x.usage?"<br>"+esc(x.usage):"")+'</span></button>').join("");
- $("hbLegend").textContent=(find||filter?"전 지역 검색 · ":"")+visible.length+"건 · 호가와 평가액은 별개입니다.";
- const block=c.blocks?.[l?.n];
+ $("hbMap").innerHTML=visible.map(x=>'<button data-lot="'+x.n+'" class="'+(x.n===hbLot?'on':'')+'"><b>HB-'+x.n+' · '+cityName(x)+'</b><span>'+(x.land?"개발 가능":localPrice(x.price))+' · '+esc(x.owner||x.state)+'<br>'+esc(x.usage)+'</span></button>').join("");
+ $("hbLegend").textContent='목록 보기 · '+visible.length+'건 / '+(filter||find?"전체 구역":hbZones[hbZone]);
+ if(prev!==hbLot)$("parcelSheet").scrollTop=0;
+  const block=c.blocks?.[l?.n];
  $("hbAsk").hidden=!l?.mine||!!l?.ask||!!block?.sale||!!block?.store?.handover||!!block?.family||!!block?.build||!!((block?.lease||block?.store?.job||block?.store?.late||block?.store?.chain||block?.store?.requests?.length)&&!block?.lease?.tenant);
  townPanel(l);
  if(l?.land){$("hbTrade").textContent="공유 부지 · 먼저 계약한 참가자에게 귀속됩니다.";$("ecGrid").style.display="none";return null}
  if(!l){$("hbTrade").textContent="조건에 맞는 건물이 없습니다.";$("ecGrid").style.display="none";return null}
  const h=c.sales.filter(x=>x[0]===l.n),fund=Math.ceil(l.value*.05);
- $("hbTrade").innerHTML='<small>'+hbZones[l.z]+' / HB-'+l.n+' · '+l.area+'㎡</small><h3>'+ecSites[l.i][0]+'</h3>'+
+ $("hbTrade").innerHTML='<small>'+hbZones[l.z]+' / HB-'+l.n+' · '+l.area.toLocaleString("ko-KR")+'㎡ · '+l.floors+'층</small><h3>'+cityName(l)+'</h3>'+
+ '<p>'+streets[l.z%6]+' · '+esc(l.usage||l.state)+'</p>'+
+ (l.modern?ecRow("상권 지수 · 누적 감가",Math.round((c.growth[l.z]||1)*100)+" · "+(l.wear*100).toFixed(3)+"%")+ecRow("기본 임대 예상 순익 / 회",ecSign(Math.round(ecSites[l.i][1]*l.factor*.005*(1-[.05,.14,.1][l.i-5]-.79))))+'<small>표준 공실·기본 비용 기준, 대출 이자 전. 직접 운영·계약 시 대체됩니다.</small>':'<small>구시가지 소액 단위 · 건물 전체와 별도 평가</small>')+
  ecRow("소유자",esc(l.owner||"미분양"))+ecRow("평가액 · ㎡당",money(l.value)+" · "+money(Math.round(l.value/l.area)))+
  (l.ask?ecRow("매도 호가",money(l.ask)):"")+
  (l.mine?l.ask?'<button data-act="listLot" data-remove="yes">매물 등록 취소</button>':"다른 참가자는 매물 등록 후 즉시 살 수 있습니다.":l.owner&&!l.ask?"소유자가 매물로 등록하지 않은 건물입니다.":ecRow("매매가 + 초기 운영금",money(l.price)+" + "+money(fund))+'<button data-act="buyLot">매입 · '+money(l.price+fund)+'</button>')+
@@ -3271,9 +3456,9 @@ function hbDraw(){
  return l
 }
 $("hbFind").oninput=$("hbFilter").onchange=()=>drawEconomy(true);
-$("hbZoom").onclick=()=>{$("hbZoom").textContent=$("hbMap").classList.toggle("zoom")?"축소":"확대"};
 
-let ecPage=0,ecPick=0,ecCache="";
+
+let ecPage=3,ecPick=5,ecCache="";
 const ecNum=n=>n.toLocaleString("ko-KR",{maximumFractionDigits:2});
 const ecSign=n=>'<b class="'+(n<0?'ask':'bid')+'">'+(n>0?'+':'')+money(n)+'</b>';
 const ecRow=(k,v)=>'<div class="ecItem"><span>'+k+'</span><b>'+v+'</b></div>';
@@ -3324,8 +3509,8 @@ function drawEconomy(force=false){
  }).join("");
  if(site){
   const locked=ecPage===3&&room.city?.blocks?.[hbLot];
-  const factor=s?.factor??(i<5?1:[.82,1,1.22][(i+Math.floor(e.cycle/20))%3]),price=Math.round(e.offers[i]*factor),fund=Math.ceil(price*.05);
-  $("ecQuote").innerHTML='<h2>'+ecSites[i][0]+'</h2><p>'+ecSites[i][2]+(i>=5?" · HB-"+hbLot:"")+'</p>'+ecRow("현재 가치",money(price))+(s?
+  const factor=s?.factor??(i<5?1:[.82,1,1.22][(i+Math.floor(e.cycle/20))%3]),price=s?.value??Math.round(e.offers[i]*factor),fund=Math.ceil(price*.05);
+  $("ecQuote").innerHTML='<h2>'+(parcel?cityName(parcel):ecSites[i][0])+'</h2><p>'+(parcel?hbZones[parcel.z]:ecSites[i][2])+(i>=5?" · HB-"+hbLot:"")+'</p>'+ecRow("현재 가치",money(price))+(s?
   ecRow("인수가 · 평가손익",money(s.basis)+" / "+ecSign(price-s.basis))+ecRow("운영금 · 회수 가능",money(s.fund)+" / "+money(Math.max(0,s.fund-s.debt)))+ecRow("대출 · 추가 한도",money(s.debt)+" / "+money(Math.max(0,Math.floor(s.value*(s.net<0||s.vacancy>.5?.10:s.fund-s.debt<s.value*.02?.15:.2))-s.debt)))+ecRow("다음 이자 예상",money(Math.ceil(s.debt*e.interest/12)))+ecRow("누적 영업손익",ecSign(s.net))+ecRow("다음 결산","약 "+ecNum((s.due-e.cycle)*15)+"초 후")+
   (s.income||s.cost?ecRow(ecPage===3?"임대료 수입":"매출",money(s.income))+ecRow(ecPage===3?"유지비":"영업 비용",money(s.cost))+ecRow(ecPage===3?"공실률":"미판매율",ecNum(s.vacancy*100)+"%")+ecRow("최근 순익",ecSign(s.income-s.cost)):"첫 결산 대기")+
   '<p>'+(ecPage===3?'임대료':'판매가')+' 설정 · 높일수록 수요 이탈 위험</p><div class="ecRow">'+["할인 −9%","표준","인상 +9%"].map((v,n)=>'<button data-act="policy" data-level="'+(n-1)+'" class="'+(s.policy===n-1?"on":"")+'">'+v+'</button>').join("")+'</div><p><button data-act="sellSite">매각 · '+money(Math.floor(price*.98)+s.fund-s.debt)+' 회수</button></p>':
@@ -3343,7 +3528,7 @@ function drawEconomy(force=false){
   ecRow("최소 1"+unit+" · 호가 단위 1원",won(q.ref)+" 기준")+ecRow("누적 체결량",ecNum(q.volume)+" "+unit)+'<p>내 주문 제외 · 최대 8호가 (원) · 잔량 ('+unit+')</p><div class="depth">'+depth(q.ask,"매도","ask")+depth(q.bid,"매수","bid")+'</div>';
   ecPreview()
  }
- $("ecOwned").innerHTML='<h3>보유 · 기준 시세 평가손익</h3>'+((a.units.map((n,j)=>n?ecRow(ecData[j][1]+" "+ecNum(n)+" "+ecData[j][2]+" · 평단 "+won(a.basis[j]),money(n*e.quotes[j].ref)+" / "+ecSign(n*(e.quotes[j].ref-a.basis[j]))):"").join("")+a.sites.map(x=>ecRow(ecSites[x.i][0]+(x.lot?" HB-"+x.lot:"")+" · 운영금 포함",money(x.value+x.fund-x.debt)+" / "+ecSign(x.value-x.basis))).join(""))||"보유 자산이 없습니다.")+
+ $("ecOwned").innerHTML='<h3>보유 · 기준 시세 평가손익</h3>'+((a.units.map((n,j)=>n?ecRow(ecData[j][1]+" "+ecNum(n)+" "+ecData[j][2]+" · 평단 "+won(a.basis[j]),money(n*e.quotes[j].ref)+" / "+ecSign(n*(e.quotes[j].ref-a.basis[j]))):"").join("")+a.sites.map(x=>ecRow((x.lot&&atlasState.all?.find(y=>y.n===x.lot)?cityName(atlasState.all.find(y=>y.n===x.lot)):ecSites[x.i][0])+(x.lot?" HB-"+x.lot:"")+" · 운영금 포함",money(x.value+x.fund-x.debt)+" / "+ecSign(x.value-x.basis))).join(""))||"보유 자산이 없습니다.")+
  '<h3>미체결 · 예치금</h3>'+(a.orders.map(o=>ecRow(ecData[o.i][1]+(o.buy?" 매수 ":" 매도 ")+ecNum(o.left)+" "+ecData[o.i][2]+" × "+won(o.limit),money(o.held)+' <button data-act="cancel" data-id="'+o.id+'">취소</button>')).join("")||"대기 주문 없음")+
  (history?'<h3>최근 40건 · 한국 시간</h3>'+(a.log.map(([t,name,action,value,n,fee,pnl])=>ecRow(esc(name)+" · "+esc(action)+"<br>"+new Date(t).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"}),money(value)+(n?" · "+ecNum(n)+" "+ecData.find(x=>x[1]===name)[2]:"")+(fee!=null?"<br>평균 "+won(value/n)+" · 수수료 "+money(fee):"")+(action==="매도"?" · 실현 "+ecSign(pnl):""))).join("")||"기록 없음"):"")
 }
@@ -3351,8 +3536,8 @@ $("econ").oninput=ecPreview;
 $("econ").onclick=async ev=>{
  const btn=ev.target.closest("button");if(!btn||busy||!room?.economy)return;
  if(btn.dataset.town||btn.dataset.cell!=null)return;const {ec,pick,act,level,id,lot,zone}=btn.dataset;
- if(zone!=null){hbZone=+zone;$("hbFilter").value=$("hbFind").value="";$("hbPan").scrollTop=0;return drawEconomy(true)}
- if(lot!=null){hbLot=+lot;return drawEconomy(true)}
+ if(zone!=null){hbLot=0;hbZone=+zone;$("hbFilter").value=$("hbFind").value="";$("hbPan").scrollTop=0;return drawEconomy(true)}
+ if(lot!=null){hbLot=+lot;hbZone=hbInfo(hbLot).z;drawEconomy(true);focusLot(hbLot);$("cityPane").scrollIntoView({block:"center"});$("parcelSheet").scrollTop=0;return}
  if(ec!=null)return ecSwitch(+ec,[0,7,0,5,0,0][+ec]);
  if(pick!=null)return ecSwitch(ecPage,+pick);
  const order=btn.id==="ecSubmit";if(!order&&!act)return;
