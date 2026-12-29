@@ -42,10 +42,11 @@ assert.equal((await request("trade",host,{symbol:"BTC",side:"invalid",quantity:0
 
 const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8"),script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const elements=new Map();
-const mk=id=>({id,dataset:{},value:({quantity:"0.01",ordertype:"limit",limitprice:"50000000",coinsort:"default",coinsearch:""})[id]||"",innerHTML:"",textContent:"",classList:{toggle(){},add(){},remove(){}},getContext:()=>({setTransform(){},clearRect(){},fillText(){},beginPath(){},stroke(){},moveTo(){},lineTo(){},fillRect(){}}),clientWidth:350,clientHeight:160});
+const mk=id=>({id,addEventListener(type,listener){this["on"+type]=listener},dataset:{},value:({quantity:"0.01",ordertype:"limit",limitprice:"50000000",coinsort:"default",coinsearch:""})[id]||"",innerHTML:"",textContent:"",classList:{toggle(){},add(){},remove(){}},getContext:()=>({setTransform(){},clearRect(){},fillText(){},beginPath(){},stroke(){},moveTo(){},lineTo(){},fillRect(){}}),clientWidth:350,clientHeight:160});
 const get=id=>{if(!elements.has(id))elements.set(id,mk(id));return elements.get(id)};
 const context=vm.createContext({document:{getElementById:get,querySelectorAll:()=>[],addEventListener(){},hidden:false},window:{addEventListener(){}},localStorage:{getItem:()=>null},setInterval(){},setTimeout(){},clearInterval(){},devicePixelRatio:1,console,Intl,URL});
 vm.runInContext(script,context);
+assert.equal(typeof get("avenues").onwheel,"function")
 context.snapshot={...order,orders:[{symbol:"BTC",side:"buy",price:50000000,remaining:.01},{symbol:"BTC",side:"sell",price:100000000,remaining:.01}]};
 vm.runInContext("room=snapshot;user={id:'host'};render()",context);
 assert.match(get("estimate").innerHTML,/500,000원.*50만 원/);

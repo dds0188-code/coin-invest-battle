@@ -3393,7 +3393,7 @@ cityCanvas.onpointerup=e=>{
  if(hit){$("parcelSheet").scrollTop=0;hbLot=hit[4];hbZone=hbInfo(hbLot).z;drawEconomy(true)}
 };
 cityCanvas.addEventListener("wheel",e=>{e.preventDefault();scaleTown(atlasState.k*Math.exp(-e.deltaY*.0014),e.offsetX,e.offsetY)},{passive:false});
-new ResizeObserver(cityPaint).observe(cityCanvas);
+if(typeof ResizeObserver!=="undefined")new ResizeObserver(cityPaint).observe(cityCanvas);
 
 $("hbZoom").onclick=()=>{const on=$("hb").classList.toggle("bigMap");$("hbZoom").textContent=on?"닫기":"전체 화면";if(on)$("hb").scrollTop=0;cityPaint()};
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("hb").classList.contains("bigMap"))$("hbZoom").click()});

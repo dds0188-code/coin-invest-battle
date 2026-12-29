@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {GameRoom} from '../src/index.ts'
-const db=new Map(),storage={async get(k){return structuredClone(db.get(k))},async put(k,v){db.set(k,structuredClone(v))},async setAlarm(){}}
+const db=new Map(),candles=new Map(),storage={sql:{databaseSize:0,exec(query,id,offsets,data){if(query.startsWith("CREATE TABLE"))return;assert.match(query,/^INSERT OR REPLACE INTO candle_log/);candles.set(id,{offsets,data})}},async get(k){return structuredClone(db.get(k))},async put(k,v){db.set(k,structuredClone(v))},async setAlarm(){}}
 let game=new GameRoom({storage},{})
 const user=i=>({userId:'user-'+i,username:'person-'+i})
 async function send(i,path,payload={},fail=false){
