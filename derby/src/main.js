@@ -112,16 +112,52 @@ function path(p){
 function pathInfo(p){const pos=path(p),dir=path(p+.035).sub(path(p-.035)).normalize(),normal=new THREE.Vector3(-dir.z,0,dir.x);return{pos,dir,normal}}
 function trackPos(p,lane){const f=pathInfo(p);return f.pos.clone().addScaledVector(f.normal,lane);}
 function addBox(parent,w,h,d,mat,x,y,z){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);parent.add(m);m.receiveShadow=true;return m}
+// Keep the original index buffers and materials. Cull contiguous runs without
+// rebuilding geometry, even at the lap seam and during replay camera changes.
+const runs=[], trackView=new THREE.Frustum(), trackVP=new THREE.Matrix4()
+function registerTrack(mesh,stride){
+ const geo=mesh.geometry, indices=geo.index, positions=geo.attributes.position
+ const blocks=[],point=new THREE.Vector3()
+ for(let start=0;start<indices.count;start+=stride){
+  const box=new THREE.Box3(), end=Math.min(indices.count,start+stride)
+  for(let j=start;j<end;j++)box.expandByPoint(point.fromBufferAttribute(positions,indices.getX(j)))
+  blocks.push({box,start,end})
+ }
+ runs.push({geo,blocks})
+}
+function trimTrack(cam){
+ cam.updateMatrixWorld()
+ trackView.setFromProjectionMatrix(trackVP.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
+ for(const {geo,blocks} of runs){
+  let start=Infinity,end=0
+  for(const b of blocks)if(trackView.intersectsBox(b.box)){
+   start=Math.min(start,b.start);end=b.end
+  }
+  geo.setDrawRange(end?start:0,end?end-start:0)
+ }
+}
+function addPosts(batch){
+ const matrix=new THREE.Matrix4()
+ for(let i=0;i<batch.count;i+=12){
+  const group=new THREE.InstancedMesh(batch.geometry,batch.material,Math.min(12,batch.count-i))
+  for(let j=0;j<group.count;j++){
+   batch.getMatrixAt(i+j,matrix);group.setMatrixAt(j,matrix)
+  }
+  group.computeBoundingSphere()
+  stageWorld.add(group)
+ }
+}
 function strip(offset,width,y,mat,from=-12,to=course.length+13){
  const steps=Math.max(50,Math.ceil((to-from)/(course.rally?2.4:1.5))),vs=[],uv=[],ix=[];
  for(let j=0;j<=steps;j++){let p=from+(to-from)*j/steps;for(let s of [-1,1]){let v=trackPos(p,offset+s*width/2);vs.push(v.x,y,v.z);uv.push(p*.15,s===-1?0:1)}if(j<steps){let a=j*2;ix.push(a,a+1,a+2,a+1,a+3,a+2)}}
- const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vs,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(ix);geo.computeVertexNormals();const m=new THREE.Mesh(geo,mat);m.receiveShadow=true;stageWorld.add(m);return m
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vs,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(ix);geo.computeVertexNormals();const m=new THREE.Mesh(geo,mat);m.receiveShadow=true;stageWorld.add(m);registerTrack(m,72);return m
 }
 function disposeTree(root){root.traverse(o=>{if(o.isMesh&&o.userData.world){o.geometry.dispose();if(o.material&&!Array.isArray(o.material))o.material.dispose()}});root.removeFromParent()}
 function buildWorld(){
+ runs.length=0
  disposeTree(stageWorld);stageWorld=new THREE.Group();scene.add(stageWorld);
  trackWidth=Math.max(6,count*laneSpace()+1);scene.background=new THREE.Color(weather.sky);scene.fog=new THREE.Fog(weather.sky,39,course.rally?82:200);sun.intensity=weather.id==='night'?1.15:weather.id==='rain'?1.3:2.6;hemi.intensity=weather.id==='night'?1.0:1.45;fill.intensity=weather.id==='night'?1.55:.7;
- const ground=meshMat(weather.ground,.96);ground.map=turfTex;const plane=new THREE.Mesh(new THREE.PlaneGeometry(800,800),ground);plane.rotation.x=-Math.PI/2;plane.position.y=-.035;plane.receiveShadow=true;stageWorld.add(plane);
+ const ground=meshMat(weather.ground,.96);ground.map=turfTex;const plane=new THREE.Mesh(new THREE.PlaneGeometry(800,800),ground);plane.rotation.x=-Math.PI/2;plane.position.y=-.035;plane.receiveShadow=true;plane.renderOrder=5;stageWorld.add(plane);
  const trackMat=meshMat(weather.id==='rain'?0x887260:0xe6bd86,.97);const sand=document.createElement('canvas');sand.width=sand.height=128;const sx=sand.getContext('2d');sx.fillStyle='#a89c8e';sx.fillRect(0,0,128,128);const sr=rng(314);for(let q=0;q<8500;q++){let k=100+sr()*100;sx.fillStyle='rgba('+k+','+k+','+k+',.26)';sx.fillRect(sr()*128,sr()*128,1,1)}const sandTex=new THREE.CanvasTexture(sand);sandTex.wrapS=sandTex.wrapT=THREE.RepeatWrapping;sandTex.repeat.set(shared?18:5,7);sandTex.colorSpace=THREE.SRGBColorSpace;trackMat.map=sandTex;trackMat.side=THREE.DoubleSide;const laneMat=meshMat(0x9b906d);laneMat.side=THREE.DoubleSide;const borderMat=meshMat(0xb1b78c);borderMat.side=THREE.DoubleSide;
  const from=course.shape==='oval'?0:-14,to=course.shape==='oval'?course.length/(course.laps||1):course.length+16;
  strip(0,trackWidth,.018,trackMat,from,to);strip(-trackWidth/2,.18,.026,borderMat,from,to);strip(trackWidth/2,.18,.026,borderMat,from,to);
@@ -148,8 +184,9 @@ function buildWorld(){
   for(let j=0;j<=Math.ceil((to-from)/2);j++){let p=from+(to-from)*j/Math.ceil((to-from)/2);const v=trackPos(p,offset);v.y=.60;pts.push(v)}
   let rail=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),Math.max(30,pts.length*(lite?1:2)),.055,lite||software?3:6,false),railM);stageWorld.add(rail);
   // Front rail kept low so racers and labels remain visible.
-  if(side===1)rail.scale.y=.75;
-  const posts=new THREE.InstancedMesh(new THREE.BoxGeometry(.09,.75,.09),postM,Math.floor((to-from)/4)+1),matrix=new THREE.Matrix4();for(let j=0;j<posts.count;j++){let p=from+j*4, v=trackPos(p,offset);matrix.makeTranslation(v.x,.35,v.z);posts.setMatrixAt(j,matrix)}stageWorld.add(posts);
+  if(side===1)rail.geometry.scale(1,.75,1);
+  registerTrack(rail,24*6*rail.geometry.parameters.radialSegments);
+  const posts=new THREE.InstancedMesh(new THREE.BoxGeometry(.09,.75,.09),postM,Math.floor((to-from)/4)+1),matrix=new THREE.Matrix4();for(let j=0;j<posts.count;j++){let p=from+j*4, v=trackPos(p,offset);matrix.makeTranslation(v.x,.35,v.z);posts.setMatrixAt(j,matrix)}addPosts(posts);
  }
  const lineMats=[meshMat(0xe9e9db),meshMat(0x26343b)],lineDepth=.7;for(let i=0;i<Math.ceil(trackWidth/.45);i++){for(let j=0;j<2;j++){let a=(i+.5)*trackWidth/Math.ceil(trackWidth/.45)-trackWidth/2, f=pathInfo(course.length+(j-.5)*lineDepth/2),v=f.pos.clone().addScaledVector(f.normal,a);const b=addBox(stageWorld,lineDepth/2,.027,trackWidth/Math.ceil(trackWidth/.45),lineMats[(i+j)%2],v.x,.047,v.z);b.rotation.y=-Math.atan2(f.dir.z,f.dir.x)}}
  // Starting and finishing architecture.
@@ -600,7 +637,7 @@ function frame(now){
  // Never block JS on the previous command buffer. Skip submitting
  // redundant draws while software rasterization is still working.
  if(fence){
-  if(now-lastRender<32&&gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED)return
+  if(now-lastRender<48&&gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED)return
   gl.deleteSync(fence);fence=null
  }
  const elapsedFrame=now-lastRender;
@@ -656,7 +693,9 @@ function frame(now){
  }else if(!paused){finals.reset(racers);renderRacers(rs,time,dt,state==='running'||state==='replay');setCamera(rs,dt,shared&&state==='running'&&Math.abs(Math.max(...rs.map(r=>r.x))-follow)>(course.sprint?55:24));updateEffects(dt);rainfall(dt)}
  
  if(now-lastUI>120){lastUI=now;updateUI(rs,state==='ready'||state==='countdown'?0:time)}
- renderer.render(scene,course.rally&&(state==='ready'||state==='running')?broadcast:camera)
+ const activeCamera=course.rally&&(state==='ready'||state==='running')?broadcast:camera
+ trimTrack(activeCamera)
+ renderer.render(scene,activeCamera)
  if(software){fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush()}
 }
 if(import.meta.env.DEV)window.__derby={get state(){return state},get roster(){return roster},get race(){return race},get models(){return modelCache},get renderer(){return renderer},get stats(){return renderer.info.render},async all(){return Promise.all(characters.map(load))},fast(){if(!race)return;state='running';while(!race.done)race.step(1/60);showResults()}};
