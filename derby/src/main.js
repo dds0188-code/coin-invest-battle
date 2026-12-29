@@ -4,7 +4,7 @@ import './style.css';
 import {dress,act} from './signatures.js';
 import {rig,stunt} from './stunts.js';
 import {oval,station,doubleLoop} from './oval.js';
-import {field,stadium,grand,rally,sprint,STEP} from './shared.js';
+import {field,stadium,grand,rally,sprint,encore,STEP} from './shared.js';
 let revealed=[],shared=true,round,offset=0,busy=false,timer,requesting=0;
 const serverTime=()=>performance.now()+offset;
 const pace=()=>shared?(round?.pace||1):1;
@@ -270,7 +270,7 @@ async function prepare(newRoster=true){
   for(const task of modelCache.values())task.then(base=>base.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}})).catch(()=>{})
   modelCache.clear();thumbnails.clear();stageWorld.userData.course=null
  }
- if(shared){count=8;course=round.track===4?sprint:round.track===3?rally:round.track===2?grand:stadium;weather=weathers[0];roster=field(round.draw,round.pool??12)}
+ if(shared){count=8;course=round.track===5?encore:round.track===4?sprint:round.track===3?rally:round.track===2?grand:stadium;weather=weathers[0];roster=field(round.draw,round.pool??12)}
  else{
  count=Number($('count').value);course=courses.find(c=>c.id===$('course').value)||courses[0];seed=freshSeed();weather=$('weather').value==='random'?weathers[Math.floor(rng(seed^47)()*weathers.length)]:weathers.find(w=>w.id===$('weather').value);
  if(newRoster||roster.length!==count)roster=chooseRoster(count,seed);
@@ -292,7 +292,7 @@ const neckShape=new THREE.CylinderGeometry(1,1,1,12).rotateZ(Math.PI/2);
 const neckPaint={horse:meshMat(0xb47243),ostrich:meshMat(0xe0b790),duck:meshMat(0xffce41)};
 const toLane=new THREE.Matrix4(),partPose=new THREE.Matrix4();
 const forward=new THREE.Vector3(1,0,0),forwardScale=new THREE.Vector3(1,1,1);
-const flightLift={manta:3.3,bao:2.5,frog:2.8,panda:1.1,horse:2.75,snail:2.1,roo:3.1,ostrich:2.25,penguin:.48,robot:.62,octo:2.7,cactus:.76,shark:.32,ramen:1.08,duck:2.84,wizard:3.18,glider:2.92,puff:2.56,vacuum:1.87,crab:.74}
+const flightLift={office:.87,cooker:3.6,laundry:.61,delivery:3.3,manta:3.3,bao:2.5,frog:2.8,panda:1.1,horse:2.75,snail:2.1,roo:3.1,ostrich:2.25,penguin:.48,robot:.62,octo:2.7,cactus:.76,shark:.32,ramen:1.08,duck:2.84,wizard:3.18,glider:2.92,puff:2.56,vacuum:1.87,crab:.74}
 const shadowGeo=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2)
 const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=64
 const ctx=shadowCanvas.getContext('2d'),fade=ctx.createRadialGradient(32,32,0,32,32,32)
@@ -698,7 +698,7 @@ async function sync(action='watch',data={}){
  if(!shared||document.hidden)return;
  clearTimeout(timer);const serial=++requesting,at=performance.now();
  try{
-  const d=await Promise.race([parent.trackRequest(action,{...data,broadcast:4}),new Promise((_,reject)=>{
+  const d=await Promise.race([parent.trackRequest(action,{...data,broadcast:5}),new Promise((_,reject)=>{
    timer=setTimeout(()=>reject(Error('응답 지연')),8500)
   })]);
   if(serial!==requesting||!shared)return;

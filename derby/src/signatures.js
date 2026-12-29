@@ -7,6 +7,7 @@ function piece(r,g,c){
  const o=new T.Mesh(g,cloth.get(c));r.g.add(o);o.visible=false;return o
 }
 const kits={
+ office:[box,ice,3],cooker:[orb,ivory,4],laundry:[box,coral,3],delivery:[spike,gold,4],
  manta:[orb,ice,4],bao:[orb,ivory,4],frog:[spike,0x9cee54,4],panda:[box,coral,4],
  horse:[box,ivory,5],snail:[hoop,0xff823d,4],roo:[orb,coral,5],ostrich:[spike,ivory,6],
  penguin:[spike,ice,6],robot:[box,gold,4],octo:[box,0xf09af7,4],cactus:[orb,0xff5989,6],
@@ -80,6 +81,63 @@ export function act(r,s,t){
   if(id==='robot')r.model.scale.y=1+.15*Math.abs(b)*(r.power??1)
   if(id==='ramen')r.special.position.y=1.75+.55*Math.abs(b)
  }
+ // Rewindable choreography driven by the same envelope as acceleration.
+ const show=Math.max(surge*(level===1?.47:level===2?.82:1),.38*morph)
+ const beat=Math.sin(a*1.5), sideBeat=Math.cos(a), unfold=Math.max(morph,surge*(level>=2?1:.25))
+ if(id==='office'||id==='cooker'||id==='delivery'||id==='laundry'){
+  const mount=id==='office'?1.16:id==='delivery'?1.28:id==='cooker'?1.4:1.15
+  r.special.visible=unfold>.005
+  r.special.scale.setScalar(Math.max(.001,unfold))
+  r.special.position.y=(1-unfold)*mount
+  if(id==='delivery')r.model.rotation.z+=.31*surge*(u?.36:1)
+  if(id==='office')r.model.rotation.y+=.25*surge*b
+ }
+ for(const {o} of r.joints){
+  const n=o.name
+  if(id==='office'){
+   if(n==='joint_swivel')o.rotation.y=(.13+.74*show)*b
+   if(n==='joint_tie'){o.rotation.z=.33*beat;o.scale.x=1+show}
+  }else if(id==='cooker'){
+   if(n==='joint_valve')o.rotation.z=.04*(1+beat)+.92*unfold
+   if(n.startsWith('joint_starch'))o.scale.x=.82+.48*surge+.18*b
+   if(n.startsWith('joint_boot'))o.rotation.z=(n.endsWith('-1')?-1:1)*beat*.6
+  }else if(id==='laundry'){
+   const sign=n.includes('-1')?-1:1
+   if(n.startsWith('joint_rack'))o.rotation.x=sign*(.18+.92*unfold+.14*b)
+   if(n.startsWith('joint_sock'))o.rotation.z=-.26+.47*Math.sin(a+n.charCodeAt(n.length-1))
+   if(n.startsWith('joint_pin')){
+    const step=a*1.8+Number(n.at(-1))*1.42+sign*1.57
+    o.rotation.z=.48*Math.sin(step);o.scale.y=1-.16*Math.max(0,Math.cos(step))
+   }
+  }else if(id==='delivery'){
+   if(n==='joint_hen')o.rotation.z=.12*b-.31*surge
+   if(n.startsWith('joint_drum'))o.rotation.x=(n.endsWith('-1')?-1:1)*(.25+.63*beat)
+  }else if(show>.002){
+   const side=n.endsWith('-1')?-1:1
+   switch(id){
+    case 'horse':if(n.startsWith('joint_knee_front'))o.rotation.z+=show*(.47+.3*b);break
+    case 'snail':if(n==='joint_head')o.rotation.x+=show*sideBeat*.51;break
+    case 'roo':if(n.startsWith('joint_arm'))o.rotation.z+=show*(1+side*.68*beat);break
+    case 'ostrich':if(n.startsWith('joint_wing')){o.scale.z*=1+.6*show;o.rotation.z+=show*b};break
+    case 'penguin':if(n.startsWith('joint_arm'))o.rotation.x+=side*show*(1.12+.32*b);break
+    case 'robot':if(n.startsWith('joint_arm'))o.rotation.z+=show*(1.2+side*beat);break
+    case 'octo':if(n.startsWith('joint_leg'))o.rotation.z+=show*.77*Math.sin(a+Number(n.at(-1))*Math.PI/4);break
+    case 'cactus':if(n.startsWith('joint_arm'))o.rotation.x+=side*show*(.9+.75*b);break
+    case 'shark':if(n==='joint_tail')o.rotation.y+=show*.82*beat;break
+    case 'ramen':if(n==='joint_head'){o.scale.y*=1+show*.35*(1+beat);o.rotation.x+=.26*show*b};break
+    case 'duck':if(n==='joint_fan')o.scale.y*=1+show*.8;break
+    case 'wizard':if(n==='joint_carpet'){o.rotation.z+=.31*show*b;o.scale.z*=1+.53*show};break
+    case 'crab':if(n.startsWith('joint_boom'))o.rotation.y+=side*show*(.45+.35*b);break
+    case 'puff':if(n==='joint_balloons')o.scale.y*=1+.44*show*Math.abs(beat);break
+    case 'glider':if(n.startsWith('joint_flap'))o.scale.z*=1+.56*show;break
+    case 'vacuum':if(n==='joint_brush')o.scale.z*=1+show*(.69+.24*beat);break
+    case 'manta':if(n.startsWith('joint_lamp'))o.rotation.x+=side*.83*show*sideBeat;break
+    case 'bao':if(n==='joint_dragon')o.rotation.y+=show*.67*beat;break
+    case 'frog':if(n.startsWith('joint_paddle'))o.rotation.x+=side*show*(.67+.47*b);break
+    case 'panda':if(n.startsWith('joint_pipe'))o.rotation.z+=side*.47*show*b;break
+   }
+  }
+ }
  const n=r.trim.length
  for(let i=0;i<n;i++){
   const o=r.trim[i];o.visible=level>=2&&(u||i%2===0)
@@ -89,6 +147,10 @@ export function act(r,s,t){
    o.position.set(x,y,z);o.scale.set(w*L,d*L,l*L);o.rotation.set(rx,ry,rz)
   }
   switch(id){
+   case 'office':set(-1-2*f,1.4+.66*Math.sin(a+h),.55*Math.cos(h),.38,.026,.26,a+h,h);break
+   case 'cooker':set(-1.35-f,1.9+Math.sin(f*Math.PI)-f*1.24,.57*Math.cos(h),.19,.31,.19,a+h);break
+   case 'laundry':set(-1.5-f,.9+.92*Math.cos(a+h),.52*Math.sin(h),.12,.33,.12,a);break
+   case 'delivery':set(-1.49-f*1.4,1.35+.67*Math.sin(a+h),.76*Math.sin(h),.19,.59,.13,1.1+b);break
    case 'manta':set(-.95-f*2,1+.42*Math.sin(a+h),(i%2?1:-1)*(.42+f),.21,.34,.21);break
    case 'bao':set(-.74-f*1.3,1.65+f*1.2,.41*Math.sin(h),.45,.33,.45,a+h);break
    case 'frog':set(-.6-f*1.9,.17+.64*Math.sin(f*Math.PI),.44*Math.cos(h),.22,.54,.25,1.1);break

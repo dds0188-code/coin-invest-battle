@@ -196,7 +196,96 @@ function panda(p,s){
  eyes(face,.415,.25,.32,.082);oval(face,W,.46,.07,0,.19,.14,.22);oval(face,D,.61,.13,0,.088,.054,.1)
  put(face,0x22436b,new T.CylinderGeometry(.36,.29,.19,14),.05,.62,0);oval(face,Y,.29,.55,0,.28,.041,.22)
 }
-for(const [id,build] of Object.entries({crab,puff,glider,vacuum,manta,bao,frog,panda})){
+// Moving assemblies are merged per pivot. No per-frame geometry generation.
+function wheels(p,r,span){
+ for(const k of [-1,1]){
+  const axle=part(p,'joint_wheel'+k,span*k,r,0)
+  for(const z of [-.45,.45]){
+   disk(axle,D,0,0,z,r,.24);disk(axle,M,0,0,z*1.27,r*.65,.054)
+   box(axle,Y,0,0,z*1.35,r,.075,.04)
+  }
+ }
+}
+function office(p,s){
+ wheels(p,.19,.51)
+ box(p,M,0,.34,0,1.34,.13,.96);box(p,D,0,.53,0,.19,.49,.19)
+ const seat=part(p,'joint_swivel',0,.78,0)
+ box(seat,0x26487a,0,0,0,1.1,.23,1)
+ box(seat,0x24416b,-.52,.62,0,.19,1.4,1,.14)
+ for(const z of [-.36,.36]){
+  rod(seat,D,.115,[0,.26,z],[.61,.26,z],[.74,-.13,z]);oval(seat,D,.84,-.17,z,.23,.11,.14)
+  rod(seat,W,.1,[0,.87,z],[.3,.6,z*1.48],[.68,.68,z]);oval(seat,0xffb58a,.68,.68,z,.14,.12,.12)
+ }
+ oval(seat,W,.04,.62,0,.38,.52,.43);box(seat,R,.41,.68,0,.06,.55,.15)
+ oval(seat,0xffbb8a,.1,1.34,0,.46,.45,.47)
+ oval(seat,D,.01,1.6,0,.51,.32,.49);eyes(seat,.49,1.31,.25,.105)
+ box(seat,D,.55,1.3,0,.06,.085,.6);box(seat,W,.54,1.14,0,.05,.082,.24)
+ const tie=part(seat,'joint_tie',-.27,1,0);box(tie,R,-.67,0,0,1.4,.08,.21)
+ box(s,0xb7592b,0,1.18,0,2.33,.13,1.3)
+ box(s,D,.85,1.51,0,.09,.59,.75,-.21);box(s,B,.79,1.51,0,.04,.47,.63,-.21)
+ for(const k of [-1,1]){
+  box(s,R,-1,.82,k*.54,.18,1.25,.13)
+  box(s,R,.24,.56,k*.66,1.87,.28,.25,.1)
+  disk(s,D,-.7,.41,k*.7,.4,.3);disk(s,Y,-.7,.41,k*.86,.24,.04)
+ }
+ box(s,R,-1.05,1.43,0,.54,.11,1.92,-.24)
+}
+function cooker(p,s){
+ oval(p,0xb63338,0,.85,0,.92,.83,.85)
+ put(p,R,new T.CylinderGeometry(.93,.86,.65,24),0,1,0)
+ put(p,D,new T.CylinderGeometry(.965,.93,.16,24),0,1.36,0)
+ for(const z of [-1,1]){
+  box(p,D,0,1,z*.86,.65,.52,.14);box(p,B,0,1.08,z*.94,.43,.15,.035)
+  const foot=part(p,'joint_boot'+z,0,.39,z*.44)
+  oval(foot,D,.08,-.19,0,.44,.2,.25)
+ }
+ eyes(p,.85,1,.34,.15);oval(p,D,.91,.72,0,.06,.12,.2)
+ const lid=part(p,'joint_valve',-.84,1.41,0)
+ oval(lid,W,.84,.02,0,.96,.21,.92);box(lid,D,.85,.26,0,.83,.19,.21);oval(lid,Y,.39,.25,0,.14,.23,.15)
+ for(let i=0;i<14;i++)oval(s,i%3?W:0xffdfa0,.44*Math.cos(i*2),1.51+i*.052,.47*Math.sin(i*2),.25,.16,.24,i)
+ for(const z of [-1,1]){
+  const jet=part(s,'joint_starch'+z,-.46,.87,z*.75)
+  box(jet,M,-.31,0,0,.82,.49,.46);oval(jet,Y,-.83,0,0,.44,.22,.2)
+  oval(jet,R,-1.13,0,0,.51,.12,.12)
+ }
+}
+function laundry(p,s){
+ box(p,B,0,1.17,0,2.31,.15,1.05);box(p,W,1,1.38,0,.41,.49,1)
+ eyes(p,1.2,1.45,.3,.12)
+ for(const z of [-1,1]){
+  const rail=part(p,'joint_rack'+z,0,1.27,z*.47)
+  rod(rail,M,.055,[-1,0,0],[-1,1,0],[0,1.07,0],[1,1,0],[1,0,0])
+  for(let j=-1;j<2;j++){
+   const sock=part(rail,'joint_sock'+z+'_'+j,j*.58,1,0)
+   const c=[P,W,Y][j+1];box(sock,c,0,-.31,0,.31,.61,.09);box(sock,c,-.11,-.57,0,.47,.18,.13);box(sock,D,0,0,0,.1,.18,.12)
+  }
+  for(let i=0;i<5;i++){
+   const leg=part(i%2?s:p,'joint_pin'+z+'_'+i,(i-2)*.47,1.15,z*.4)
+   rod(leg,i%2?Y:M,.063,[0,0,0],[-.19,-.47,z*.26],[.02,-1,z*.33])
+   oval(leg,0x173963,.09,-1.01,z*.33,.22,.14,.145)
+  }
+ }
+}
+function delivery(p,s){
+ for(const k of [-1,1]){
+  const wheel=part(p,'joint_wheel'+k,k*.81,.39,0)
+  disk(wheel,D,0,0,0,.39,.27);disk(wheel,W,0,0,0,.26,.29);box(wheel,R,0,0,0,.13,.44,.32)
+ }
+ box(p,R,0,.68,0,1.85,.35,.62);box(p,Y,.74,.96,0,.35,.86,.68,.27);oval(p,W,.98,1.29,0,.23,.2,.24)
+ box(p,R,-.91,1.21,0,.88,.81,.91);box(p,W,-.91,1.54,0,.96,.16,.96)
+ const hen=part(p,'joint_hen',0,.86,0)
+ oval(hen,W,0,.44,0,.53,.59,.45);oval(hen,W,.19,1,0,.5,.48,.49)
+ for(let i=0;i<3;i++)oval(hen,R,-.11+i*.22,1.42,0,.15,.22,.12)
+ eyes(hen,.57,1.05,.25);oval(hen,Y,.73,.89,0,.27,.1,.19)
+ for(const z of [-1,1]){
+  oval(hen,Y,0,.04,z*.42,.27,.1,.14)
+  oval(hen,W,.32,.45,z*.4,.39,.15,.14,.07)
+  const wing=part(s,'joint_drum'+z,-.54,1.28,z*.42)
+  for(let i=0;i<5;i++)oval(wing,i%2?0xf68a1c:Y,-i*.19,.11*i,z*(1-i*.094),.29,.15,1-i*.09)
+  oval(wing,W,-.44,.39,z*1.65,.16,.12,.31)
+ }
+}
+for(const [id,build] of Object.entries({crab,puff,glider,vacuum,manta,bao,frog,panda,office,cooker,laundry,delivery})){
  const root=part(null,id),special=part(root,'Special')
  build(root,special)
  root.traverse(g=>{

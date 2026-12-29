@@ -1594,7 +1594,7 @@ export class GameRoom {
    this.paddock.delete(key);await this.derbyStep(room,now);return json({ok:true});
   }
   if(action!=="watch"&&action!=="ticket")return fail("요청 확인");
-  if(body.broadcast!==4&&(!room.derby||room.derby.track===4||room.derby.done&&now>=room.derby.done+18000))return fail("경기 중계가 업데이트됐습니다. 거래소 화면을 새로고침해 주세요.",409);
+  if(body.broadcast!==5&&(!room.derby||room.derby.track===5||room.derby.done&&now>=room.derby.done+18000))return fail("경기 중계가 업데이트됐습니다. 거래소 화면을 새로고침해 주세요.",409);
   // A fresh isolate has no in-memory leases. A returning viewer must
   // reclaim its persisted race before the empty-room cancellation check.
   if(action==="watch"&&!this.paddock.size)this.paddock.set(key,{id:uid,until:now+18000});
@@ -1608,11 +1608,11 @@ export class GameRoom {
    if(r){
     // @ts-ignore Same public roster used by the race client.
     const {field}=await import("../derby/src/shared.js");
-    const signature=(n:number,size=20)=>field(n,size).map((v:{id:string})=>v.id).sort().join("/");
+    const signature=(n:number,size=24)=>field(n,size).map((v:{id:string})=>v.id).sort().join("/");
     const previous=signature(r.draw,r.pool??12);
     while(signature(draw)===previous)draw=crypto.getRandomValues(new Uint32Array(1))[0];
    }
-   r=room.derby={id:crypto.randomUUID(),draw,seed,track:4,pool:20,legs:Array.from(crypto.getRandomValues(new Uint32Array(48))),odds:raceOdds,pace:3.6,start:now+20000,bets:[]};
+   r=room.derby={id:crypto.randomUUID(),draw,seed,track:5,pool:24,legs:Array.from(crypto.getRandomValues(new Uint32Array(48))),odds:raceOdds,pace:3.6,start:now+20000,bets:[]};
    await this.persist(room);
   }
   if(!r)return fail("경기 대기 중",409);

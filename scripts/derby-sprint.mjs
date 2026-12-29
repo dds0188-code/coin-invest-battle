@@ -1,9 +1,9 @@
 // Matched public seeds, no browser wall clock, no account/ticket inputs.
 import assert from 'node:assert/strict'
-import {field,official,rally,sprint,STEP} from '../derby/src/shared.js'
+import {field,official,rally,sprint,encore,STEP} from '../derby/src/shared.js'
 import {createRace,sampleFrame} from '../derby/src/race.js'
 const N=240
-for(const [version,course,pool] of [[3,rally,16],[4,sprint,20]]){
+for(const [version,course,pool] of [[4,sprint,20],[5,encore,24]]){
  const leaders=[0,0,0],wins={},appear={}
  let rear=0,retake=0,swaps=0,total=0,peak=0,close=0,kicks=0
  for(let j=0;j<N;j++){

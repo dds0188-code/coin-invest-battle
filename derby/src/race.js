@@ -1,7 +1,7 @@
 import {characters,finishers} from './data.js';
 export function rng(seed){let a=seed>>>0;return ()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296}}
 export function chooseRoster(count,seed,size=characters.length){const rand=rng(seed);const pool=characters.slice(0,size);for(let i=pool.length-1;i>0;i--){let j=Math.floor(rand()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}return pool.slice(0,count)}
-const morphNames={manta:'심해 야시장 개장',bao:'찜통 뚜껑 이륙',frog:'연꽃 수중익 전개',panda:'급행 굴뚝 증설',crab:'무한 견인 레일',puff:'초대형 풍선 편대',glider:'접이식 장거리 여객기',vacuum:'진공터널 개통',horse:'목요일 무한 연장근무',ostrich:'기린 면접 합격',duck:'잠망경 선장',shark:'잔디 잠수 영법',roo:'초장거리 특송',robot:'토스트 위성 발사',ramen:'면발 새총 발사',wizard:'양탄자 증축',cactus:'가시 풍차 대회전',octo:'트랙 당겨 출근',penguin:'얼음 파도 서핑',snail:'터보 패각 폭주'};
+const morphNames={office:'책상 스포일러 전개',cooker:'밥솥 압력 해방',laundry:'접이식 다리 가동',delivery:'튀김옷 날개 성장',manta:'심해 야시장 개장',bao:'찜통 뚜껑 이륙',frog:'연꽃 수중익 전개',panda:'급행 굴뚝 증설',crab:'무한 견인 레일',puff:'초대형 풍선 편대',glider:'접이식 장거리 여객기',vacuum:'진공터널 개통',horse:'목요일 무한 연장근무',ostrich:'기린 면접 합격',duck:'잠망경 선장',shark:'잔디 잠수 영법',roo:'초장거리 특송',robot:'토스트 위성 발사',ramen:'면발 새총 발사',wizard:'양탄자 증축',cactus:'가시 풍차 대회전',octo:'트랙 당겨 출근',penguin:'얼음 파도 서핑',snail:'터보 패각 폭주'};
 // Recorded simulation time drives the same propulsion and flight in replay.
 export function envelope(s,t){
  if(!s.skill||!s.duration)return 0
@@ -47,7 +47,8 @@ export function createRace(roster,course,seed,weather='sun',record=true,legs=nul
    }
    if(rally&&!r.ultimate&&!r.skill&&progress>.39&&progress<.958&&t>=r.ultCheck&&remain>0){
     r.ultCheck=t+4+rand()*2
-    const chance=rank===0?0:rank<3?.024:rank<5?.064:.119
+    const chase=course.encore&&progress>.5&&rank>=4&&behind>12
+    const chance=chase?.18:rank===0?0:rank<3?.024:rank<5?.064:.119
     if(rand()<chance){
      push(r,'ultimate')
      r.next=r.until+5
@@ -74,9 +75,10 @@ export function createRace(roster,course,seed,weather='sun',record=true,legs=nul
     // It can overlap recovery, but never stack a second full ultimate.
     if((steps-1)%108===0&&progress>.67&&remain>0&&t>=(r.restUntil||0)){
      const pursuit=Math.min(1,behind/26)
-     if(rand()<.14+.19*pursuit){
+     const breakaway=course.encore&&rank>=4&&behind>20&&progress<.88
+     if(rand()<.14+.19*pursuit+(breakaway?.08:0)){
       r.kickAt=t;r.restUntil=t+10
-      r.kickStrength=.38+.54*rand()+.35*pursuit
+      r.kickStrength=.38+.54*rand()+.35*pursuit+(breakaway?.45:0)
       events.push({t,i:r.i,type:'kick',name:'막판 질주 · '+finishers[r.c.id]})
      }
     }

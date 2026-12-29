@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import {GameRoom} from '../src/index.ts';
-import {official,field,stadium,grand,rally,sprint,STEP} from '../derby/src/shared.js';
+import {official,field,stadium,grand,rally,sprint,encore,STEP} from '../derby/src/shared.js';
 import {createRace,sampleFrame} from '../derby/src/race.js';
 let now=1800000000000;Date.now=()=>now;
 const rows=new Map(),storage={async get(k){return structuredClone(rows.get(k))},async put(k,v){rows.set(k,structuredClone(v))},async setAlarm(t){this.at=t},async getAlarm(){return this.at}};
 let game=new GameRoom({storage},{});
 const call=(id,path,data={})=>game.fetch(new Request('https://do/'+path,{method:'POST',body:JSON.stringify({...data,identity:{userId:id,username:id,admin:id==='owner'}})}));
-const tab=crypto.randomUUID(),req=(id,action='watch',data={})=>call(id,'derby',{tab,action,broadcast:4,pool:20,...data});
+const tab=crypto.randomUUID(),req=(id,action='watch',data={})=>call(id,'derby',{tab,action,broadcast:5,pool:24,...data});
 const watch=async id=>(await req(id)).json();
 await call('a','create',{code:'ABCDEF',settings:{duration:1800}});
 assert.equal((await req('a')).status,403);rows.clear();
@@ -16,8 +16,8 @@ assert.ok((await req('owner','studio')).ok);
 const room=()=>rows.get('room'),cash=id=>room().players[id].cash;
 assert.ok(!room().derby);
 let r=await watch('a');assert.ok(!('seed'in r));
-assert.equal(r.start-now,20000);assert.equal(r.pace,3.6);assert.equal(r.track,4);
-assert.equal(r.pool,20);
+assert.equal(r.start-now,20000);assert.equal(r.pace,3.6);assert.equal(r.track,5);
+assert.equal(r.pool,24);
 assert.equal((await req('a','ticket',{round:r.id,kind:'win',a:1,b:null,stake:1000,pool:12})).status,409);
 const initial=cash('a'),bet=(id,a,b=null,kind='win',stake=1000)=>req(id,'ticket',{round:r.id,a,b,kind,stake});
 for(const stake of [0,100.1,initial+1,null])assert.ok(!(await bet('a',0,null,'win',stake)).ok);
@@ -32,9 +32,9 @@ await req('a','exit',{tab:secondTab});await req('owner','exit');
 assert.equal((await watch('a')).viewers.length,3);
 assert.equal(rally.laps,2)
 assert.equal(rally.length/rally.laps,doubleLoop.lap)
-const result=official(r.draw,room().derby.seed,room().derby.legs,20,r.track),[a,b]=result.order;
+const result=official(r.draw,room().derby.seed,room().derby.legs,24,r.track),[a,b]=result.order;
 assert.equal(result.order.length,8);
-const sim=createRace(field(r.draw,r.pool),sprint,room().derby.seed,'sun',true,room().derby.legs);
+const sim=createRace(field(r.draw,r.pool),encore,room().derby.seed,'sun',true,room().derby.legs);
 while(!sim.done)sim.step(STEP);
 assert.deepEqual(sim.finishes.map(x=>x.i),result.order);
 assert.ok((await Promise.all([bet('a',a),bet('a',a)])).every(x=>x.ok));
@@ -56,7 +56,7 @@ assert.equal(cash('a'),initial+7000);assert.equal(cash('b'),initial+26000);asser
 assert.equal(cash('owner'),initial);assert.equal(cash('d'),initial+319000);
 now+=60000;await game.alarm();assert.equal(room().derby.id,r.id);assert.equal(cash('a'),initial+7000);
 assert.equal((await watch('a')).log.length,2);
-const lineup=n=>field(n,20).map(x=>x.id).sort();
+const lineup=n=>field(n,24).map(x=>x.id).sort();
 assert.equal(new Set(lineup(r.draw)).size,8);
 assert.notDeepEqual(lineup(r.draw),lineup(room().derby.draw));
 assert.notEqual(room().derby.id,r.id);
@@ -93,7 +93,7 @@ for(const {i,t} of demo.finishes){
 const picked=new Set(),groups=new Set(),rookies=['crab','glider','vacuum','puff'];
 const actions=new Map(),counts={};
 for(let i=0;i<256;i++){
- const runners=field(i,20),ids=runners.map(c=>c.id);
+ const runners=field(i,24),ids=runners.map(c=>c.id);
  assert.equal(new Set(ids).size,8);assert.equal(ids.length,8);
  assert.ok(field(i,12).every(c=>!rookies.includes(c.id)));
  groups.add([...ids].sort().join());
@@ -101,14 +101,14 @@ for(let i=0;i<256;i++){
  const keys=Array.from({length:34},(_,j)=>(i*6151+j*331)>>>0);
  const race=createRace(runners,stadium,873+i,'sun',false,keys);
  while(!race.done)race.step(STEP);
- assert.deepEqual(race.finishes.map(f=>f.i),official(i,873+i,keys,20).order);
+ assert.deepEqual(race.finishes.map(f=>f.i),official(i,873+i,keys,24).order);
  for(const e of race.events)if(e.type!=='lead'){
   assert.ok(e.name&&!e.name.includes('undefined'));
   const id=ids[e.i];if(!actions.has(id))actions.set(id,new Set());
   actions.get(id).add(e.name)
  }
 }
-assert.equal(picked.size,20);assert.ok(groups.size>230);
+assert.equal(picked.size,24);assert.ok(groups.size>230);
 for(const id of picked)assert.ok(actions.get(id).size>=4,id);
 console.log('Seeded combinations',groups.size,counts)
 

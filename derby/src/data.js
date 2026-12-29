@@ -19,8 +19,12 @@ export const characters=[
 {id:'bao',name:'찜통탈출용',title:'만두 전용 증기룡',color:'#ffac67',normal:'찜기 예열',ultimate:'만두 구름 승천',motion:'hover',fx:'steam',boost:1.33,ult:1.9,desc:'대나무 찜통에서 솟아난 용이 뚜껑을 프로펠러처럼 돌린다.'},
 {id:'frog',name:'개굴수상택시',title:'연잎 파도잡이',color:'#8dee91',normal:'물갈퀴 차기',ultimate:'수련 로켓 도약',motion:'hop',fx:'water',boost:1.33,ult:1.9,desc:'연잎을 타고 꽃잎 날개로 물살을 가른다.'},
 {id:'panda',name:'막차레서기관사',title:'꼬리 급행열차',color:'#ff8964',normal:'차륜 점화',ultimate:'폭주하는 꼬리 급행',motion:'wheel',fx:'spark',boost:1.33,ult:1.9,desc:'레서판다 기관사가 꼬리를 흔들며 쌍굴뚝 특급을 몬다.'},
+ {id:'office',name:'김대리폴포지션',title:'회전의자 증권왕',color:'#72ccff',normal:'의자 바퀴 잠금 해제',ultimate:'데스크 포뮬러 상장',motion:'wheel',fx:'paper',boost:1.33,ult:1.9,desc:'의자째로 선회하다 책상을 경주차로 바꾼다.'},
+{id:'cooker',name:'취사완료까지삼초',title:'고압 주먹밥 발사대',color:'#ff7564',normal:'압력추 댄스',ultimate:'쌀알 쌍발 성층권',motion:'hop',fx:'steam',boost:1.33,ult:1.9,desc:'장화를 구르며 뜸 들인 밥을 추진제로 쏜다.'},
+{id:'laundry',name:'양말한짝어딨지',title:'세탁물 수색 지네',color:'#57e9cf',normal:'집게발 행진',ultimate:'열발 건조대 전개',motion:'stride',fx:'feather',boost:1.33,ult:1.9,desc:'건조대를 양옆으로 접고 여분의 다리까지 꺼낸다.'},
+{id:'delivery',name:'닭이먼저배달',title:'양념 항공사',color:'#ffc554',normal:'배달통 들썩',ultimate:'후라이드 복엽기',motion:'wheel',fx:'jet',boost:1.33,ult:1.9,desc:'주문을 받은 닭이 오토바이 양옆으로 왕날개를 펼친다.'},
 ];
-export const finishers={manta:'네온 잠항',bao:'고압 만두 분사',frog:'연꽃 스키',panda:'무정차 급행',horse:'퇴근 서류 살포',snail:'패각 냉각 해제',roo:'택배 낙하산',ostrich:'깃털 부채춤',penguin:'빙하 파도타기',robot:'버터 토스트 발사',octo:'문어 헬리콥터',cactus:'가시꽃 회전검',shark:'등지느러미 잠항',ramen:'공중 면 뽑기',duck:'프로펠러 수상택시',wizard:'별자리 비행',crab:'쌍집게 박수',puff:'풍선 과팽창',glider:'옆바람 서핑',vacuum:'터보 먼지포'};
+export const finishers={office:'회전의자 드리프트',cooker:'누룽지 폭발',laundry:'양말 풍차',delivery:'앞바퀴 들기',manta:'네온 잠항',bao:'고압 만두 분사',frog:'연꽃 스키',panda:'무정차 급행',horse:'퇴근 서류 살포',snail:'패각 냉각 해제',roo:'택배 낙하산',ostrich:'깃털 부채춤',penguin:'빙하 파도타기',robot:'버터 토스트 발사',octo:'문어 헬리콥터',cactus:'가시꽃 회전검',shark:'등지느러미 잠항',ramen:'공중 면 뽑기',duck:'프로펠러 수상택시',wizard:'별자리 비행',crab:'쌍집게 박수',puff:'풍선 과팽창',glider:'옆바람 서핑',vacuum:'터보 먼지포'};
 export const courses=[
 {id:'sprint',name:'직선 단거리',meters:800,length:85,shape:'straight',time:'약 25~40초'},
 {id:'classic',name:'그랑프리 중거리',meters:1600,length:128,shape:'straight',time:'약 40~60초'},
