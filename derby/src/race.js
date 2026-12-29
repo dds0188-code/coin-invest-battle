@@ -1,7 +1,7 @@
 import {characters,finishers} from './data.js';
 export function rng(seed){let a=seed>>>0;return ()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296}}
 export function chooseRoster(count,seed,size=characters.length){const rand=rng(seed);const pool=characters.slice(0,size);for(let i=pool.length-1;i>0;i--){let j=Math.floor(rand()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}return pool.slice(0,count)}
-const morphNames={crab:'무한 견인 레일',puff:'초대형 풍선 편대',glider:'접이식 장거리 여객기',vacuum:'진공터널 개통',horse:'목요일 무한 연장근무',ostrich:'기린 면접 합격',duck:'잠망경 선장',shark:'잔디 잠수 영법',roo:'초장거리 특송',robot:'토스트 위성 발사',ramen:'면발 새총 발사',wizard:'양탄자 증축',cactus:'가시 풍차 대회전',octo:'트랙 당겨 출근',penguin:'얼음 파도 서핑',snail:'터보 패각 폭주'};
+const morphNames={manta:'심해 야시장 개장',bao:'찜통 뚜껑 이륙',frog:'연꽃 수중익 전개',panda:'급행 굴뚝 증설',crab:'무한 견인 레일',puff:'초대형 풍선 편대',glider:'접이식 장거리 여객기',vacuum:'진공터널 개통',horse:'목요일 무한 연장근무',ostrich:'기린 면접 합격',duck:'잠망경 선장',shark:'잔디 잠수 영법',roo:'초장거리 특송',robot:'토스트 위성 발사',ramen:'면발 새총 발사',wizard:'양탄자 증축',cactus:'가시 풍차 대회전',octo:'트랙 당겨 출근',penguin:'얼음 파도 서핑',snail:'터보 패각 폭주'};
 // Recorded simulation time drives the same propulsion and flight in replay.
 export function envelope(s,t){
  if(!s.skill||!s.duration)return 0
@@ -62,13 +62,29 @@ export function createRace(roster,course,seed,weather='sun',record=true,legs=nul
    }
    let fatigue=progress>.82?(.97+Math.sin(r.phase+t*.43)*.1):1;
    // Independent peaks, weather grip, and drafting, not forced winners.
-   const draft=behind>1.5&&behind<8?.055:0;
+   const draft=course.sprint&&progress>.46?.11*Math.min(1,behind/6)*Math.max(0,1-behind/52):behind>1.5&&behind<8?.055:0;
    const slip=weather==='rain'&&r.c.motion==='wheel'?.94:1;
    let target=r.base*(1+pulse+draft+r.surge)*fatigue*slip;
    if(rally&&r.skill){
     const thrust=r.skill==='ultimate'?1.62:r.flourish?.55:.34
-    target*=1+thrust*envelope(r,t)
+    target*=1+thrust*envelope(r,t)*(course.sprint&&r.skill==='ultimate'&&progress<.7?.82:1)
    }else if(r.skill)target*=r.skill==='ultimate'?r.c.ult:r.c.boost;
+   if(course.sprint){
+    // Each revealed segment gives one independent chance to start a kick.
+    // It can overlap recovery, but never stack a second full ultimate.
+    if((steps-1)%108===0&&progress>.67&&remain>0&&t>=(r.restUntil||0)){
+     const pursuit=Math.min(1,behind/26)
+     if(rand()<.14+.19*pursuit){
+      r.kickAt=t;r.restUntil=t+10
+      r.kickStrength=.38+.54*rand()+.35*pursuit
+      events.push({t,i:r.i,type:'kick',name:'막판 질주 · '+finishers[r.c.id]})
+     }
+    }
+    const phase=(t-(r.kickAt??-10))/5.8
+    r.kick=phase<1?Math.sin(phase*Math.PI)**2:0
+    const burst=r.kick*(r.kickStrength||0)*(r.skill==='ultimate'?.16:1)
+    target+=burst*r.base
+   }
    target*=Math.min(1,t/.65+.09);r.v+=(target-r.v)*Math.min(1,dt*3.5);
    // x tracks the leading point. Body travel and extension are distinct.
    const old=r.x,extra=r.goal?Math.min(r.goal-r.reach,dt*2.1):0;
@@ -77,7 +93,7 @@ export function createRace(roster,course,seed,weather='sun',record=true,legs=nul
   }
   if(legs&&finishes.length)finishes.sort((a,b)=>a.t-b.t);
   if(order[0].i!==leader&&t>1&&remain>1){leader=order[0].i;events.push({t,i:leader,type:'lead',name:'선두 교체'});}
-  if(record&&t>=nextFrame){frames.push({t,rs:racers.map(r=>({x:r.x,ultimate:r.ultimate,reach:r.reach,v:r.v,skill:r.skill,duration:r.duration,flourish:r.flourish,until:r.until,finish:r.finish}))});nextFrame=t+1/30}
+  if(record&&t>=nextFrame){frames.push({t,rs:racers.map(r=>({x:r.x,kick:r.kick,ultimate:r.ultimate,reach:r.reach,v:r.v,skill:r.skill,duration:r.duration,flourish:r.flourish,until:r.until,finish:r.finish}))});nextFrame=t+1/30}
   if(finishes.length===racers.length&&t>Math.max(...finishes.map(f=>f.t))+1.65){done=true;finishes.sort((a,b)=>a.t-b.t)}
  }
  return {racers,events,frames,finishes,step,get t(){return t},get done(){return done},length};

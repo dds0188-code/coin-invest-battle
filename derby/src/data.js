@@ -15,8 +15,12 @@ export const characters=[
 {id:'puff',name:'가시풍선유랑단',title:'열기구 고슴도치',color:'#ff86bf',normal:'까치발 이륙',ultimate:'성층권 무임승차',motion:'hop',fx:'bubble',boost:1.33,ult:1.9,desc:'가시에 찔리지 않게 풍선을 밀어 올리고 공중에서 전력질주한다.'},
 {id:'glider',name:'접어타는기장',title:'종이비행기 여우',color:'#74dfea',normal:'접었다 펴기',ultimate:'색종이 곡예비행',motion:'hover',fx:'paper',boost:1.33,ult:1.9,desc:'뒷날개를 접고 스카프를 휘날리며 저공 회전을 선보인다.'},
 {id:'vacuum',name:'먼지먹는역주행',title:'거꾸로 청소기',color:'#a990ff',normal:'흡입구 조준',ultimate:'진공 회오리 발진',motion:'wheel',fx:'steam',boost:1.33,ult:1.9,desc:'바닥 솔을 돌리다 호스로 앞쪽 공기를 빨아들여 튀어 오른다.'},
+{id:'manta',name:'야시장가오리',title:'심해 등불 상인',color:'#61cfff',normal:'파도타기',ultimate:'심해등 활공',motion:'hover',fx:'bubble',boost:1.33,ult:1.9,desc:'등불을 켜고 가슴지느러미를 활짝 펼쳐 야간 배송한다.'},
+{id:'bao',name:'찜통탈출용',title:'만두 전용 증기룡',color:'#ffac67',normal:'찜기 예열',ultimate:'만두 구름 승천',motion:'hover',fx:'steam',boost:1.33,ult:1.9,desc:'대나무 찜통에서 솟아난 용이 뚜껑을 프로펠러처럼 돌린다.'},
+{id:'frog',name:'개굴수상택시',title:'연잎 파도잡이',color:'#8dee91',normal:'물갈퀴 차기',ultimate:'수련 로켓 도약',motion:'hop',fx:'water',boost:1.33,ult:1.9,desc:'연잎을 타고 꽃잎 날개로 물살을 가른다.'},
+{id:'panda',name:'막차레서기관사',title:'꼬리 급행열차',color:'#ff8964',normal:'차륜 점화',ultimate:'폭주하는 꼬리 급행',motion:'wheel',fx:'spark',boost:1.33,ult:1.9,desc:'레서판다 기관사가 꼬리를 흔들며 쌍굴뚝 특급을 몬다.'},
 ];
-export const finishers={horse:'퇴근 서류 살포',snail:'패각 냉각 해제',roo:'택배 낙하산',ostrich:'깃털 부채춤',penguin:'빙하 파도타기',robot:'버터 토스트 발사',octo:'문어 헬리콥터',cactus:'가시꽃 회전검',shark:'등지느러미 잠항',ramen:'공중 면 뽑기',duck:'프로펠러 수상택시',wizard:'별자리 비행',crab:'쌍집게 박수',puff:'풍선 과팽창',glider:'옆바람 서핑',vacuum:'터보 먼지포'};
+export const finishers={manta:'네온 잠항',bao:'고압 만두 분사',frog:'연꽃 스키',panda:'무정차 급행',horse:'퇴근 서류 살포',snail:'패각 냉각 해제',roo:'택배 낙하산',ostrich:'깃털 부채춤',penguin:'빙하 파도타기',robot:'버터 토스트 발사',octo:'문어 헬리콥터',cactus:'가시꽃 회전검',shark:'등지느러미 잠항',ramen:'공중 면 뽑기',duck:'프로펠러 수상택시',wizard:'별자리 비행',crab:'쌍집게 박수',puff:'풍선 과팽창',glider:'옆바람 서핑',vacuum:'터보 먼지포'};
 export const courses=[
 {id:'sprint',name:'직선 단거리',meters:800,length:85,shape:'straight',time:'약 25~40초'},
 {id:'classic',name:'그랑프리 중거리',meters:1600,length:128,shape:'straight',time:'약 40~60초'},

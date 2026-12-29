@@ -113,7 +113,90 @@ function vacuum(p,s){
  box(hose,M,.29,0,0,.65,.17,.17);box(hose,U,.71,0,0,.29,.28,.82);box(hose,D,.85,0,0,.06,.18,.71)
  for(let i=0;i<3;i++)put(s,[P,Y,B][i],new T.TorusGeometry(.21+i*.1,.035,6,22),1.12+i*.17,1.65,0,0,0,pi/2)
 }
-for(const [id,build] of Object.entries({crab,puff,glider,vacuum})){
+function manta(p,s){
+ const navy=0x24498b,sky=0x55eaf1
+ oval(p,navy,0,.96,0,1.04,.39,.66);oval(p,W,.15,.83,0,.88,.3,.61)
+ eyes(p,.78,1.09,.31,.15)
+ const tail=part(p,'joint_whip',-.7,1,0)
+ rod(tail,navy,.075,[0,0,0],[-.55,.07,0],[-1,.4,0],[-1.62,.28,0])
+ oval(tail,Y,-1.61,.28,0,.14,.12,.12)
+ for(const k of [-1,1]){
+  const fin=part(p,'joint_sail'+k,0,1,k*.35)
+  oval(fin,navy,-.14,0,k*.46,.84,.17,.68)
+  for(let i=0;i<3;i++){
+   const z=.72+.24*i
+   oval(fin,i===2?sky:navy,-.32-i*.18,.045*i,k*z,.58-.14*i,.12,.36)
+   oval(fin,W,-.07-i*.21,.15+.04*i,k*z,.09,.035,.068)
+  }
+  rod(p,sky,.082,[.52,.95,.42*k],[.98,.96,.54*k],[1.21,1.11,.58*k])
+  const lamp=part(s,'joint_lamp'+k,0,.89,.48*k)
+  rod(lamp,Y,.024,[0,0,0],[-.12,-.24,0],[-.19,-.47,0])
+  oval(lamp,R,-.19,-.62,0,.19,.26,.19);disk(lamp,Y,-.19,-.62,k*.16,.105,.03)
+  box(lamp,Y,-.19,-.94,0,.055,.24,.05)
+ }
+ rod(p,D,.036,[.17,1.27,0],[.13,1.73,0],[.45,1.85,0],[.65,1.65,0])
+ oval(p,Y,.65,1.61,0,.15,.15,.15)
+}
+function bao(p,s){
+ const bamboo=0xcb7c33,tea=0x139a80
+ for(let i=0;i<4;i++)put(p,i%2?bamboo:0xffcb71,new T.CylinderGeometry(.83,.81,.17,24),0,.34+i*.16,0)
+ const neck=part(p,'joint_dragon',0,.8,0)
+ rod(neck,tea,.28,[0,0,0],[-.29,.44,0],[-.21,.83,0],[.22,1.05,0])
+ oval(neck,tea,.27,1.11,0,.55,.41,.48);oval(neck,W,.69,1,0,.42,.22,.34)
+ eyes(neck,.48,1.22,.36,.12)
+ for(const k of [-1,1]){
+  rod(neck,Y,.061,[.08,1.29,.22*k],[-.18,1.67,.31*k],[-.45,1.76,.38*k])
+  rod(neck,Y,.028,[.9,1.02,.24*k],[.74,.81,.53*k],[.02,.68,.69*k],[-.42,.9,.75*k])
+  oval(neck,D,.92,1.16,.14*k,.05,.04,.05)
+  for(let i=0;i<3;i++)oval(p,W,i*.42-.51,.95,.46*k,.21,.2,.21)
+ }
+ const lid=part(s,'joint_lid',0,2.76,0)
+ put(lid,bamboo,new T.CylinderGeometry(.57,.88,.19,20),0,0,0)
+ for(const k of [-1,1])oval(lid,R,k*.74,0,0,.68,.062,.14)
+ oval(lid,Y,0,.19,0,.15,.14,.15)
+}
+function frog(p,s){
+ const mint=0x71c948
+ oval(p,0x148764,0,.17,0,1.24,.14,.75,.065)
+ for(const k of [-1,1]){
+  for(let i=0;i<3;i++)rod(p,mint,.018,[0,.3,0],[.32*(i-1),.294,.32*k],[.64*(i-1),.24,.49*k])
+  const fin=part(s,'joint_petal'+k,0,.24,.46*k)
+  for(let i=0;i<4;i++)oval(fin,i%2?P:W,-.21*i,.22*i,k*(.73-.105*i),.47,.15,.34,.32*i)
+ }
+ const rider=part(p,'joint_skier',0,.29,0)
+ oval(rider,mint,0,.52,0,.46,.56,.44);oval(rider,0xffed9c,.21,.52,0,.36,.49,.39)
+ oval(rider,mint,.16,1,0,.64,.39,.58)
+ for(const k of [-1,1]){
+  oval(rider,mint,.25,1.27,.32*k,.26,.26,.25)
+  const leg=part(rider,'joint_paddle'+k,-.1,.37,.37*k)
+  rod(leg,mint,.12,[0,0,0],[-.41,.04,.12*k],[-.24,-.27,.18*k])
+  for(let i=0;i<3;i++)oval(leg,Y,-.09,-.28,(.13+i*.07)*k,.23,.062,.057)
+  oval(rider,P,.58,.96,.36*k,.095,.05,.07)
+ }
+ eyes(rider,.39,1.34,.35,.156)
+ rod(rider,D,.025,[.69,.95,-.28],[.765,.89,0],[.69,.95,.28])
+}
+function panda(p,s){
+ const rust=0xb64424
+ box(p,0x234467,-.04,.57,0,2.02,.49,.99)
+ box(p,R,.49,.98,0,.91,.65,.85);disk(p,Y,.47,.98,0,.24,.91)
+ box(p,Y,.89,.61,0,.21,.18,1.06)
+ const tail=part(p,'joint_plume',-.78,.96,0)
+ for(let i=0;i<7;i++)oval(tail,i%2?rust:0xffa747,-.14*i,.08*i+.008*i*i,0,.22,.24,.23)
+ const face=part(p,'joint_conductor',-.38,1.41,0)
+ oval(p,rust,-.42,1.04,0,.45,.54,.42);oval(face,rust,0,.2,0,.51,.42,.53)
+ for(const k of [-1,1]){
+  oval(face,W,-.19,.5,.36*k,.17,.21,.15)
+  oval(face,W,.31,.22,.3*k,.18,.21,.186)
+  const pipe=part(s,'joint_pipe'+k,.64,1.18,k*.22)
+  put(pipe,D,new T.CylinderGeometry(.145,.1,.58,12),0,.29,0)
+  put(pipe,Y,new T.CylinderGeometry(.18,.18,.08,12),0,.58,0)
+  for(let i=0;i<3;i++)wheel(p,-.67+.65*i,.48*k,.295,i+'s'+k)
+ }
+ eyes(face,.415,.25,.32,.082);oval(face,W,.46,.07,0,.19,.14,.22);oval(face,D,.61,.13,0,.088,.054,.1)
+ put(face,0x22436b,new T.CylinderGeometry(.36,.29,.19,14),.05,.62,0);oval(face,Y,.29,.55,0,.28,.041,.22)
+}
+for(const [id,build] of Object.entries({crab,puff,glider,vacuum,manta,bao,frog,panda})){
  const root=part(null,id),special=part(root,'Special')
  build(root,special)
  root.traverse(g=>{

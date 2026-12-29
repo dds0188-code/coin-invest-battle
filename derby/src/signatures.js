@@ -7,6 +7,7 @@ function piece(r,g,c){
  const o=new T.Mesh(g,cloth.get(c));r.g.add(o);o.visible=false;return o
 }
 const kits={
+ manta:[orb,ice,4],bao:[orb,ivory,4],frog:[spike,0x9cee54,4],panda:[box,coral,4],
  horse:[box,ivory,5],snail:[hoop,0xff823d,4],roo:[orb,coral,5],ostrich:[spike,ivory,6],
  penguin:[spike,ice,6],robot:[box,gold,4],octo:[box,0xf09af7,4],cactus:[orb,0xff5989,6],
  shark:[spike,0x5ae0e9,5],ramen:[hoop,0xffbe48,5],duck:[orb,0xffe344,4],wizard:[spike,0xbba4ff,6],
@@ -17,11 +18,46 @@ export function dress(r){
  r.trim=Array.from({length:n},(_,i)=>piece(r,g,i%2?c:r.c.id==='horse'?0x82e4ff:gold))
 }
 export function act(r,s,t){
- const id=r.c.id,level=!s.skill?0:s.skill==='ultimate'?3:s.flourish?2:1
+ const id=r.c.id,kick=s.kick||0,level=s.skill==='ultimate'?3:kick>.12||s.flourish&&s.skill?2:s.skill?1:0
  const k=Math.min((s.reach||0)/1.4,1),v=level*.32*(r.power??1),a=t*4+r.i,b=Math.sin(a),u=level===3
- const strength=Math.max(v,k)
+ const strength=Math.max(v,k,kick), surge=Math.max(r.power||0,kick)
+ const wing=Math.sin(t*3.2+r.i),morph=Math.max(k,s.ultimate?(u?Math.min(1,Math.max(0,(t-s.until+s.duration)/2.4)):1):0)
+ if(id==='manta'){
+  r.model.rotation.x+=.24*wing*surge;r.height+=.22*morph
+ }else if(id==='bao'){
+  r.height+=.12*wing*strength
+ }else if(id==='frog'){
+  r.model.rotation.z+=.09*wing*strength
+ }else if(id==='panda'){
+  r.model.rotation.x+=.08*wing*strength
+ }
+ // Grow each assembly about its mounting point, not the exported scene origin.
+ if(r.special&&(id==='manta'||id==='bao'||id==='frog'||id==='panda')){
+  const special=r.special,z=Math.max(morph,surge)
+  special.visible=z>.001
+  special.scale.setScalar(Math.max(.001,z))
+  const mount=id==='panda'?1.18:id==='manta'?.89:id==='bao'?2.76:.24
+  special.position.set(id==='panda'?.64*(1-z):0,mount*(1-z)+(id==='bao'?.1+1.02*morph+.73*surge:0),0)
+ }
+ // A kick borrows each rig's existing silhouette and accessories.
+ if(kick>0)r.model.rotation.z+=.068*kick*Math.sin(t*3.1+r.i)
  for(const {o} of r.joints){
   const n=o.name
+  if(n.startsWith('joint_sail')){
+   const side=n.endsWith('-1')?-1:1
+   o.rotation.x=side*(wing*(.25+.44*surge)-.17*morph)
+   o.scale.z=1+.29*morph+.19*surge
+  }
+  if(n==='joint_whip')o.rotation.y=.52*wing
+  if(n.startsWith('joint_lamp'))o.rotation.z=-.25+.3*wing
+  if(n==='joint_dragon'){o.scale.y=1+.44*morph+.29*surge;o.rotation.z=.15*wing}
+  if(n==='joint_lid'){o.rotation.y=t*6;o.scale.x=1+.46*surge;o.scale.y=1+.38*morph}
+  if(n==='joint_skier'){o.rotation.z=-.15*wing-.21*surge;o.scale.y=1+.12*wing}
+  if(n.startsWith('joint_paddle'))o.rotation.z=-.54+.61*wing
+  if(n.startsWith('joint_petal')){o.rotation.x=(n.endsWith('-1')?-1:1)*(.3+.3*wing);o.scale.z=1+.38*morph}
+  if(n==='joint_conductor')o.rotation.z=.12*wing+.22*surge
+  if(n==='joint_plume'){o.rotation.z=.33*wing+.4*morph;o.scale.x=1+.35*morph}
+  if(n.startsWith('joint_pipe'))o.scale.y=1+.4*wing+.58*surge
   if(n.startsWith('joint_jaw'))o.rotation.z+=(n.endsWith('_1')?1:-1)*(.18+.33*Math.sin(a*(1+strength)))
   if(n.startsWith('joint_boom'))o.rotation.z+=.16*b+.46*strength
   if(n==='joint_balloons'){o.rotation.z=.17*b;o.scale.setScalar(1+strength*.47)}
@@ -48,11 +84,15 @@ export function act(r,s,t){
  for(let i=0;i<n;i++){
   const o=r.trim[i];o.visible=level>=2&&(u||i%2===0)
   if(!o.visible)continue
-  const f=(i/n+t*.94)%1,h=i*2*Math.PI/n,L=u?1.35:1
+  const f=(i/n+t*.94)%1,h=i*2*Math.PI/n,L=(u?1.35:1)+.29*kick
   const set=(x,y,z,w,d,l,rz=0,rx=0,ry=0)=>{
    o.position.set(x,y,z);o.scale.set(w*L,d*L,l*L);o.rotation.set(rx,ry,rz)
   }
   switch(id){
+   case 'manta':set(-.95-f*2,1+.42*Math.sin(a+h),(i%2?1:-1)*(.42+f),.21,.34,.21);break
+   case 'bao':set(-.74-f*1.3,1.65+f*1.2,.41*Math.sin(h),.45,.33,.45,a+h);break
+   case 'frog':set(-.6-f*1.9,.17+.64*Math.sin(f*Math.PI),.44*Math.cos(h),.22,.54,.25,1.1);break
+   case 'panda':set(-.52-f*1.75,1.54+.64*f,.34*Math.sin(h),.19,.2,.2,a+h);break
    case 'horse':set(-1-2*f,1.7+.46*Math.sin(a+h),.45*Math.cos(h),.4,.035,.32,a+h,h);break
    case 'snail':set(-1.4-1.5*f,.73,0,.8-f*.55,.8-f*.55,.76,0,0,Math.PI/2);break
    case 'roo':set(-1.05+.5*Math.cos(h),2.12+.21*Math.sin(a),.48*Math.sin(h),.69,.39,.77);break
@@ -69,6 +109,21 @@ export function act(r,s,t){
    case 'puff':set(-.79+Math.cos(h+a)*.78,1.32+.54*Math.sin(a+h),.57*Math.sin(h),.25,.33,.25);break
    case 'glider':set(-1.5-f*1.67,.56+f,(i%2?1:-1)*.76,.42,.04,.21,a+h);break
    case 'vacuum':set(-.16-.9*f,1.3+f,.12,.52+f,.52+f,.6,0,1.35);break
+  }
+  if(kick>0){
+   const swirl=Math.sin(a+h),fan=i%2?-1:1
+   // Reuse the existing accents, giving each type of kick a distinct path.
+   switch(r.c.fx){
+    case 'water':case 'ice':case 'ink':
+     o.position.y+=kick*.94*Math.sin(Math.PI*f);o.position.z+=fan*kick*f*.66;break
+    case 'steam':case 'bubble':case 'magic':
+     o.position.y+=kick*f*.89;o.position.z+=kick*.52*swirl;o.scale.multiplyScalar(1+kick*.23);break
+    case 'paper':case 'feather':case 'parcel':
+     o.rotation.y+=kick*swirl*1.7;o.position.y+=.45*kick*swirl;o.position.z+=fan*kick*.47;break
+    default:
+     o.scale.x*=1+kick*.48;o.position.y+=kick*.34*swirl;o.rotation.x+=kick*swirl
+   }
+   o.position.x-=kick*f*.68
   }
  }
 }

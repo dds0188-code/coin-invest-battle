@@ -4,7 +4,7 @@ import './style.css';
 import {dress,act} from './signatures.js';
 import {rig,stunt} from './stunts.js';
 import {oval,station,doubleLoop} from './oval.js';
-import {field,stadium,grand,rally,STEP} from './shared.js';
+import {field,stadium,grand,rally,sprint,STEP} from './shared.js';
 let revealed=[],shared=true,round,offset=0,busy=false,timer,requesting=0;
 const serverTime=()=>performance.now()+offset;
 const pace=()=>shared?(round?.pace||1):1;
@@ -211,10 +211,50 @@ const fxConfig={
  steam:{col:0xe7ac5d,geo:new THREE.SphereGeometry(.19,8,5),spread:.5,gravity:-.55},
  bubble:{col:0x75cfe0,geo:new THREE.SphereGeometry(.13,9,6),spread:.8,gravity:-.38},
  magic:{col:0xbe7bf8,geo:new THREE.OctahedronGeometry(.15),spread:.85,gravity:-.28}};
-const fxGroups={};const dummy=new THREE.Object3D();for(const [key,conf] of Object.entries(fxConfig)){const mat=new THREE.MeshStandardMaterial({color:conf.col,emissive:conf.col,emissiveIntensity:key==='jet'||key==='spark'||key==='magic'?.52:.07,roughness:key==='water'?.2:.62,side:THREE.DoubleSide});const mesh=new THREE.InstancedMesh(conf.geo,mat,240);mesh.count=0;mesh.frustumCulled=false;scene.add(mesh);fxGroups[key]={mesh,list:[],conf}}
-let fxRand=rng(123);function emit(r,isUlt,dt){const g=fxGroups[r.c.fx],rate=(isUlt?42:17)*(lite||software?.58:1);r.emit=(r.emit||0)+dt*rate;while(r.emit>=1){r.emit--;const pos=r.g.position.clone();pos.addScaledVector(r.dir,-.65-fxRand()*.35);pos.y+=.3+fxRand()*.75;const scale=(isUlt?1.35:.9)*(.6+fxRand()*.8);const vel=r.dir.clone().multiplyScalar(-.7-fxRand()*2.2);vel.x+=(fxRand()-.5)*g.conf.spread;vel.z+=(fxRand()-.5)*g.conf.spread*2;vel.y=.18+fxRand()*1.6;g.list.push({pos,vel,life:1.1+fxRand()*.8,age:0,scale,rot:fxRand()*6.28});}if(g.list.length>240)g.list.splice(0,g.list.length-240)}
-function updateEffects(dt){for(const {mesh,list,conf} of Object.values(fxGroups)){for(let j=list.length-1;j>=0;j--){let p=list[j];p.age+=dt;if(p.age>=p.life){list.splice(j,1);continue}p.vel.y-=conf.gravity*dt;p.pos.addScaledVector(p.vel,dt)}mesh.count=list.length;for(let i=0;i<list.length;i++){let p=list[i],s=p.scale*Math.max(.05,1-p.age/p.life);dummy.position.copy(p.pos);dummy.rotation.set(p.rot+p.age,p.rot-p.age*2,p.rot+p.age*.5);dummy.scale.setScalar(s);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix)}mesh.instanceMatrix.needsUpdate=true}}
-function clearFX(){for(const g of Object.values(fxGroups)){g.list=[];g.mesh.count=0}}
+const fxGroups={};const dummy=new THREE.Object3D();for(const [key,conf] of Object.entries(fxConfig)){const mat=new THREE.MeshStandardMaterial({color:conf.col,emissive:conf.col,emissiveIntensity:key==='jet'||key==='spark'||key==='magic'?.52:.07,roughness:key==='water'?.2:.62,side:THREE.DoubleSide});const mesh=new THREE.InstancedMesh(conf.geo,mat,240);mesh.count=0;mesh.visible=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.frustumCulled=false;scene.add(mesh);fxGroups[key]={mesh,list:[],conf}}
+const particles=[],systems=Object.values(fxGroups)
+let fxRand=rng(123)
+function emit(r,isUlt,dt){
+ const g=fxGroups[r.c.fx],rate=(isUlt?42:17)*(lite||software?.58:1)
+ r.emit=(r.emit||0)+Math.min(dt,.08)*rate
+ while(r.emit>=1){
+  r.emit--
+  if(g.list.length>=240)continue
+  const p=particles.pop()||{pos:new THREE.Vector3(),vel:new THREE.Vector3()}
+  p.pos.copy(r.g.position).addScaledVector(r.dir,-.65-fxRand()*.35)
+  p.pos.y+=.3+fxRand()*.75
+  p.scale=(isUlt?1.35:.9)*(.6+fxRand()*.8)
+  p.vel.copy(r.dir).multiplyScalar(-.7-fxRand()*2.2)
+  p.vel.x+=(fxRand()-.5)*g.conf.spread;p.vel.z+=(fxRand()-.5)*g.conf.spread*2
+  p.vel.y=.18+fxRand()*1.6;p.life=1.1+fxRand()*.8;p.age=0;p.rot=fxRand()*6.28
+  g.list.push(p)
+ }
+}
+const effectVolume=new THREE.Frustum(),vp=new THREE.Matrix4(),particleBounds=new THREE.Sphere()
+function updateEffects(dt){
+ const cam=course.rally&&state==='running'?broadcast:camera
+ cam.updateMatrixWorld()
+ effectVolume.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
+ for(const {mesh,list,conf} of systems){
+  let count=0
+  for(let j=list.length-1;j>=0;j--){
+   const p=list[j];p.age+=dt
+   if(p.age>=p.life){list[j]=list[list.length-1];list.pop();particles.push(p);continue}
+   p.vel.y-=conf.gravity*dt;p.pos.addScaledVector(p.vel,dt)
+   if(!effectVolume.intersectsSphere(particleBounds.set(p.pos,.55)))continue
+   dummy.position.copy(p.pos);dummy.rotation.set(p.rot+p.age,p.rot-p.age*2,p.rot+p.age*.5)
+   dummy.scale.setScalar(p.scale*Math.max(.05,1-p.age/p.life));dummy.updateMatrix()
+   mesh.setMatrixAt(count++,dummy.matrix)
+  }
+  mesh.visible=count>0;mesh.count=count
+  if(count){
+   mesh.instanceMatrix.clearUpdateRanges()
+   mesh.instanceMatrix.addUpdateRange(0,count*16)
+   mesh.instanceMatrix.needsUpdate=true
+  }
+ }
+}
+function clearFX(){for(const g of systems){particles.push(...g.list);g.list.length=0;g.mesh.visible=false;g.mesh.count=0}}
 function rateSound(type){if(!soundOn)return;try{actx??=new AudioContext();actx.resume();const now=actx.currentTime;for(let i=0;i<(type==='finish'?3:1);i++){const o=actx.createOscillator(),g=actx.createGain();o.type=type==='ultimate'?'sawtooth':'triangle';o.frequency.setValueAtTime((type==='finish'?440+i*160:type==='start'?360:type==='ultimate'?180:490),now+i*.13);o.frequency.exponentialRampToValueAtTime(type==='ultimate'?620:260,now+i*.13+.23);g.gain.setValueAtTime(.0001,now+i*.13);g.gain.exponentialRampToValueAtTime(.055,now+i*.13+.015);g.gain.exponentialRampToValueAtTime(.0001,now+i*.13+.25);o.connect(g);g.connect(actx.destination);o.start(now+i*.13);o.stop(now+i*.13+.26)}}catch{}}
 function comment(text,kind=''){ $('comment').textContent=text; if(kind==='ultimate') $('ticker').style.borderColor='#fbb96e';else $('ticker').style.borderColor=''; }
 function log(text,t,kind=''){const node=document.createElement('div');node.className='event '+(kind==='ultimate'?'ult':'');let b=document.createElement('b');b.textContent=fmt(t);let d=document.createElement('span');d.textContent=text;node.append(b,d);$('log').prepend(node);while($('log').children.length>9)$('log').lastChild.remove()}
@@ -230,7 +270,7 @@ async function prepare(newRoster=true){
   for(const task of modelCache.values())task.then(base=>base.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}})).catch(()=>{})
   modelCache.clear();thumbnails.clear();stageWorld.userData.course=null
  }
- if(shared){count=8;course=round.track===3?rally:round.track===2?grand:stadium;weather=weathers[0];roster=field(round.draw,round.pool??12)}
+ if(shared){count=8;course=round.track===4?sprint:round.track===3?rally:round.track===2?grand:stadium;weather=weathers[0];roster=field(round.draw,round.pool??12)}
  else{
  count=Number($('count').value);course=courses.find(c=>c.id===$('course').value)||courses[0];seed=freshSeed();weather=$('weather').value==='random'?weathers[Math.floor(rng(seed^47)()*weathers.length)]:weathers.find(w=>w.id===$('weather').value);
  if(newRoster||roster.length!==count)roster=chooseRoster(count,seed);
@@ -252,7 +292,7 @@ const neckShape=new THREE.CylinderGeometry(1,1,1,12).rotateZ(Math.PI/2);
 const neckPaint={horse:meshMat(0xb47243),ostrich:meshMat(0xe0b790),duck:meshMat(0xffce41)};
 const toLane=new THREE.Matrix4(),partPose=new THREE.Matrix4();
 const forward=new THREE.Vector3(1,0,0),forwardScale=new THREE.Vector3(1,1,1);
-const flightLift={horse:2.75,snail:2.1,roo:3.1,ostrich:2.25,penguin:.48,robot:.62,octo:2.7,cactus:.76,shark:.32,ramen:1.08,duck:2.84,wizard:3.18,glider:2.92,puff:2.56,vacuum:1.87,crab:.74}
+const flightLift={manta:3.3,bao:2.5,frog:2.8,panda:1.1,horse:2.75,snail:2.1,roo:3.1,ostrich:2.25,penguin:.48,robot:.62,octo:2.7,cactus:.76,shark:.32,ramen:1.08,duck:2.84,wizard:3.18,glider:2.92,puff:2.56,vacuum:1.87,crab:.74}
 const shadowGeo=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2)
 const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=64
 const ctx=shadowCanvas.getContext('2d'),fade=ctx.createRadialGradient(32,32,0,32,32,32)
@@ -416,7 +456,7 @@ function renderRacers(rs,t,dt,emitting=true){
   r.contact.scale.set(1.45*r.width,1,1.58)
   r.contact.material.opacity=.84/(1+.46*Math.max(0,r.height))
  }
- p.y=r.height*size;r.g.position.copy(p);r.g.rotation.y=-Math.atan2(f.dir.z,f.dir.x);if(s.skill&&emitting)emit(r,s.skill==='ultimate',dt)}
+ p.y=r.height*size;r.g.position.copy(p);r.g.rotation.y=-Math.atan2(f.dir.z,f.dir.x);if((s.skill||s.kick>.22)&&emitting)emit(r,s.skill==='ultimate',dt)}
 }
 let pursuit=0,laneFocus=0,solo=0
 function setCamera(rs,dt,instant=false){
@@ -548,6 +588,7 @@ $('gallery').onclick=async()=>{$('galleryDialog').showModal();$('galleryList').i
 document.addEventListener('visibilitychange',()=>{if(!shared&&document.hidden&&(state==='running'||state==='countdown'||state==='replay')){paused=true;controls()}});
 const rainGeo=new THREE.BufferGeometry(),rainCount=250,rainArray=new Float32Array(rainCount*6);rainGeo.setAttribute('position',new THREE.BufferAttribute(rainArray,3));const rain=new THREE.LineSegments(rainGeo,new THREE.LineBasicMaterial({color:0x94bfdd,transparent:true,opacity:.45}));rain.frustumCulled=false;scene.add(rain);const randRain=rng(429);const rainDrops=Array.from({length:rainCount},()=>({x:(randRain()-.5)*23,y:randRain()*12,z:(randRain()-.5)*17}));
 function rainfall(dt){rain.visible=weather.id==='rain';if(!rain.visible)return;const f=path(follow);rainDrops.forEach((d,i)=>{d.y-=dt*12;if(d.y<0)d.y+=12;let k=i*6;rainArray[k]=f.x+d.x;rainArray[k+1]=d.y;rainArray[k+2]=f.z+d.z;rainArray[k+3]=f.x+d.x+.10;rainArray[k+4]=d.y+.45;rainArray[k+5]=f.z+d.z});rainGeo.attributes.position.needsUpdate=true}
+let playout=420,smoothedFrame=.017;
 let frameCount=0,cost=0,lastRender=0,fence=null;
 function frame(now){
  requestAnimationFrame(frame);
@@ -576,10 +617,15 @@ function frame(now){
  if(state==='running'&&!paused){
   if(shared){
    const horizon=round.legs?7.2*revealed.length:Infinity;
-   const target=Math.min(horizon,Math.max(0,(serverTime()-round.start-360)*pace()/1000));
+   const target=Math.min(horizon,Math.max(0,(serverTime()-round.start-playout)*pace()/1000));
    // Only fast-forward on initial join. Never rewind, or jump over a late packet.
-   const gap=target-raceClock,delta=Math.min(dt,.22)*pace();
-   raceClock=raceClock===0||gap>pace()*8?target:Math.min(horizon,raceClock+Math.max(0,Math.min(gap,delta*clamp(1+Math.max(0,gap-delta)*.13,1,1.42))));
+   // Time dilation only affects presentation. Never sample an unrevealed leg.
+   smoothedFrame+=.12*(Math.min(.1,dt)-smoothedFrame)
+   const gap=target-raceClock
+   const delta=Math.min(dt,Math.max(.055,smoothedFrame*1.8))*pace()
+   const cushion=(horizon-raceClock)/pace()
+   const taper=cushion<.15&&!round.result?clamp(.55+cushion*3,.55,1):1
+   raceClock=raceClock===0||gap>pace()*8?target:Math.min(horizon,raceClock+Math.max(0,Math.min(gap,delta*taper*clamp(1+Math.max(0,gap-delta)*.22,1,1.32))));
    const end=round.result&&(!course.metric||state!=='running'||serverTime()>round.finish+820)?Math.min(horizon,(round.finish-round.start)*pace()/1000+STEP*2):raceClock;
    while(!race.done&&race.t+STEP<=end+1e-8)race.step(STEP);
    if(round.result&&race.finishes.length===8)race.finishes.sort((a,b)=>a.t-b.t);
@@ -603,7 +649,7 @@ function frame(now){
   const shot=finals.shot(at,race,racers,roster,renderRacers,pace());
   put($('cameraTag'),shot);
   if(shot==='PODIUM')put($('comment'),'시상식 · '+roster[race.finishes[0].i].name+' 우승')
- }else if(!paused){finals.reset(racers);renderRacers(rs,time,dt,state==='running'||state==='replay');updateEffects(dt);setCamera(rs,dt,shared&&state==='running'&&Math.abs(Math.max(...rs.map(r=>r.x))-follow)>24);rainfall(dt)}
+ }else if(!paused){finals.reset(racers);renderRacers(rs,time,dt,state==='running'||state==='replay');setCamera(rs,dt,shared&&state==='running'&&Math.abs(Math.max(...rs.map(r=>r.x))-follow)>(course.sprint?55:24));updateEffects(dt);rainfall(dt)}
  
  if(now-lastUI>120){lastUI=now;updateUI(rs,state==='ready'||state==='countdown'?0:time)}
  renderer.render(scene,course.rally&&(state==='ready'||state==='running')?broadcast:camera)
@@ -652,18 +698,23 @@ async function sync(action='watch',data={}){
  if(!shared||document.hidden)return;
  clearTimeout(timer);const serial=++requesting,at=performance.now();
  try{
-  const d=await Promise.race([parent.trackRequest(action,data),new Promise((_,reject)=>{
+  const d=await Promise.race([parent.trackRequest(action,{...data,broadcast:4}),new Promise((_,reject)=>{
    timer=setTimeout(()=>reject(Error('응답 지연')),8500)
   })]);
   if(serial!==requesting||!shared)return;
   const sample=d.now-performance.now()+Math.min(750,(performance.now()-at)/2);
   offset=!round||round.id!==d.id||Math.abs(sample-offset)>1500?sample:offset+clamp((sample-offset)*.22,-35,35);
   const changed=d.id!==round?.id;
-  if(changed)revealed=[];
+  if(changed){revealed=[];playout=420;smoothedFrame=.017}
+  // Slowly widen the look-ahead margin after delayed segment delivery.
+  if(d.legs&&!d.result){
+   const desired=clamp(340+(performance.now()-at),420,650)
+   playout+=clamp(desired-playout,-12,35)
+  }
   if(d.legs)for(let i=revealed.length;i<d.legs.length;i++)revealed.push(d.legs[i]);
   round=d;
   if(changed){
-   put($('laps'),d.track===3?'2':'3');$('lineupTitle').textContent='출전 명단';
+   put($('laps'),d.track>=3?'2':'3');$('lineupTitle').textContent='출전 명단';
    const opts=field(d.draw,d.pool??12).map((v,i)=>'<option value="'+i+'">'+(i+1)+' · '+v.name+'</option>').join('');
    const choice=$('mode').value;
    const names={win:'단승 · 1위',pair:'복승 · 1·2위 순서 무관',exact:'쌍승 · 1·2위 순서대로',triple:'삼쌍승 · 1~3위 순서대로'};
