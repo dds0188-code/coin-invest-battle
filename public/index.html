@@ -882,6 +882,10 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <div class="boardHead"><button id="versionBack" hidden>‹ 목록으로</button><h2 id="patchTitle">패치노트</h2><form method="dialog"><button autofocus>닫기</button></form></div>
 <div class="boardBody">
 <div id="versionList"></div>
+<article hidden><h3><span>v4.4.0</span>한빛시 직영점과 지점 간 배송<time>2026.12.29 KST</time></h3>
+<p>경제 → 부동산에서 직접 운영하는 매장 두 곳에 같은 업종과 같은 이름을 사용하면 지점으로 연결됩니다. 소유 매장과 입점한 임차 매장도 함께 관리할 수 있습니다.</p>
+<p>남는 상품은 30개씩 다른 지점에 보낼 수 있습니다. 받는 곳의 재고 한도는 300개입니다. 매물 등록 중인 곳은 배송할 수 없습니다. 같은 구역은 기본 600원, 다른 구역은 1,600원에 모의 원유 기준가의 변동을 반영합니다. 발송점에서 비용을 부담합니다.</p>
+<p>재고를 갖추고 영업하는 구역이 하나 늘 때마다 수요가 3%씩, 최대 9% 증가합니다. 같은 상권에 같은 업종이 몰리면 경쟁도 커집니다. 실제 판매는 고객 예산과 매장 수용량에 따라 달라집니다.</p></article>
 <article hidden><h3><span>v4.3.0</span>한빛시에서 입주하고 가게를 열고 함께 일하세요<time>2026.12.29 KST</time></h3>
 <p><b>경제 → 부동산 → 임대 모집</b>에서 건물을 고릅니다. 임대료 0원은 전세, 그 외는 월세입니다. 기간은 활성 약 5분씩 3·6·12회입니다. 한 사람은 한 곳에 입주할 수 있습니다. 신청은 철회할 수 있고 주인이 승인하는 순간 주문 가능 잔고에서 보증금이 예치됩니다. 예치금은 세입자의 평가자산입니다.</p>
 <p><b>계약이 있는 매물</b>은 매수인이 계약을 이어받습니다. 갱신은 요청과 승인이 필요합니다. 조기 퇴거 시 지난 기간의 임대료를 공제하고, 연체 시에는 보증금 한도 내에서 정산 후 계약을 종료합니다. 파산·휴면 정리·담보 청산 시 계약이 종료됩니다. 계약 종료 전 남은 재고를 확인하세요.</p>
@@ -3034,7 +3038,7 @@ const townText=(field,title,value,type="number")=>'<label>'+title+'<input id="'+
 function townPanel(x){
  const root=$("townPanel"),c=room.city,z=c.blocks?.[x?.n]||{},l=z.lease,t=z.store,j=t?.job;
  if(!x||!x.owner||!c.owned.some(a=>a[0]===x.n)){root.innerHTML="";root.dataset.k="";return}
- const k=JSON.stringify([x.n,x.mine,x.ask,z,room.economy.cycle]);
+ const k=JSON.stringify([x.n,x.mine,x.ask,z,room.economy.cycle,c.rev]);
  if(root.dataset.k===k)return;
  const keep=root.dataset.lot===String(x.n);
  const old=keep?[...root.querySelectorAll('input,select')].map(a=>[a.id,a.value]):[];
@@ -3064,6 +3068,13 @@ function townPanel(x){
   const layout=Array.from({length:6},(_,i)=>'<button data-cell="'+i+'" '+(t.mine&&!x.ask?"":"disabled")+'>'+((t.plan>>i)&1?"⚙ 작업대":"▤ 고객석")+'</button>').join("");
   html+='<div id="townLayout">'+layout+'</div>';
   if(t.mine){
+   const others=Object.entries(c.blocks).filter(([id,b])=>+id!==x.n&&b.store?.mine&&b.store.kind===t.kind&&b.store.name===t.name);
+   const choices=others.filter(([id,b])=>b.store.stock<=270&&!hbInfo(+id)?.ask).map(([id,b])=>{
+    const fee=Math.ceil((Math.floor((+id-1)/24)===Math.floor((x.n-1)/24)?600:1600)*room.economy.quotes[0].ref/ecData[0][3]);
+    return [+id,"HB-"+id+" · "+b.store.stock+"개 · "+money(fee)]
+   });
+   html+=ecRow("직영 네트워크",1+others.length+"개 지점")+'<p>같은 이름·업종으로 다른 구역에 재고를 갖추고 영업하면 구역당 수요 +3% (최대 +9%). 매물 등록 중에는 배송이 중단됩니다.</p>';
+   if(!x.ask&&t.stock>=30&&choices.length)html+=townSelect("hbTarget","도착지 · 보유량 · 유가 연동 운송비",choices,choices[0][0])+act("dispatch","재고 30개 발송");
    const a=[7,1,8,9,1,0,4,7][t.kind],unit=Math.max(600,Math.round(1000*(.6+.4*room.economy.quotes[a].ref/ecData[a][3])));
    html+='<p>칸을 눌러 바꾸고 운영 설정을 저장하세요. 작업대는 처리량을 높이고 고객석은 수용 한도를 늘립니다. 직영 매도 시 구인을 먼저 종료하세요.</p>'+ecRow("상품 재고",t.stock+" / 300개")+ecRow("최근 매출",money(t.sales))+ecRow("에너지·설비비 / 가상세 4%",money(t.cost)+" / "+money(t.tax))+ecRow("누적 영업 현금흐름",ecSign(t.profit))+
    '<p>개업·설비·임차료 제외 · 조달과 정기 급여 반영. 재고는 개당 500원으로 평가됩니다. 휴업 중에도 급여와 임대료는 나갑니다.</p>'+
@@ -3091,10 +3102,10 @@ $("townPanel").onclick=async ev=>{
  ev.stopPropagation();
  const m=room.me,action=b.dataset.town,read=id=>+$(id)?.value;
  const plan=[...$("townPanel").querySelectorAll("[data-cell]")].reduce((v,b,i)=>v+(b.textContent.includes("작업대")?1<<i:0),0);
- const data={plan,town:true,lot:hbLot,action,index:+b.dataset.index,rev:room.city.rev,cycle:room.economy.cycle,attempt:m.retries||0,seq:m.port?.seq||0,deposit:read("hbBond"),rent:read("hbRent"),term:read("hbTerm"),name:$("hbBrand")?.value,kind:read("hbKind"),price:read("hbMarkup"),hours:read("hbHours"),sign:read("hbSign"),part:read("hbPart")===1,wage:read("hbWage")};
+ const data={target:read("hbTarget"),plan,town:true,lot:hbLot,action,index:+b.dataset.index,rev:room.city.rev,cycle:room.economy.cycle,attempt:m.retries||0,seq:m.port?.seq||0,deposit:read("hbBond"),rent:read("hbRent"),term:read("hbTerm"),name:$("hbBrand")?.value,kind:read("hbKind"),price:read("hbMarkup"),hours:read("hbHours"),sign:read("hbSign"),part:read("hbPart")===1,wage:read("hbWage")};
  const z=room.city.blocks?.[hbLot],l=z?.lease,j=z?.store?.job;
  const terms=action==="offerLease"?data:l;
- const details=(terms?"\n보증금 "+money(terms.deposit)+" · 회당 "+money(terms.rent)+" · "+terms.term+"회":"")+(j||action==="recruit"?"\n회당 급여 "+money(j?.wage||data.wage):"")+(b.dataset.index!==""?"\n대상 "+(action.includes("Lease")?l:j).apps[data.index]:"");
+ const details=(action==="dispatch"?" → "+$("hbTarget").selectedOptions[0].textContent:"")+(terms?"\n보증금 "+money(terms.deposit)+" · 회당 "+money(terms.rent)+" · "+terms.term+"회":"")+(j||action==="recruit"?"\n회당 급여 "+money(j?.wage||data.wage):"")+(b.dataset.index!==""?"\n대상 "+(action.includes("Lease")?l:j).apps[data.index]:"");
  if(!confirm("HB-"+hbLot+" · "+b.textContent+details+"\n가상 계약을 확정할까요?"))return;
  const key=++epoch;busy=true;
  try{

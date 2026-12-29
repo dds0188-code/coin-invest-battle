@@ -3235,6 +3235,14 @@ function townAction(r:Room,p:Player,b:any){
   if(!valid(b.plan,0,63))return error;t.plan=b.plan;t.sign=b.sign;t.hours=b.hours;t.price=b.price;text="간판·영업 설정"
  }else if(t&&t.boss===uid&&action==="upgrade"&&t.level<5){
   amount=t.level*80000;if(!spend(amount))return error;t.level++;text="설비 확장"
+ }else if(t&&t.boss===uid&&action==="dispatch"){
+  if(!valid(b.target,1,c.next-1)||n===b.target)return error;
+  const dest=blocks[b.target]?.store,site=lotOwner(r,b.target)?.port?.sites.find(x=>x.lot===b.target);
+  if(!site||site.ask||s.ask||!dest||dest.boss!==uid||t.kind!==dest.kind||t.name!==dest.name||dest.stock>270||t.stock<30)return error;
+  amount=freight(e,n,b.target);if(!spend(amount))return error;
+  t.stock-=30;dest.stock+=30;t.profit-=amount;
+  text="HB-"+b.target+" 재고 30개 발송 · 운송비";
+  houseLog(p,b.target,"HB-"+n+" 재고 30개 입고",0)
  }else if(t&&t.boss===uid&&action==="produce"){
   const a=p.port!,i=[7,1,8,9,1,0,4,7][t.kind],qty=[20,6,32,18,6,1,2,20][t.kind],packs=t.kind===5?90:30;
   const reserved=a.orders.reduce((v,o)=>v+(!o.buy&&o.i===i?o.left:0),0);
@@ -3269,6 +3277,9 @@ function townAction(r:Room,p:Player,b:any){
  if(z.lease||z.store)blocks[n]=z;else delete blocks[n];
  houseLog(p,n,text,amount);c.rev++;return ""
 }
+function freight(e:EconMarket,n:number,to:number){
+ return Math.ceil((Math.floor((n-1)/24)===Math.floor((to-1)/24)?600:1600)*e.quotes[0].ref/products[0][3])
+}
 function stockPrice(e:EconMarket,k:number){
  const key=[7,1,8,9,1,0,4,7][k];
  return Math.max(600,Math.round(1000*(.6+.4*e.quotes[key].ref/products[key][3])))
@@ -3285,6 +3296,15 @@ function advanceBlocks(r:Room,e:EconMarket){
   }
  }
  const blocks=city.blocks;if(!blocks)return;
+ // One active-store census per cycle. A closed branch contributes neither competition nor reach.
+ const competition=new Map<string,number>(),brands=new Map<string,Set<number>>();
+ const brand=(t:Outlet)=>JSON.stringify([t.boss,t.kind,t.name]);
+ for(const [id,b] of Object.entries(blocks)){
+  const t=b.store;if(!t||t.closed||!t.stock)continue;
+  const district=Math.floor((+id-1)/24)%6,key=district+"/"+t.kind;
+  competition.set(key,(competition.get(key)||0)+1);
+  const k=brand(t),reach=brands.get(k)||new Set<number>();reach.add(district);brands.set(k,reach)
+ }
  for(const [id,z] of Object.entries(blocks)){
   const n=+id,l=z.lease,owner=lotOwner(r,n),s=owner?.port?.sites.find(x=>x.lot===n);
   if(!owner||!s){clearBlock(r,n);continue}
@@ -3305,9 +3325,10 @@ function advanceBlocks(r:Room,e:EconMarket){
    if(t.due<=e.cycle){
     t.due+=20;
     if(!t.closed){
-     const rivals=Object.entries(blocks).filter(([k,v])=>Math.floor((+k-1)/24)===Math.floor((n-1)/24)&&v.store?.kind===t.kind&&!v.store.closed).length;
+     const rivals=competition.get(Math.floor((n-1)/24)%6+"/"+t.kind)||0;
+     const reach=brands.get(brand(t))?.size||1;
      const zone=zones[Math.floor((n-1)/24)%6],service=(t.plan||0).toString(2).split("1").length-1;
-     const demand=zone.flow*e.demand*(.72+Math.random()*.55)*(1-t.price*.24)*s.factor**.4*(1+Math.min(20,t.age)*.008)/(1+.22*Math.max(0,rivals-1));
+     const demand=(1+.03*Math.min(3,reach-1))*zone.flow*e.demand*(.72+Math.random()*.55)*(1-t.price*.24)*s.factor**.4*(1+Math.min(20,t.age)*.008)/(1+.22*Math.max(0,rivals-1));
      const ticket=Math.round([1820,2020,1620,2130,2430,1910,2200,1860][t.kind]*(1+t.price*.15));
      const units=Math.min(t.stock,Math.floor(zone.budget/ticket),4+(6-service)*3+t.level,Math.floor((3+service+t.level*2+(t.job?.worker||t.job?.ai?t.job.part?2:5:0))*t.hours/8*demand));
      const gross=units*ticket;
