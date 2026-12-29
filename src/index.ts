@@ -3106,8 +3106,17 @@ function advanceEconomy(room:Room){
    if(s.lot){
     const block=room.city?.blocks?.[s.lot];
     if(block?.lease||block?.store||block?.build||block?.family){
+     // An owner-operated flagship occupies at most 10bn KRW of floor area.
+     // Vacancies, market risk and building expenses apply to the remaining floors.
+     const mixed=s.metro&&block.store?.floor&&!block.lease&&!block.build&&!block.family&&base>1e10;
+     if(mixed){
+      const share=1e10/base,interest=Math.ceil(s.debt*e.interest/12);
+      s.income=Math.floor(s.income*(1-share));s.vacancy*=1-share;
+      s.cost=interest+Math.ceil((s.cost-interest)*(1-share)+5000000)
+     }else{
      s.income=0;s.vacancy=block.family||block.store||block.lease?.tenant?0:1;
      s.cost=Math.ceil(s.debt*e.interest/12)+Math.ceil(base*.0005);
+     }
     }
    }
    const profit=s.income-s.cost;
@@ -3204,7 +3213,26 @@ function cityTrade(r:Room,p:Player,e:EconMarket,b:any,free:number){
 type Tenure={deposit:number;rent:number;term:number;tenant?:string;due:number;left:number;renew?:boolean;apps:string[]}
 type Tender={mode:"auction"|"offer";price:number;fund:number;due:number;buyer?:string}
 type CityBlock={fresh?:boolean;build?:number;family?:{resident?:number;rent:number;left:number;due:number};sale?:Tender;lease?:Tenure;store?:Outlet}
-type Outlet={scale?:number;handover?:{price:number;deposit:number;rent:number};late?:Job;chain?:{hq:number;active:boolean;left:number};plan?:number;boss:string;name:string;kind:number;stock:number;level:number;price:number;hours:number;sign:number;due:number;profit:number;sales:number;cost:number;tax:number;closed:boolean;age:number;job?:Job}
+function floorStats(cells:string,prior:string,kind:number,scale:number){
+ const rate=[100,125,90,110,160,115,150,100][kind];
+ const fees=[0,30,45,95,155].map(n=>n*rate*scale);
+ const counts=[0,0,0,0,0],neighbors=(i:number)=>[i-6,i+6,i%6?i-1:-1,i%6<5?i+1:-1];
+ let cost=0;
+ for(let i=0;i<30;i++){
+  const f=+cells[i];counts[f]++;
+  if(cells[i]!==prior[i])cost+=fees[f]
+ }
+ const path=new Set([26]);
+ for(const i of path)for(const q of neighbors(i))if(cells[q]==="0")path.add(q);
+ const blocked=Array.from({length:30},(_,i)=>i).filter(i=>cells[i]==="0"?!path.has(i):!neighbors(i).some(j=>path.has(j)));
+ const issue=cells[26]!=="0"||blocked.length?"입구에서 모든 빈칸과 각 시설 옆까지 통로를 연결하세요.":!counts[3]||!counts[4]||counts[1]+counts[2]<1?"카운터·설비와 좌석 또는 진열대가 필요합니다.":"";
+ const retail=[2,3,5,6].includes(kind);
+ const capacity=Math.min(34,counts[3]*10,counts[1]*(retail?2:4)+counts[2]*(retail?5:2));
+ const service=Math.min(8,counts[4]*2+Math.min(2,counts[3]));
+ const upkeep=(counts[1]+counts[2]*2+counts[3]*3+counts[4]*4)*50*scale;
+ return {fees,blocked,issue,capacity,service,cost,upkeep}
+}
+type Outlet={floor?:string;scale?:number;handover?:{price:number;deposit:number;rent:number};late?:Job;chain?:{hq:number;active:boolean;left:number};plan?:number;boss:string;name:string;kind:number;stock:number;level:number;price:number;hours:number;sign:number;due:number;profit:number;sales:number;cost:number;tax:number;closed:boolean;age:number;job?:Job}
 type Job={start?:number;hours?:number;resident?:number;ai?:string;part:boolean;wage:number;apps:string[];worker?:string;due:number;reserve:number}
 const shops=["카페","음식점","편의점","의류점","호텔","운송사","전자공방","디자인실"];
 function lotOwner(r:Room,n:number){return Object.values(r.players).find(p=>p.port?.sites.some(s=>s.lot===n))}
@@ -3306,7 +3334,7 @@ function publicBlocks(r:Room,id:string){
   const view=(j?:Job)=>j&&{start:j.start,hours:j.hours,part:j.part,wage:j.wage,worker:j.ai||name(j.worker),mine:j.worker===id,applied:j.apps.includes(id),apps:run?j.apps.map(name):[]};
   return [n,{fresh:z.fresh,build:z.build,family:z.family,sale:z.sale&&{...z.sale,buyer:name(z.sale.buyer),mine:z.sale.buyer===id},lease:l&&{deposit:l.deposit,rent:l.rent,term:l.term,due:l.due,left:l.left,renew:l.renew,tenant:name(l.tenant),mine:l.tenant===id,applied:l.apps.includes(id),apps:own?l.apps.map(name):[]},
    store:t&&{handover:t.handover,stockOffer:t.handover?t.stock:undefined,name:t.name,boss:name(t.boss),mine:run,kind:t.kind,level:t.level,plan:t.plan||0,sign:t.sign,closed:t.closed,
-   ...(run?{stock:t.stock,price:t.price,hours:t.hours,profit:t.profit,sales:t.sales,cost:t.cost,tax:t.tax,due:t.due}:{}),
+   ...(run?{floor:t.floor,stock:t.stock,price:t.price,hours:t.hours,profit:t.profit,sales:t.sales,cost:t.cost,tax:t.tax,due:t.due}:{}),
    chain:t.chain,requests:run?Object.keys(r.city?.blocks||{}).map(Number).filter(k=>r.city!.blocks![k].store?.chain?.hq===+n):undefined,
    late:view(t.late),job:view(j)}}]
 
@@ -3404,6 +3432,14 @@ function townAction(r:Room,p:Player,b:any){
   if(!valid(b.kind,s.i===6?0:5,s.i===6?4:7)||typeof b.name!=="string"||!/^[-가-힣A-Za-z0-9 ]{2,16}$/.test(b.name.trim())||!spend(100000*scale))return error;
   z.store={scale,boss:uid,name:b.name.trim(),kind:b.kind,stock:30,level:1,price:0,hours:8,sign:0,due:e.cycle+20,profit:0,sales:0,cost:0,tax:0,closed:false,age:0};
   text="개업 · 재고 30개 포함";amount=100000*scale
+ }else if(t&&t.boss===uid&&action==="fitout"){
+  const prior=t.floor||"0".repeat(30);
+  if(typeof b.floor!=="string"||b.floor.length!==30||!/^[0-4]+$/.test(b.floor)||b.floor===prior||b.prior!==prior)return error;
+  const info=floorStats(b.floor,prior,t.kind,scale);
+  if(info.issue)return info.issue;
+  amount=info.cost;
+  if(amount!==b.cost||amount&&!spend(amount))return error;
+  t.floor=b.floor;text="매장 시설 시공"
  }else if(t&&t.boss===uid&&action==="decorate"){
   if(!valid(b.price,-1,1)||![6,8,12].includes(b.hours)||!valid(b.sign,0,3))return error;
   if(!valid(b.plan,0,63))return error;t.plan=b.plan;t.sign=b.sign;t.hours=b.hours;t.price=b.price;text="간판·영업 설정"
@@ -3499,7 +3535,10 @@ function advanceBlocks(r:Room,e:EconMarket){
   for(const [k,h] of city.people.entries()){
    const zone=zones[h.district],job=entries.some(z=>z.store?.job?.resident===k||z.store?.late?.resident===k);
    const housed=entries.some(z=>z.family?.resident===k);
-   h.income=Math.round((job?3500:6500+k%4*700)*zone.flow*e.demand);
+   // One commuting household per district. Local employment replaces outside wages.
+   const commuter=k>=18&&!job;
+   h.income=Math.round((commuter?1250000:job?3500:6500+k%4*700)*zone.flow*e.demand);
+   if(commuter)h.income=Math.min(Math.max(0,5000000-h.cash),Math.round(h.income*.52)); // after off-map living expenses
    h.cash+=h.income;
    h.spend=Math.max(0,Math.min(1800000-zone.budget,Math.floor(h.cash*.15),Math.round((housed?11500:8400)*(1+k%3*.09)*zone.flow)));
    h.cash-=h.spend;zone.budget+=h.spend
@@ -3551,7 +3590,8 @@ function advanceBlocks(r:Room,e:EconMarket){
     if(!t.closed){
      const rivals=competition.get(district(city,n)+"/"+t.kind)||0;
      const reach=brands.get(brand(t))?.size||1;
-     const zone=zones[district(city,n)],service=(t.plan||0).toString(2).split("1").length-1;
+     const layout=t.floor?floorStats(t.floor,t.floor,t.kind,t.scale||1):null;
+     const zone=zones[district(city,n)],service=layout?.service??(t.plan||0).toString(2).split("1").length-1;
      const hq=t.chain?.active?blocks[t.chain.hq]?.store:undefined;
      const franchisor=hq&&!hq.closed&&r.players[hq.boss];
      const staffing=[t.job,t.late].reduce((v,j)=>{
@@ -3563,9 +3603,9 @@ function advanceBlocks(r:Room,e:EconMarket){
      const demand=(franchisor?1.12:1)*(1+.03*Math.min(3,reach-1))*zone.flow*e.demand*(.72+Math.random()*.55)*(1-t.price*.24)*(s.metro?Math.min(1.8,(s.value/1e10)**.2):s.factor**.4)*(1+Math.min(20,t.age)*.008)/(1+.22*Math.max(0,rivals-1));
      const scale=t.scale||1;
      const ticket=scale*Math.round([1820,2020,1620,2130,2430,1910,2200,1860][t.kind]*(1+t.price*.15));
-     const units=Math.min(t.stock,Math.floor(zone.budget*scale/ticket),4+(6-service)*3+t.level,Math.floor((3+service+t.level*2+staffing)*t.hours/8*demand));
+     const units=Math.min(t.stock,Math.floor(zone.budget*scale/ticket),layout?.capacity??(4+(6-service)*3+t.level),Math.floor((3+service+t.level*2+staffing)*t.hours/8*demand));
      const gross=units*ticket;
-     const energy=scale*Math.ceil((100+t.kind*8)*t.hours*(e.quotes[1].ref/products[1][3])+t.level*400);
+     const energy=(layout?.upkeep||0)+scale*Math.ceil((100+t.kind*8)*t.hours*(e.quotes[1].ref/products[1][3])+t.level*400);
      const royalty=franchisor?Math.floor(gross*.05):0,tax=Math.floor(gross*.04),delta=gross-energy-tax-royalty;
      if(townCash(r,p)+delta<0){t.closed=true;houseLog(p,n,"비용 부족 · 휴업",0)}
      else{

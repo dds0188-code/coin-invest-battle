@@ -225,6 +225,19 @@ try{
  game=new GameRoom({storage},{})
  await advance(1)
  await act(4,'openShop',n,{name:"한빛로스터리",kind:0})
+ const prior='0'.repeat(30),floor='440044000000101101000000230030',fitCost=97500000
+ const fit={prior,floor,cost:fitCost}
+ await act(6,'fitout',n,fit,true)
+ await act(4,'fitout',n,{...fit,cost:0},true)
+ await act(4,'fitout',n,{...fit,floor:'4'.repeat(30)},true)
+ const beforeFit=await get(4)
+ const request={...form(beforeFit,'fitout',n),town:true,...fit}
+ await Promise.all([send(4,'economy',request),send(4,'economy',request,true)])
+ game=new GameRoom({storage},{})
+ const fitted=await get(4)
+ assert.equal(fitted.me.cash,beforeFit.me.cash-fitCost)
+ assert.equal(fitted.city.blocks[n].store.floor,floor)
+ assert.equal((await get(6)).city.blocks[n].store.floor,undefined)
  await act(4,'listShop',n,{price:85000000})
  const first=(await get(5)),owner=(await get(4)).me.cash
  const takeover={...form(first,'buyShop',n),town:true}
@@ -232,6 +245,7 @@ try{
  const result=await get(5),unit=result.city.blocks[n]
  assert.equal(result.city.owned.find(x=>x[0]===n)[3],user(4).username)
  assert.equal(unit.store.boss,user(5).username)
+ assert.equal(unit.store.floor,floor)
  assert.equal((await get(4)).me.cash,owner+85000000)
  assert.equal(first.me.cash-result.me.cash,85000000+unit.lease.deposit)
  await act(5,'recruit',n,{start:21,hoursShift:5,wage:3800000},true)
