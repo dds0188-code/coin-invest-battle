@@ -3,7 +3,7 @@ type Account = {version?:number;observed?:number;lastSeen?:number; id:string; us
 type Session = {version?:number; userId:string; expiresAt:number };
 type RoomVisit = { code:string; isHost:boolean; startingCash:number; duration:number; maxPlayers:number; visitedAt:number };
 type Identity = {pin?:string;admin?:boolean;userId:string;username:string};
-type Coin = { localFlow?:number; trendBase?:number; mid?:number; previousSpot?:number; imbalance?:number; impulseAt?:number; printRange?:number[]; pressureWon?:number; index?:number; fundingRate?:number; recentWon?:number;trackedWon?:number; activity?:number[]; pool?:LimitOrder[]; spotUnits?:number; sampledUnits?:number; futuresDepth?:{price:number;side:string;remaining:number}[]; depth?:{buy:number;sell:number}; symbol:string; name:string; price:number; change:number; open?:number; high?:number; low?:number; volume?:number; tickTrades?:number };
+type Coin = { cycleBeta?:number; localFlow?:number; trendBase?:number; mid?:number; previousSpot?:number; imbalance?:number; impulseAt?:number; printRange?:number[]; pressureWon?:number; index?:number; fundingRate?:number; recentWon?:number;trackedWon?:number; activity?:number[]; pool?:LimitOrder[]; spotUnits?:number; sampledUnits?:number; futuresDepth?:{price:number;side:string;remaining:number}[]; depth?:{buy:number;sell:number}; symbol:string; name:string; price:number; change:number; open?:number; high?:number; low?:number; volume?:number; tickTrades?:number };
 type Results=Record<string,{net:number;capital:number;fees:number;funding:number;missing:boolean}>;
 type StyleBag={owned:{id:number;at:number;price:number}[];wear:number[];sets:number[][]}
 type Spin={showUntil?:number;id:string;close:number; bets:{uid:string;pick:string;stake:number;paid?:number}[]; result?:number}
@@ -651,7 +651,7 @@ function marketCycle(room:Room,now:number,trend:string){
   const options=choices[previous||""]||["bull","bear","sideways","alt"];
   const next=trend!==previous&&trend!=="sideways"&&Math.random()<.22?trend:options[Math.floor(Math.random()*options.length)];
   room.regime=room.manualRegime||(!room.season&&tick>0&&previous?previous:next);
-  room.regimeUntil=tick+span(36,96);
+  room.regimeUntil=tick+span(26,72);
   room.season={start:tick,phase:"",until:tick,strength:.72+Math.random()*.64,flow:0,noise:0};
  }
  const state=room.manualRegime||room.regime||"sideways",cycle=room.season;
@@ -660,13 +660,13 @@ function marketCycle(room:Room,now:number,trend:string){
   const age=(tick-cycle.start)/Math.max(1,room.regimeUntil-cycle.start);
   const roll=Math.random();
   cycle.until=tick+span(4,13);
-  const pullback=roll<(age<.6?.16:.32);
+  const pullback=roll<(age<.6?.23:.42);
   const push=age>.45&&roll>.78;
   cycle.phase=state==="sideways"?(roll<.5?"매수 탐색":"매도 우위"):
    pullback?(direction<0?"반등":"조정"):age<.17?(direction<0?"매물 출회":"축적"):
    push?(direction<0?"투매":"과열"):state==="alt"?"순환매":direction<0?"약세 확산":"상승 확산";
   cycle.flow=state==="sideways"?(roll<.5?.32:-.32):
-   cycle.strength*(pullback?-.7:age<.17?.47:push?1.74:1.04);
+   cycle.strength*(pullback?-1.08:age<.17?.47:push?1.46:1.04);
  }
  if(!room.themeUntil||tick>=room.themeUntil){
   const active=new Set(room.coins.filter(c=>c.symbol!=="BTC").map(c=>sector(c.symbol)));
@@ -696,14 +696,18 @@ function marketCycle(room:Room,now:number,trend:string){
   const share=room.coins.filter(c=>c!==btc&&sector(c.symbol)===room.theme).length/Math.max(1,room.coins.length-1);
   for(const c of room.coins){
    const hot=c!==btc&&sector(c.symbol)===room.theme;
-   const sensitivity=c===btc?1:protectedAsset(c.symbol)?1.06:sector(c.symbol)==="밈"?1.38:1.18;
+   // Stable differences in ordinary participation. Stress temporarily couples markets.
+   const stress=clamp((Math.abs(delta)-.004)*42+(state==="bear"&&cycle.flow>0?.26:0),0,1);
+   const beta0=c.cycleBeta??=protectedAsset(c.symbol)?.65+Math.random()*.28:.12+Math.random()*.65;
+   const sensitivity=c===btc?1:beta0+(1.12-beta0)*stress;
    const bias=state==="alt"?0:state==="sideways"?.48:direction;
    const rotation=c===btc?0:((hot?1:0)-share)*(state==="alt"?.0022*(.68+.32*cycle.flow):.00056);
    // Persistent local demand is independent of the initial price and player positions.
-   c.localFlow=.84*(c.localFlow||0)+(Math.random()-.5)*.00165;
-   const drift=sensitivity*(.00094*bias*cycle.flow+cycle.noise+rotation+c.localFlow)*tempo;
+   const persistence=Math.pow(.958,seconds/15/Math.sqrt(pace));
+   c.localFlow=persistence*(c.localFlow||0)+(Math.random()-.5)*Math.sqrt(1-persistence*persistence)*(protectedAsset(c.symbol)?.0021:.0037);
+   const drift=(sensitivity*(.00094*bias*cycle.flow+cycle.noise)+rotation+c.localFlow)*tempo;
    shock(c,drift*(.45+Math.random()*1.1));
-   if(c===btc||Math.abs(delta)<.0005||Math.random()>(delta<0?.88:.62))continue;
+   if(c===btc||Math.abs(delta)<.0005||Math.random()>(.22+.66*stress))continue;
    const beta=(protectedAsset(c.symbol)?.45:sector(c.symbol)==="밈"?1.08:.76)*(delta<0?1.23:.85);
    (room.echo??=[]).push({symbol:c.symbol,tick:tick+1+Math.floor(Math.random()*3),move:.28*Math.tanh(delta/.28)*beta*(.24+Math.random()*.69)*(Math.abs(delta)<.006?.2:1)});
   }
@@ -1133,7 +1137,9 @@ export function simulateTraders(room:Room,now:number,regime:string){
   const jitter=Math.random()*2-1;
   const crowd=flow===asset?Math.tanh((asset.imbalance||0)*7):0;
   const psychology=[i%2?.48:-.26,-.48,1.16,-.74,inventory>.1?-.85:.22,.48,-.38][g]*crowd;
-  const score=psychology+.34*reserve+[
+  // Desks can take profits during a rally or accumulate in a sell-off.
+  const unwind=Math.tanh(dist*9)*(g===4||g===6?.34:g===5?.16:0);
+  const score=psychology+.34*reserve-unwind+[
    (i%2?1:-1)*trend*.65+jitter,
    -.6*trend+exposure*.46+jitter,
    trend*1.6+signal+mood*.38+jitter*.65,
@@ -2598,16 +2604,19 @@ export class GameRoom {
    c.open??=previous;c.high=Math.max(c.high??c.price,c.price);c.low=Math.min(c.low??c.price,c.price);
   }
   if(Math.random()<(room.settings.mode==="chaos" ? 0.32 : room.settings.mode==="risk" ? 0.12 : 0.045)){
-   const coin=room.coins[Math.floor(Math.random()*room.coins.length)],positive=Math.random()>.5;
+   const coin=room.coins[Math.floor(Math.random()*room.coins.length)];
+   const stretch=Math.log(coin.price/(coin.trendBase||coin.price));
+   const positive=Math.random()>.5+.14*Math.tanh(stretch*7);
    const mood=(regime==="bull"?1:regime==="bear"?-1:0)*clamp(room.season?.flow??1,-1,1);
-   const surprise=clamp(1+(positive?1:-1)*(.18*mood+.25*Math.tanh((coin.imbalance||0)*6)-.4*Math.tanh(coin.change*2)),.38,1.5);
-   const impact=(0.025+Math.random()*0.065)*(positive?1:-1)*surprise,previous=coin.price;
+   const surprise=clamp(1+(positive?1:-1)*(.18*mood+.25*Math.tanh((coin.imbalance||0)*6)-.4*Math.tanh(stretch*6)),.38,1.5);
+   const disruption=!positive&&!protectedAsset(coin.symbol)&&Math.random()<.09;
+   const impact=(disruption?.11+Math.random()*.12:0.025+Math.random()*0.065)*(positive?1:-1)*surprise,previous=coin.price;
    coin.price=Math.max(coin.price*0.05,coin.price*(1+impact));coin.change=coin.price/(coin.open||previous)-1;
-   const headlines=positive?["대형 기관의 매집 소식에 매수세 유입","생태계 확장 발표, 투자 심리 개선","주요 파트너십 공개로 거래량 급증","기술 업그레이드 기대감 확산"]:["대규모 물량 출회로 매도 압력 확대","규제 우려 확산, 위험자산 회피 심리","프로젝트 악재 보도로 투자 심리 위축","레버리지 청산 여파로 변동성 확대"];
+   const headlines=disruption?["[모의] 핵심 서비스 중단으로 투자 심리 급랭","[모의] 대규모 물량 잠금 해제 소식에 매도 집중"]:positive?["대형 기관의 매집 소식에 매수세 유입","생태계 확장 발표, 투자 심리 개선","주요 파트너십 공개로 거래량 급증","기술 업그레이드 기대감 확산"]:["대규모 물량 출회로 매도 압력 확대","규제 우려 확산, 위험자산 회피 심리","프로젝트 악재 보도로 투자 심리 위축","레버리지 청산 여파로 변동성 확대"];
    room.events.unshift({id:rand(6),text:coin.symbol+" · "+headlines[Math.floor(Math.random()*headlines.length)],t:now,sentiment:positive?"positive":"negative",impact});
    coin.high=Math.max(coin.high??coin.price,coin.price);coin.low=Math.min(coin.low??coin.price,coin.price);
-   // Market-wide sentiment spillover: correlated assets react, but with smaller differentiated shocks.
-   const peers=room.coins.filter(item=>item.symbol!==coin.symbol).sort((a,b)=>Math.abs(b.price/Math.max(b.open||b.price,1)-1)-Math.abs(a.price/Math.max(a.open||a.price,1)-1)).slice(0,5);
+   // Propagate only through relevant sectors. BTC already has its own delayed channel.
+   const peers=coin.symbol==="BTC"?[]:room.coins.filter(item=>item!==coin&&item.symbol!=="BTC"&&sector(item.symbol)===sector(coin.symbol)&&Math.random()<.45).slice(0,3);
    for(const peer of peers){const beta=0.08+Math.random()*0.16,spill=impact*beta,oldPrice=peer.price;peer.price=Math.max(peer.price*0.05,peer.price*(1+spill));peer.change=peer.price/(peer.open||oldPrice)-1;peer.high=Math.max(peer.high??peer.price,peer.price);peer.low=Math.min(peer.low??peer.price,peer.price);}
    room.events=room.events.slice(0,20);
   }
