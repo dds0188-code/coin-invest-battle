@@ -19,7 +19,7 @@ for(const p of Object.values(state.players)){
 }
 const initial=await get(0)
 assert.equal(initial.me.total,11388000)
-assert.deepEqual(initial.city.owned.map(x=>x[0]),[145,146,147])
+assert.deepEqual(initial.city.owned.filter(x=>!x[3].startsWith("AI ")).map(x=>x[0]),[145,146,147])
 assert.ok(!JSON.stringify(initial.city).includes('user-'))
 assert.equal(initial.me.port.sites[0].debt,200000)
 game=new GameRoom({storage},{})
@@ -27,23 +27,18 @@ assert.deepEqual((await get(0)).city,initial.city)
 const form=(r,action,lot,price)=>({action,lot,price,seq:r.me.port?.seq||0,rev:r.city.rev,cycle:r.economy.cycle,attempt:0})
 const list=form(initial,'listLot',145,1500000)
 await send(1,'economy',list,true)
-await send(0,'economy',list)
-const first=form(await get(1),'buyLot',145,1500000)
-await send(0,'economy',form(await get(0),'listLot',145,1550000))
-await send(1,'economy',first,true)
-const bid=form(await get(1),'buyLot',145,1550000)
-await Promise.all([send(1,'economy',bid),send(2,'economy',bid,true)])
-await send(1,'economy',bid,true)
-const a=await get(0),b=await get(1),c=await get(2)
-assert.equal(a.me.cash,10000000+1519000+88000-200000)
-assert.equal(b.me.cash,8375000)
-assert.equal(c.me.total,11388000)
-assert.equal(b.me.port.sites.length,2)
-assert.equal(b.city.owned.filter(x=>x[0]===145).length,1)
-assert.equal(a.me.total+b.me.total,2*11388000-31000)
-assert.equal(b.city.owned.find(x=>x[0]===145)[3],user(1).username)
+await send(0,'economy',list,true)
+const seed=db.get("room")
+for(const p of Object.values(seed.players))p.cash=500000000000
+game=new GameRoom({storage},{})
+const a=await get(0),c=await get(2)
+const lotPrice=async n=>{
+ const r=await get(0),z=Math.floor((n-1)/24),j=(n-1)%24,i=5+(j%6<3?z%3:j%3)
+ const size=((i===7?2:5)+j%(i===7?3:6))*((i===7?950:270)+j%5*55)
+ return Math.round(r.economy.offers[i]*(Math.max(3500000000,Math.round(size*[3100000,4500000,2150000][i-5]*[1.55,1.28,1,.89,1.06,.81][z]/10000)*10000)/[1500000,3600000,7200000][i-5])*r.city.growth[z])
+}
 await send(0,'economy',{...form(a,'take',1,0),i:5},true)
-const price=Math.round(a.economy.offers[5]*1.13)
+const price=await lotPrice(1)
 await Promise.all([send(0,'economy',form(a,'buyLot',1,price)),send(2,'economy',form(c,'buyLot',1,price),true)])
 assert.equal((await get(2)).city.owned.filter(x=>x[0]===1).length,1)
 console.log('City titles: legacy migration, replay, competing purchases, price revision, cash/debt conservation OK')
@@ -52,7 +47,7 @@ const act=async(i,action,lot,extra={},fail=false)=>{
  return send(i,'economy',{...form(v,action,lot),town:true,...extra},fail)
 }
 const listLot=async(i,action,n,price)=>send(i,'economy',form(await get(i),action,n,price))
-const buyer=await listLot(0,'buyLot',25,Math.round((await get(0)).economy.offers[6]*.99))
+const buyer=await listLot(0,'buyLot',25,await lotPrice(25))
 const v=buyer.me.port.sites.find(s=>s.lot===25).value
 await act(0,'offerLease',25,{deposit:500000,rent:5000,term:3})
 const start=(await get(2)).me
@@ -67,7 +62,15 @@ await act(1,'applyJob',25)
 await act(2,'hire',25,{index:0})
 await act(0,'openShop',25,{name:"무단",kind:0},true)
 await listLot(0,'listLot',25,v)
-await listLot(1,'buyLot',25,v)
+const stale=form(await get(1),'buyLot',25,v)
+await listLot(0,'listLot',25,v+1)
+await send(1,'economy',stale,true)
+await listLot(0,'listLot',25,v)
+const pair=async()=> (await get(0)).me.total+(await get(1)).me.total
+const balance=await pair(),bid=form(await get(1),'buyLot',25,v)
+await Promise.all([send(1,'economy',bid),send(2,'economy',bid,true)])
+await send(1,'economy',bid,true)
+assert.equal(await pair(),balance-Math.ceil(v*.02))
 game=new GameRoom({storage},{})
 const loaded=await get(0)
 assert.equal(loaded.city.blocks[25].lease.tenant,user(2).username)
@@ -76,7 +79,7 @@ assert.ok(!JSON.stringify(loaded.city).includes("user-"))
 assert.equal(loaded.city.blocks[25].store.stock,undefined)
 const prior=(await get(1)).me.cash
 for(let i=0;i<20;i++)await game.alarm()
-assert.equal((await get(1)).me.cash,prior+8000)
+assert.equal((await get(1)).me.cash,prior+8000-(await get(1)).me.port.taxPaid)
 assert.equal((await get(2)).city.blocks[25].lease.left,2)
 await act(2,'renew',25);await act(1,'extend',25)
 await act(1,'endJob',25)
@@ -101,7 +104,7 @@ const outlet=(await get(1)).city.blocks[25].store
 assert.match(outlet.job.worker,/^AI /)
 assert.ok(outlet.stock<60&&outlet.stock>=0&&outlet.sales>0)
 console.log('FX stock conversion, AI hiring, sale and payroll OK')
-await listLot(1,'buyLot',26,Math.round((await get(1)).economy.offers[6]*1.04))
+await listLot(1,'buyLot',26,await lotPrice(26))
 await act(1,'openShop',26,{kind:0,name:'테스트점'})
 await act(2,'dispatch',26,{target:25},true)
 const sender=await get(1)
@@ -133,8 +136,9 @@ try{
  const lotVal=async i=>(await get(i)).me.port.sites.find(x=>x.lot===1).value
  const bidPrice=Math.ceil(await lotVal(0)*1.06)
  await act(0,'auction',1,{bid:bidPrice})
- await act(1,"bid",1,{bid:bidPrice},true)
+ await act(0,"bid",1,{bid:bidPrice},true)
  await send(3,"public",{policy:1})
+ db.get('room').players['user-3'].cash=500000000000;game=new GameRoom({storage},{})
  const pre=(await get(3)).me
  await act(3,"bid",1,{bid:bidPrice})
  assert.equal((await get(3)).me.total,pre.total)
@@ -160,7 +164,7 @@ try{
  await ticks(60)
  assert.ok(!(await get(0)).city.blocks[1]?.family)
  console.log('Outbid refund, auction restart, negotiated sale, construction, AI lease expiry OK')
- const shop=await listLot(0,'buyLot',27,Math.round((await get(0)).economy.offers[6]*1.09))
+ const shop=await listLot(0,'buyLot',27,await lotPrice(27))
  await act(0,'openShop',27,{kind:0,name:'가맹점'})
  const ref=(await get(0)).economy.quotes
  const price10=9*Math.max(600,Math.round(1000*(.6+.4*ref[7].ref/1410))),fee=Math.ceil(600*ref[0].ref/102000)
@@ -199,6 +203,16 @@ try{
  assert.equal(opened.city.blocks[25].store.stock,received.city.blocks[25].store.stock-20)
  await act(0,'contribute',27,{goods:0},true)
  console.log("Wholesale settlement and district build",price10,fee,opened.city.works[1])
+ const pay=price10/9*10+3600
+ await act(0,'rush64',27,{pay})
+ const before=await get(3)
+ await act(3,'meal',27,{cost:before.city.blocks[27].store.meal})
+ const m=await get(3),cost=pay-3600+m.city.routes[1].cost
+ const shipment={...form(m,"deliver",27),town:true,pay,cost}
+ const stock=(await get(0)).city.blocks[27].store.stock
+ await Promise.all([send(3,"economy",shipment),send(3,"economy",shipment,true)])
+ assert.equal((await get(3)).me.cash,m.me.cash+pay-cost)
+ assert.equal((await get(0)).city.blocks[27].store.stock,stock+10)
  await act(0,'affiliate',27,{branch:25})
  await act(1,'approveBrand',25,{branch:27})
  await act(0,'recruit',27,{part:false,wage:4000})
@@ -206,9 +220,9 @@ try{
  await act(1,'applyJob',27);await act(0,'hire',27,{index:0})
  await act(1,'applyJob',27,{late:true});await act(0,'hire',27,{late:true,index:0},true)
  await act(2,'applyJob',27,{late:true});await act(0,'hire',27,{late:true,index:1})
- const w=(await get(2)).me.cash
+ const w=(await get(2)).me.cash,prevTax=(await get(2)).me.port.taxPaid
  await ticks(20)
- assert.equal((await get(2)).me.cash,w+2500)
+ assert.equal((await get(2)).me.cash,w+2500-((await get(2)).me.port.taxPaid-prevTax))
  const outlet=(await get(0)).city.blocks[27].store
  assert.equal(outlet.chain.left,5)
  assert.ok((await get(1)).me.port.log.some(x=>x[2].includes('가맹료 수입')&&x[3]===Math.floor(outlet.sales*.05)))
@@ -324,3 +338,52 @@ try{
  assert.equal(paused.stars,1)
  console.log("12 plots, 24 households, deposit maturity and cancellation, competing construction and shop acquisitions, AI payroll and consumption OK")
 }finally{Math.random=original}
+
+await send(7,'public',{policy:1})
+const start64=await get(7),blocks64=Object.entries(start64.city.blocks)
+const job64=+blocks64.find(([,b])=>b.store?.boss==="AI 한빛상회"&&b.store?.job&&!b.store.job.worker)[0]
+const place=+blocks64.find(([n,b])=>b.lease&&!b.lease.tenant&&start64.city.owned.some(v=>v[0]===+n&&v[1]===6&&v[3]==="AI 한빛상회"))[0]
+await act(7,'applyJob',job64);await act(7,'applyLease',place)
+await act(7,'openShop',place,{kind:0,name:'입주점'})
+await act(7,'renew',place)
+const route=(await get(7)).city.routes[0]
+await act(7,'route',1,route);await act(7,'route',1,route,true)
+game=new GameRoom({storage},{})
+for(let t=0;t<20;t++)await game.alarm()
+const tenant64=await get(7)
+assert.ok(tenant64.me.port.log.some(row=>row[2]==="급여 지급"))
+assert.equal(tenant64.city.blocks[place].lease.left,23)
+await act(7,'closeShop',place);await act(7,'moveOut',place);await act(7,'endJob',job64)
+console.log('AI contracts + shop + work + route OK',place,job64)
+for(let n=50;n<82&&(await get(3)).me.port.sites.length<14;n++){
+ if(!(await get(3)).city.owned.some(x=>x[0]===n))await listLot(3,"buyLot",n,await lotPrice(n))
+}
+assert.ok((await get(3)).me.port.sites.length>=14)
+db.get("room").players["user-3"].cash=0
+game=new GameRoom({storage},{})
+for(let t=0;t<20;t++)await game.alarm()
+const bill=(await get(3)).me.port
+assert.ok(bill.taxDue>0&&bill.sites.length>=14)
+console.log("Uncapped holding and arrears",bill.sites.length,bill.taxDue)
+const sim=db.get('room')
+sim.players['user-3'].cash=1000000000
+game=new GameRoom({storage},{})
+const savedRand=Math.random
+try{
+ Math.random=()=>.5
+ const cycle=async count=>{for(let j=0;j<count;j++)await game.alarm()}
+ await cycle(20)
+ assert.equal((await get(3)).me.port.taxDue,0)
+ const snapshot=db.get("room")
+ snapshot.city.firms[0].cash=200000000000
+ snapshot.economy.cycle=20*Math.ceil(snapshot.economy.cycle/20)+19
+ game=new GameRoom({storage},{})
+ const r=await get(3),site=r.me.port.sites.find(s=>s.i===5)
+ await listLot(3,'listLot',site.lot,Math.ceil(site.value*.995))
+ Math.random=()=>.3;await cycle(1);Math.random=()=>.5
+ const sale=(await get(3)).city.owned.find(x=>x[0]===site.lot)
+ assert.equal(sale[3],"AI 강변주택")
+ await cycle(20)
+ assert.ok(db.get('room').city.firms[0].port.taxPaid>0)
+ console.log('Tax recovery + AI purchase and tax',sale[0],sale[6])
+}finally{Math.random=savedRand}

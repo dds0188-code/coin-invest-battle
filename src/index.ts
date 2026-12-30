@@ -2271,7 +2271,7 @@ export class GameRoom {
     if(block?.sale&&body.i>=5&&["sellSite","borrow","draw"].includes(body.action))return fail("입찰 중에는 매각·추가 대출·인출 불가",409);
     if(block?.lease?.tenant&&["draw","borrow"].includes(body.action)&&body.i>=5)return fail("입주 중에는 건물 운영금 회수와 추가 대출이 제한됩니다.",409);
     if(body.action==="sellSite"&&body.i>=5&&(block?.lease||block?.store))return fail("계약 또는 영업 중인 건물은 즉시 매각할 수 없습니다.",409);
-    const error=body.town===true?townAction(room,p,body):body.action==="listLot"||body.action==="buyLot"?cityTrade(room,p,e,body,budget):ecoAction(p,e,body,budget,room);
+    const error=body.town===true?townAction(room,p,body,budget):body.action==="listLot"||body.action==="buyLot"?cityTrade(room,p,e,body,budget):ecoAction(p,e,body,budget,room);
     if(!error&&body.action==="sellSite"&&body.lot)room.city!.rev++;
     if(error)return fail(error,409);
     markTown(room);
@@ -2940,8 +2940,8 @@ type Depth=[number,number][];
 type EconMarket={seq:number;cycle:number;demand:number;interest:number;event:string;offers:number[];
  quotes:{price:number;ref:number;history:number[];ask:Depth;bid:Depth;volume:number}[]};
 type EOrder={id:number;i:number;buy:boolean;limit:number;left:number;held:number;gross:number};
-type Site={wear?:number;metro?:boolean;built?:boolean;lot?:number;ask?:number;debt:number;factor:number;i:number;basis:number;value:number;fund:number;policy:number;vacancy:number;income:number;cost:number;net:number;due:number};
-type Portfolio={saving?:{principal:number;due:number;interest:number};seq:number;units:number[];basis:number[];orders:EOrder[];sites:Site[];log:(string|number)[][]};
+type Site={levy?:number;lastTax?:number;wear?:number;metro?:boolean;built?:boolean;lot?:number;ask?:number;debt:number;factor:number;i:number;basis:number;value:number;fund:number;policy:number;vacancy:number;income:number;cost:number;net:number;due:number};
+type Portfolio={taxDue?:number;taxPaid?:number;taxClock?:number;taxFloat?:number;routeUntil?:number;meals?:number;saving?:{principal:number;due:number;interest:number};seq:number;units:number[];basis:number[];orders:EOrder[];sites:Site[];log:(string|number)[][]};
 const portfolio=():Portfolio=>({seq:0,units:products.map(()=>0),basis:products.map(()=>0),orders:[],sites:[],log:[]});
 function quoteBook(ref:number,i:number){
  const side=(dir:number):Depth=>[1,2,3,4,5].map(n=>[Math.max(1,ref+dir*Math.ceil(ref*(i>=7?.00035:.001)*n)),Math.ceil(products[i][5]*n*(.7+Math.random()*.6))]);
@@ -2950,7 +2950,7 @@ function quoteBook(ref:number,i:number){
 function economy():EconMarket{
  return {seq:0,cycle:0,demand:1,interest:.035,event:"모의 경제 · 시장 개장",offers:sites.map(s=>s[1]),quotes:products.map((s,i)=>({price:s[3],ref:s[3],history:[s[3]],volume:0,...quoteBook(s[3],i)}))}
 }
-const ecoValue=(a:Portfolio,e:EconMarket)=>(a.saving?.principal||0)+a.orders.reduce((v,o)=>v+o.held,0)+a.units.reduce((v,q,i)=>v+q*e.quotes[i].ref,0)+a.sites.reduce((v,s)=>v+s.fund+s.value-s.debt,0);
+const ecoValue=(a:Portfolio,e:EconMarket)=>(a.saving?.principal||0)-(a.taxDue||0)+a.orders.reduce((v,o)=>v+o.held,0)+a.units.reduce((v,q,i)=>v+q*e.quotes[i].ref,0)+a.sites.reduce((v,s)=>v+s.fund+s.value-s.debt,0);
 function ecoLog(a:Portfolio,...data:(number|string)[]){a.log.unshift([Date.now(),...data]);a.log.length=Math.min(40,a.log.length)}
 const ecoFee=(gross:number)=>Math.ceil(gross/1000);
 function releaseEco(p:Player,o:EOrder){
@@ -3087,7 +3087,7 @@ function advanceEconomy(room:Room){
   q.history.push(q.price);if(q.history.length>60)q.history.shift();
   Object.assign(q,quoteBook(q.ref,i))
  });
- const players=Object.values(room.players).filter(p=>p.port&&!p.out);
+ const players=Object.values(room.players).filter(p=>p.port&&!p.out).concat(firms64(room));
  if(e.cycle%20===0&&room.city?.growth){
   const c=room.city,activity=Array(6).fill(0);
   for(const [id,b] of Object.entries(c.blocks||{})){
@@ -3111,10 +3111,28 @@ function advanceEconomy(room:Room){
    const d=a.saving;delete a.saving;cashMove(p,d.principal+d.interest);
    a.seq++;ecoLog(a,"한빛은행","만기 원리금 · 이자 "+d.interest.toLocaleString("ko-KR")+"원",d.principal+d.interest)
   }
+  // Accrue per active cycle. The obligation stays with the owner even after sale.
+  if(a.taxFloat||a.taxDue||a.sites.some(x=>x.lot)){
+   const due=a.taxClock=(a.taxClock||0)+1;
+   for(const x of a.sites)if(x.lot){
+    const amount=levy64(x.value,x.i)/240;
+    a.taxFloat=(a.taxFloat||0)+amount;x.levy=(x.levy||0)+amount;
+    if(due>=20){x.lastTax=Math.round(x.levy);x.levy=0}
+   }
+   if(due>=20){
+    a.taxClock=0;
+    const bill=Math.round(a.taxFloat||0);
+    a.taxFloat=0;a.taxDue=(a.taxDue||0)+bill;
+    const pay=Math.min(a.taxDue,Math.floor(townCash(room,p)));
+    if(pay&&cashMove(p,-pay)){a.taxDue-=pay;a.taxPaid=(a.taxPaid||0)+pay}
+    if(bill||pay)ecoLog(a,"한빛시","보유세 부과 "+bill.toLocaleString("ko-KR")+"원 · 미납 "+a.taxDue.toLocaleString("ko-KR")+"원",-pay)
+   }
+  }
   for(const s of [...a.sites]){
    const i=s.i;
    if(s.metro&&s.due<=e.cycle)s.wear=Math.min(.18,(s.wear||0)+.00025);
    s.value=Math.round(e.offers[i]*s.factor*(s.metro?(room.city?.growth?.[district(room.city,s.lot!)]||1)*(1-(s.wear||0)):1));
+   if(s.lot&&!s.metro&&s.factor<100&&s.ask){delete s.ask;room.city!.rev++;ecoLog(a,"HB-"+s.lot,"종전 소액권 등록 해제",0)}
    if(s.ask&&(s.ask<s.value*.98||s.ask>s.value*1.25)){delete s.ask;room.city!.rev++;ecoLog(a,"HB-"+s.lot,"시세 범위 이탈 · 등록 취소",0)}
    if(s.debt>0&&s.value*.98+s.fund<=s.debt){
     if(s.lot){clearBlock(room,s.lot);room.city!.rev++}a.sites=a.sites.filter(x=>x!==s);ecoLog(a,sites[i][0],"담보 부족 · 청산",0);continue
@@ -3132,11 +3150,12 @@ function advanceEconomy(room:Room){
     if(block?.lease||block?.store||block?.build||block?.family){
      // An owner-operated flagship occupies at most 10bn KRW of floor area.
      // Vacancies, market risk and building expenses apply to the remaining floors.
-     const mixed=s.metro&&block.store?.floor&&!block.lease&&!block.build&&!block.family&&base>1e10;
+     const localUnit=s.metro&&s.lot<=144&&!block.build;
+     const mixed=localUnit||s.metro&&block.store?.floor&&!block.lease&&!block.build&&!block.family&&base>1e10;
      if(mixed){
-      const share=1e10/base,interest=Math.ceil(s.debt*e.interest/12);
+      const share=localUnit?Math.min(.1,50000000/base):1e10/base,interest=Math.ceil(s.debt*e.interest/12);
       s.income=Math.floor(s.income*(1-share));s.vacancy*=1-share;
-      s.cost=interest+Math.ceil((s.cost-interest)*(1-share)+5000000)
+      s.cost=interest+Math.ceil((s.cost-interest)*(1-share)+(localUnit?3000:5000000))
      }else{
      s.income=0;s.vacancy=block.family||block.store||block.lease?.tenant?0:1;
      s.cost=Math.ceil(s.debt*e.interest/12)+Math.ceil(base*.0005);
@@ -3157,7 +3176,7 @@ function advanceEconomy(room:Room){
 // remain unavailable until the archived portfolio returns or is retired.
 type Household={cash:number;income:number;spend:number;district:number;name:string}
 type Works={goods:number;until:number;built:number;last:number}
-type City={works?:Record<number,Works>;metro?:number;growth?:number[];plots?:number;people?:Household[];investor?:{cash:number;lots:number[]};zones?:{budget:number;flow:number;text:string}[];blocks?:Record<number,CityBlock>;next:number;rev:number;sleep:Record<string,number[]>;sales:[number,number,number][]};
+type City={firms?:Player[];agency?:Player;drops?:Record<number,{period:number;count:number}>;works?:Record<number,Works>;metro?:number;growth?:number[];plots?:number;people?:Household[];investor?:{cash:number;lots:number[]};zones?:{budget:number;flow:number;text:string}[];blocks?:Record<number,CityBlock>;next:number;rev:number;sleep:Record<string,number[]>;sales:[number,number,number][]};
 function migrateCity(r:Room){
  if(!r.publicMarket)return false;
  let changed=!r.city;
@@ -3171,15 +3190,46 @@ function migrateCity(r:Room){
   c.people=Array.from({length:24},(_,k)=>({district:k%6,name:"AI "+["단비","하람","모아","보리"][Math.floor(k/6)]+" "+(k%6+1),income:0,spend:0,cash:75000+5000*k}));
   changed=true
  }
+ if(!c.agency){
+  r.economy??=economy();
+  const a=portfolio(),agency=c.agency={userId:"@local",username:"AI 한빛상회",cash:400000000000,port:a} as Player;
+  c.zones??=Array.from({length:6},()=>({budget:300000,flow:1,text:"일상 소비"}));
+  for(let d=0;d<6;d++)for(const kind of [6,6,5]){
+   const n=Array.from({length:24},(_,i)=>24*d+24-i).find(k=>lotSpecs(k).i===kind&&!lotOwner(r,k)&&!c.investor?.lots.includes(k)&&!Object.values(c.sleep).some(ids=>ids.includes(k))&&!c.blocks?.[k]);
+   if(!n)continue;
+   const {i,factor}=lotSpecs(n),value=Math.round(r.economy.offers[i]*factor);
+   const fund=Math.ceil(value*.05);
+   if(!cashMove(agency,-value-fund))continue;
+   a.sites.push({i,factor,value,basis:value,fund,metro:true,lot:n,debt:0,policy:0,vacancy:0,income:0,cost:0,net:0,due:r.economy.cycle+20});
+   const z:CityBlock=(c.blocks??={})[n]={};
+   if(i===6&&!a.sites.some(v=>district(c,v.lot!)===d&&c.blocks?.[v.lot!]?.store)){
+    const t=z.store={scale:1,boss:agency.userId,name:"AI 골목식당 "+(d+1),kind:d%3,stock:40,level:1,price:0,hours:12,sign:d%3,due:r.economy.cycle+20,profit:0,sales:0,cost:0,tax:0,closed:false,age:0};
+    agency.cash-=40*stockPrice(r.economy,t.kind);
+    staff64(agency,t,d)
+   }else agencyLease64(z,i,d)
+  }
+  c.firms=["AI 강변주택","AI 도심개발"].map((username,i)=>({username,userId:"@firm"+i,cash:65000000000,port:portfolio()} as Player));
+  c.rev++;changed=true
+ }
  return changed
 }
+function agencyLease64(z:CityBlock,i:number,d:number){
+ z.lease={deposit:i===5?90000:180000,rent:(i===5?1100:1900)+(5-d)*120,term:12,due:0,left:0,apps:[]}
+}
+function staff64(a:Player,t:Outlet,d:number){
+ const part=d%2===0,wage=part?2600:4800;
+ if(!t.job&&!t.closed&&a.cash>=wage&&cashMove(a,-wage))t.job={start:[9,8,14,12,18,15][d],hours:part?4:8,wage,part,reserve:wage,due:0,apps:[]}
+}
+function firms64(r:Room){return r.city?.agency?[r.city.agency,...(r.city.firms||[])]:[]}
+function cityActor(r:Room,id:string){return id==="@local"?r.city?.agency:r.players[id]}
 function cityView(r:Room,uid:string){
  if(!r.publicMarket||!r.city)return;
- const c=r.city,owned:[number,number,number,string,boolean,number,number,number][]=[];
+ const c=r.city,owned:[number,number,number,string,boolean,number,number,number,boolean?][]=[];
  for(const p of Object.values(r.players))for(const s of p.port?.sites||[]){
   if(s.lot)owned.push([s.lot,s.i,s.factor,p.userId===r.operator?"비공개":p.username,p.userId===uid,p.userId===r.operator?0:s.ask||0,s.value,s.wear||0])
  }
- return {works:c.works,pulse:districtPulse(c,r.economy?.cycle||0),metro:c.metro,growth:c.growth,people:c.people,plots:c.plots,investors:c.investor?.lots||[],zones:c.zones,blocks:publicBlocks(r,uid),rev:c.rev,owned,locked:Object.values(c.sleep).flat(),sales:c.sales}
+ for(const firm of firms64(r))for(const s of firm.port!.sites)owned.push([s.lot!,s.i,s.factor,firm.username,false,s.ask||0,s.value,s.wear||0,true]);
+ return {routes:cityRoutes(r,uid),works:c.works,pulse:districtPulse(c,r.economy?.cycle||0),metro:c.metro,growth:c.growth,people:c.people,plots:c.plots,investors:c.investor?.lots||[],zones:c.zones,blocks:publicBlocks(r,uid),rev:c.rev,owned,locked:Object.values(c.sleep).flat(),sales:c.sales}
 }
 function metroSpec(k:number){
  const z=Math.floor(k/72),j=k%72,t=(j*37+z*19)%71;
@@ -3192,32 +3242,45 @@ function metroSpec(k:number){
  return {i,floors,area,base,landmark,unit,z,factor:base/[1500000,3600000,7200000][i-5]}
 }
 function metroZone(c:City,n:number){return c.metro&&n>=c.metro&&n<c.metro+432?Math.floor((n-c.metro)/72):-1}
+function levy64(value:number,i:number){
+ const base=value*(i===5?.6:.7);
+ return i===5?Math.min(base,300000000)*.001+Math.max(0,base-300000000)*.003:base*(i===6?.0025:.002)
+}
 function lotSpecs(n:number){
  const z=Math.floor((n-1)/24),j=(n-1)%24;
- return {i:5+(j%6<3?z%3:j%3),factor:Math.round([1.35,1.18,1,.89,1.06,.73][z]*(.84+.04*(j%9))*100)/100}
+ const i=5+(j%6<3?z%3:j%3),floors=(i===7?2:5)+j%(i===7?3:6),area=floors*((i===7?950:270)+j%5*55);
+ const base=Math.max(3500000000,Math.round(area*[3100000,4500000,2150000][i-5]*[1.55,1.28,1,.89,1.06,.81][z]/10000)*10000);
+ return {i,floors,area,z,factor:base/[1500000,3600000,7200000][i-5]}
 }
 function cityTrade(r:Room,p:Player,e:EconMarket,b:any,free:number){
  const c=r.city!,n=b.lot,a=p.port??portfolio();
  if(p.out||b.attempt!==(p.retries||0)||b.seq!==a.seq||b.cycle!==e.cycle||b.rev!==c.rev||
   !Number.isSafeInteger(n)||n<1||n>=c.next||Object.values(c.sleep).some(ids=>ids.includes(n)))return "거래 조건이 바뀌었습니다. 매물과 잔고를 다시 확인하세요.";
  const block=c.blocks?.[n];
+ if(c.agency?.port?.sites.some(x=>x.lot===n))return "AI 한빛상회 임대 전용 건물입니다.";
  if(block?.build||block?.family)return "공사 또는 AI 임대 기간입니다.";
  if(block?.sale)return "입찰 중입니다.";
  if(block&&((block.store?.handover||block.store?.job||block.store?.late||block.store?.chain||Object.values(c.blocks||{}).some(x=>x.store?.chain?.hq===n))&&!block.lease?.tenant||block.lease&&!block.lease.tenant))return "공고 또는 직접 운영을 종료한 후 매매하세요.";
  if(block?.lease?.tenant===p.userId)return "본인 임차 계약을 먼저 종료하세요.";
- const seller=Object.values(r.players).find(x=>x.port?.sites.some(s=>s.lot===n));
+ const seller=lotOwner(r,n);
  const old=seller?.port?.sites.find(s=>s.lot===n);
  if(seller&&seller.userId===r.operator)return "거래 불가";
  if(b.action==="listLot"){
   if(!old||seller!==p)return "소유자만 등록할 수 있습니다.";
   if(!Number.isSafeInteger(b.price)||b.price!==0&&(b.price<old.value*.98||b.price>old.value*1.25))return "평가액의 98~125% 내에서 등록하세요.";
+  if(b.price&&!old.metro&&old.factor<100)return "종전 이용권은 재무 탭에서 반환하세요.";
   old.ask=b.price;ecoLog(a,"HB-"+n,b.price?"매물 등록":"등록 취소",b.price)
  }else{
   const mz=metroZone(c,n);
-  if(seller===p||old&&!old.ask||!old&&n>144&&mz<0||a.sites.filter(x=>x.lot).length>=12)return "매수 불가 · 소유권 또는 보유 한도 확인";
-  const {i,factor}=old||(mz>=0?metroSpec(n-c.metro!):lotSpecs(n)),value=old?.value??Math.round(e.offers[i]*factor*(c.growth?.[mz]||1)),price=old?.ask||value;
+  if(seller===p)return "이미 내 소유입니다.";
+  if(old&&!old.ask)return "소유자가 매물로 등록하지 않았습니다.";
+  if(!old&&n>144&&mz<0)return "분양 대상이 아닙니다. 빈 부지는 신축 메뉴를 이용하세요.";
+  if(old&&!old.metro&&old.factor<100)return "종전 소액 이용권은 시장에 반환만 가능합니다.";
+  const {i,factor}=old||(mz>=0?metroSpec(n-c.metro!):lotSpecs(n)),value=old?.value??Math.round(e.offers[i]*factor*(c.growth?.[district(c,n)]||1)),price=old?.ask||value;
   const fund=Math.ceil(value*.05),paid=Math.floor(price*.98)+(old?old.fund-old.debt:0);
-  if(price!==b.price||paid<0||price<value*.98||price>value*1.25||price+fund>free||!flightTransfer(p,-BigInt(price+fund)*100n))return "가격 범위, 운영금 포함 잔고 또는 매도자 담보를 확인하세요.";
+  if(price!==b.price||price<value*.98||price>value*1.25)return "매매가가 바뀌었습니다. 다시 확인하세요.";
+  if(paid<0)return "매도자 담보가 부족합니다.";
+  if(price+fund>free||!flightTransfer(p,-BigInt(price+fund)*100n))return "매입가와 초기 운영금 5%를 합친 가용 현금이 필요합니다.";
   if(seller&&old){
    const other=seller.port!;
    other.sites=other.sites.filter(s=>s!==old);
@@ -3226,8 +3289,8 @@ function cityTrade(r:Room,p:Player,e:EconMarket,b:any,free:number){
   }
   if(c.investor?.lots.includes(n)){c.investor.lots=c.investor.lots.filter(x=>x!==n);c.investor.cash+=price}
   if(block?.lease)delete block.lease.renew;
-  if(block?.store&&!block.lease){delete block.store.quote;delete block.store.promo;block.store.boss=p.userId;block.store.profit=0;block.store.tax=0;block.store.sales=0;block.store.cost=0}
-  a.sites.push({metro:mz>=0||old?.metro,wear:old?.wear,built:old?.built,lot:n,i,factor,basis:price,value,fund,debt:0,policy:0,vacancy:0,income:0,cost:0,net:0,due:e.cycle+20});
+  if(block?.store&&!block.lease){delete block.store.dispatch;delete block.store.quote;delete block.store.promo;block.store.boss=p.userId;block.store.profit=0;block.store.tax=0;block.store.sales=0;block.store.cost=0}
+  a.sites.push({metro:!old||old.metro,wear:old?.wear,built:old?.built,lot:n,i,factor,basis:price,value,fund,debt:0,policy:0,vacancy:0,income:0,cost:0,net:0,due:e.cycle+20});
   c.sales.unshift([n,price,Date.now()]);c.sales.length=Math.min(32,c.sales.length);
   ecoLog(a,"HB-"+n,"매입 · 운영금 포함",price+fund)
  }
@@ -3258,10 +3321,10 @@ function floorStats(cells:string,prior:string,kind:number,scale:number){
  return {fees,blocked,issue,capacity,service,cost,upkeep}
 }
 type Promotion={mode:number;goal:number;sold:number;left:number;fee:number;receipts:number}
-type Outlet={quote?:{price:number;until:number;id:number};promo?:Promotion;stars?:number;floor?:string;scale?:number;handover?:{price:number;deposit:number;rent:number};late?:Job;chain?:{hq:number;active:boolean;left:number};plan?:number;boss:string;name:string;kind:number;stock:number;level:number;price:number;hours:number;sign:number;due:number;profit:number;sales:number;cost:number;tax:number;closed:boolean;age:number;job?:Job}
+type Outlet={dispatch?:{pay:number;until:number};quote?:{price:number;until:number;id:number};promo?:Promotion;stars?:number;floor?:string;scale?:number;handover?:{price:number;deposit:number;rent:number};late?:Job;chain?:{hq:number;active:boolean;left:number};plan?:number;boss:string;name:string;kind:number;stock:number;level:number;price:number;hours:number;sign:number;due:number;profit:number;sales:number;cost:number;tax:number;closed:boolean;age:number;job?:Job}
 type Job={start?:number;hours?:number;resident?:number;ai?:string;part:boolean;wage:number;apps:string[];worker?:string;due:number;reserve:number}
 const shops=["카페","음식점","편의점","의류점","호텔","운송사","전자공방","디자인실"];
-function lotOwner(r:Room,n:number){return Object.values(r.players).find(p=>p.port?.sites.some(s=>s.lot===n))}
+function lotOwner(r:Room,n:number){for(const a of firms64(r))if(a.port!.sites.some(v=>v.lot===n))return a;return Object.values(r.players).find(p=>p.port?.sites.some(s=>s.lot===n))}
 function townCash(r:Room,p:Player){
  return Math.max(0,p.cash-reservedContracts(r,p.userId)-r.orders.filter(o=>o.userId===p.userId&&o.side==="buy").reduce((sum,o)=>sum+o.remaining*o.price*(1+rate(r)),0))
 }
@@ -3271,7 +3334,7 @@ function houseLog(p:Player,n:number,text:string,v:number){
 }
 function endJob(r:Room,n:number,t:Outlet,cycle:number,slot:"late"|"job"="job"){
  const j=t[slot];if(!j)return;
- const boss=r.players[t.boss],worker=j.worker&&r.players[j.worker];
+ const boss=cityActor(r,t.boss),worker=j.worker&&r.players[j.worker];
  const pay=worker||j.ai?Math.floor(j.reserve*Math.min(20,Math.max(0,cycle+20-j.due))/20):0;
  if(j.resident!=null&&r.city?.people)r.city.people[j.resident].cash+=pay;
  if(worker){cashMove(worker,pay);houseLog(worker,n,"퇴직 · 일할 지급",pay)}
@@ -3282,7 +3345,7 @@ function closeOutlet(r:Room,n:number,z:CityBlock){
  const t=z.store;if(!t)return;
  endJob(r,n,t,r.economy!.cycle);endJob(r,n,t,r.economy!.cycle,"late");
  for(const block of Object.values(r.city?.blocks||{}))if(block.store?.chain?.hq===n)delete block.store.chain;
- const p=r.players[t.boss];
+ const p=cityActor(r,t.boss);
  if(p)houseLog(p,n,"폐업 · 남은 재고 폐기",0);
  delete z.store
 }
@@ -3296,6 +3359,8 @@ function endLease(r:Room,n:number,z:CityBlock,arrears=0){
   cashMove(tenant,l.deposit-paid);houseLog(tenant,n,"보증금 반환 · 미납 공제 후",l.deposit-paid)
  }
  delete z.lease
+ const a=r.city?.agency?.port?.sites.find(v=>v.lot===n);
+ if(a)agencyLease64(z,a.i,district(r.city!,n))
 }
 function refundBid(r:Room,n:number,z:CityBlock){
  const sale=z.sale;if(!sale)return;
@@ -3309,7 +3374,7 @@ function refundBid(r:Room,n:number,z:CityBlock){
 function settleBid(r:Room,n:number,z:CityBlock,s:Site){
  const sale=z.sale!,buyer=sale.buyer&&r.players[sale.buyer];
  const a=buyer&&buyer.port,owner=lotOwner(r,n);
- if(!buyer||!a||!owner||buyer.out||buyer===owner||owner.out||a.sites.filter(v=>v.lot).length>=12||
+ if(!buyer||!a||!owner||buyer.out||buyer===owner||owner.out||
     sale.price<s.value*.98||sale.price>s.value*1.25||Math.floor(sale.price*.98)+s.fund<s.debt){
   refundBid(r,n,z);return false
  }
@@ -3354,24 +3419,52 @@ function markTown(r:Room){
  }
 }
 function publicBlocks(r:Room,id:string){
- const name=(uid?:string)=>uid&&uid!==r.operator?r.players[uid]?.username:undefined;
+ const name=(uid?:string)=>uid&&uid!==r.operator?cityActor(r,uid)?.username:undefined;
  return Object.fromEntries(Object.entries(r.city?.blocks||{}).filter(([,z])=>z.lease||z.store||z.sale||z.build||z.family).map(([n,z])=>{
   const l=z.lease,t=z.store,j=t?.job,own=lotOwner(r,+n)?.userId===id,run=t?.boss===id;
   const view=(j?:Job)=>j&&{start:j.start,hours:j.hours,part:j.part,wage:j.wage,worker:j.ai||name(j.worker),mine:j.worker===id,applied:j.apps.includes(id),apps:run?j.apps.map(name):[]};
   return [n,{fresh:z.fresh,build:z.build,family:z.family,sale:z.sale&&{...z.sale,buyer:name(z.sale.buyer),mine:z.sale.buyer===id},lease:l&&{deposit:l.deposit,rent:l.rent,term:l.term,due:l.due,left:l.left,renew:l.renew,tenant:name(l.tenant),mine:l.tenant===id,applied:l.apps.includes(id),apps:own?l.apps.map(name):[]},
-   store:t&&{quote:t.quote&&t.quote.until>(r.economy?.cycle||0)&&t.stock>=10&&!t.handover&&t.boss!==r.operator?t.quote:undefined,handover:t.handover,stockOffer:t.handover?t.stock:undefined,name:t.name,boss:name(t.boss),mine:run,kind:t.kind,stars:t.stars||0,level:t.level,plan:t.plan||0,sign:t.sign,closed:t.closed,
+   store:t&&{ai:t.boss==="@local",meal:t.kind<3&&!t.closed&&t.stock>0&&!t.handover&&t.boss!==r.operator&&(t.scale||1)===1?retailPrice(t):undefined,dispatch:t.dispatch&&t.dispatch.until>(r.economy?.cycle||0)&&!t.handover&&t.boss!==r.operator?t.dispatch:undefined,quote:t.quote&&t.quote.until>(r.economy?.cycle||0)&&t.stock>=10&&!t.handover&&t.boss!==r.operator?t.quote:undefined,handover:t.handover,stockOffer:t.handover?t.stock:undefined,name:t.name,boss:name(t.boss),mine:run,kind:t.kind,stars:t.stars||0,level:t.level,plan:t.plan||0,sign:t.sign,closed:t.closed,
    ...(run?{promo:t.promo,floor:t.floor,stock:t.stock,price:t.price,hours:t.hours,profit:t.profit,sales:t.sales,cost:t.cost,tax:t.tax,due:t.due}:{}),
    chain:t.chain,requests:run?Object.keys(r.city?.blocks||{}).map(Number).filter(k=>r.city!.blocks![k].store?.chain?.hq===+n):undefined,
    late:view(t.late),job:view(j)}}]
 
  }))
 }
-function townAction(r:Room,p:Player,b:any){
+function retailPrice(t:Outlet){
+ return (t.scale||1)*Math.round([1820,2020,1620,2130,2430,1910,2200,1860][t.kind]*(1+t.price*.15))
+}
+function cityRoutes(r:Room,uid:string){
+ const c=r.city!,e=r.economy!,p=r.players[uid],period=Math.floor(e.cycle/20);
+ const local=new Set<number>();
+ for(const [id,b] of Object.entries(c.blocks||{})){
+  if(b.lease?.tenant===uid||b.store?.job?.worker===uid||b.store?.late?.worker===uid)local.add(district(c,+id))
+ }
+ const fuel=Math.ceil(1200*clamp(e.quotes[0].ref/products[0][3],.75,2));
+ return Array.from({length:6},(_,i)=>{
+  const zone=c.zones?.[i],drop=c.drops?.[i],near=local.has(i);
+  const cost=Math.max(100,fuel-(near?200:0)-(p?.port?.meals?900:0));
+  const pay=Math.round(2800*clamp((zone?.flow||1)*e.demand,.75,1.4));
+  return {near,cost,pay,left:Math.max(0,Math.min(2-(drop?.period===period?drop.count:0),Math.floor((zone?.budget||0)/pay)))}
+ })
+}
+function townAction(r:Room,p:Player,b:any,free:number){
  const c=r.city!,e=r.economy!,n=b.lot,uid=p.userId,action=b.action;
  if(!Number.isSafeInteger(n)||n<1||p.out||b.rev!==c.rev||b.seq!==(p.port?.seq||0)||b.attempt!==(p.retries||0)||b.cycle!==e.cycle)return "조건 변경 · 다시 확인하세요.";
+ if(action==="route"){
+  const i=(n-1)/24;
+  if(!Number.isInteger(i)||i>=6)return "배송 구역 확인";
+  const route=cityRoutes(r,uid)[i],zone=c.zones?.[i],period=Math.floor(e.cycle/20);
+  if(!zone||route.pay<=route.cost||!route.left||b.cost!==route.cost||b.pay!==route.pay||(p.port?.routeUntil||0)>e.cycle||free<route.cost||!cashMove(p,route.pay-route.cost))return "배송 마감 · 비용이나 배차 대기 시간을 확인하세요.";
+  const drops=c.drops??={};if(drops[i]?.period!==period)drops[i]={period,count:0};
+  drops[i].count++;zone.budget-=route.pay;
+  const a=p.port??=portfolio();a.routeUntil=e.cycle+8;if(a.meals)a.meals--;
+  houseLog(p,n,"주민 배송 · 운임 "+route.pay.toLocaleString("ko-KR")+"원 − 비용 "+route.cost.toLocaleString("ko-KR")+"원",route.pay-route.cost);
+  c.rev++;return ""
+ }
  if(action==="develop"){
   if(!c.plots||n<c.plots||n>=c.plots+12||lotOwner(r,n)||Object.values(c.sleep).some(ids=>ids.includes(n))||
-    (p.port?.sites.filter(v=>v.lot).length||0)>=12||![5,6,7].includes(b.kind))return "부지 또는 용도를 확인하세요.";
+    ![5,6,7].includes(b.kind))return "부지 또는 용도를 확인하세요.";
   const i=b.kind,factor=(.8+.04*((n-c.plots)%6))*[2800,4200,2100][i-5],value=Math.round(e.offers[i]*factor*(c.growth?.[district(c,n)]||1)),fund=Math.ceil(value*.05);
   const price=Math.ceil(value*(.4+.68*clipCost(e))),duration=[40,60,80][i-5];
   if(b.cost!==price+fund||townCash(r,p)<price+fund||!cashMove(p,-price-fund))return "비용 또는 잔액 변경";
@@ -3389,7 +3482,9 @@ function townAction(r:Room,p:Player,b:any){
  const error="조건, 권한, 신청 상태 또는 사용 가능 잔액을 확인하세요.";
  let text="",amount=0;
  if(s.ask&&own&&t?.boss===uid)return "매도를 먼저 취소하세요.";
- const sale=z.sale,scale=s.metro?1000:1;
+ const sale=z.sale,scale=s.metro&&n>144?1000:1;
+ if((action==="auction"||action==="invite"||action==="build")&&!s.metro&&s.factor<100)return "종전 이용권은 증축·신규 매매 불가";
+ if(action==="build"&&metroZone(c,n)>=0&&metroSpec(n-c.metro!).unit)return "개별 호실은 증축할 수 없습니다.";
  if(z.build||z.family)return error;
  if(t?.handover){
   const deal=t.handover;
@@ -3398,12 +3493,12 @@ function townAction(r:Room,p:Player,b:any){
     Object.values(blocks).some(v=>v.lease?.tenant===uid)||!spend(deal.price+deal.deposit))return error;
   cashMove(owner,deal.price);houseLog(owner,n,"영업권 매각",deal.price);
   z.lease={tenant:uid,term:12,left:12,rent:deal.rent,deposit:deal.deposit,apps:[],due:e.cycle+20};
-  delete t.quote;delete t.promo;t.boss=uid;t.sales=t.tax=t.cost=t.profit=0;t.closed=false;t.due=e.cycle+20;delete t.handover;
+  delete t.quote;delete t.dispatch;delete t.promo;t.boss=uid;t.sales=t.tax=t.cost=t.profit=0;t.closed=false;t.due=e.cycle+20;delete t.handover;
   houseLog(p,n,"영업권 매입 · 임대 보증금 포함",deal.price+deal.deposit);c.rev++;return ""
  }
  if(action==="listShop"&&t&&own&&!s.ask&&!l&&!sale&&!j&&!t.job&&!t.late&&!t.chain&&!Object.values(blocks).some(v=>v.store?.chain?.hq===n)){
   if(!valid(b.price,10000,(100000*t.level+t.stock*500)*(t.scale||1))||s.fund<s.value*.015)return error;
-  delete t.quote;t.handover={price:b.price,rent:Math.ceil(s.value*.004),deposit:Math.ceil(s.value*.1)};
+  delete t.quote;delete t.dispatch;t.handover={price:b.price,rent:Math.ceil(s.value*.004),deposit:Math.ceil(s.value*.1)};
   t.closed=true;houseLog(p,n,"영업권 양도 공고 · 휴업",b.price);c.rev++;return ""
  }
  if(action==="repair"&&own&&s.metro&&!sale&&!s.ask&&(s.wear||0)>=.005){
@@ -3413,8 +3508,8 @@ function townAction(r:Room,p:Player,b:any){
  }else if(action==="build"&&own&&!s.built&&!s.ask&&!l&&!t&&!sale){
   amount=Math.ceil(s.value*.15*clipCost(e));if(!spend(amount))return error;
   z.build=e.cycle+40;text="증축 착공"
- }else if(action==="family"&&own&&s.i===5&&!l&&!t&&!s.ask&&!sale){
-  const zone=c.zones?.[district(c,n)],rent=Math.floor(s.value*.004);
+ }else if(action==="family"&&own&&(s.i===5||n<=144&&s.i===6)&&!l&&!t&&!s.ask&&!sale){
+  const zone=c.zones?.[district(c,n)],rent=n<=144?Math.min(24000,Math.floor(s.value*.004)):Math.floor(s.value*.004);
   const resident=c.people?.findIndex((v,k)=>v.district===district(c,n)&&v.cash>=rent*3&&!Object.values(blocks).some(x=>x.family?.resident===k))??-1;
   if(!zone||zone.flow<.8||resident<0)return "이 구역의 AI 주거 수요 또는 가구 잔액이 부족합니다.";
   c.people![resident].cash-=rent*3;z.family={resident,rent,left:3,due:e.cycle+20};text="AI 가구 3회 계약"
@@ -3424,8 +3519,7 @@ function townAction(r:Room,p:Player,b:any){
    if(!own||sale)return error;
    z.sale={mode:action==="invite"?"offer":"auction",due:e.cycle+20,price:b.bid,fund:Math.ceil(s.value*.05)};text=action==="invite"?"매수 제안 접수 시작":"공개 경매 개시"
   }else{
-   if(!sale||own||uid===l?.tenant||sale.buyer===uid||(sale.mode==="offer"?!!sale.buyer:b.bid<sale.price+(sale.buyer?1:0))||
-    (p.port?.sites.filter(v=>v.lot).length||0)>=12)return error;
+   if(!sale||own||uid===l?.tenant||sale.buyer===uid||(sale.mode==="offer"?!!sale.buyer:b.bid<sale.price+(sale.buyer?1:0)))return error;
    const fund=sale?.fund??Math.ceil(s.value*.05);amount=b.bid+fund;
    if(!spend(amount))return error;
    refundBid(r,n,z);
@@ -3441,7 +3535,10 @@ function townAction(r:Room,p:Player,b:any){
   z.lease={deposit:b.deposit,rent:b.rent,term:b.term,apps:[],due:0,left:0};text="임대 공고"
  }else if(action==="cancelLease"&&own&&l&&!l.tenant){delete z.lease;text="공고 취소"}
  else if(action==="applyLease"&&l&&!own&&!l.tenant&&!l.apps.includes(uid)&&!s.ask&&townCash(r,p)>=l.deposit){
-  l.apps.push(uid);text="임차 신청"
+  if(firms64(r).includes(owner)){
+   if(Object.values(blocks).some(x=>x.lease?.tenant===uid)||!spend(l.deposit))return "다른 임차 계약이나 보증금을 확인하세요.";
+   l.tenant=uid;l.left=l.term;l.apps=[];l.due=e.cycle+20;amount=l.deposit;text="AI 즉시 승인 · 보증금 예치"
+  }else{l.apps.push(uid);text="임차 신청"}
  }else if(action==="withdrawLease"&&l?.apps.includes(uid)){l.apps=l.apps.filter(x=>x!==uid);text="신청 철회"}
  else if((action==="approveLease"||action==="rejectLease")&&own&&l&&!l.tenant&&!s.ask){
   const applicant=pick(l.apps);if(!applicant||applicant.out||applicant===owner||applicant.userId===r.operator)return error;
@@ -3451,13 +3548,35 @@ function townAction(r:Room,p:Player,b:any){
    l.tenant=applicant.userId;l.apps=[];l.left=l.term;l.due=e.cycle+20;s.due=l.due;
    text="임대 계약";houseLog(applicant,n,"입주 · 보증금 예치",l.deposit)
   }
- }else if(action==="renew"&&l?.tenant===uid&&!l.renew){l.renew=true;text="갱신 요청"}
+ }else if(action==="renew"&&l?.tenant===uid&&!l.renew){if(firms64(r).includes(owner)){if(l.left+l.term>24||free<l.rent)return error;l.left+=l.term;text="AI 갱신 승인"}else{l.renew=true;text="갱신 요청"}}
  else if(action==="extend"&&own&&l?.renew&&s.fund>=Math.ceil(s.value*.015)&&l.left+l.term<=24){l.left+=l.term;l.renew=false;text="갱신 승인";houseLog(r.players[l.tenant!],n,text,0)}
  else if(action==="moveOut"&&l?.tenant===uid&&!t){endLease(r,n,z,Math.ceil(l.rent*Math.max(0,20+l.due*-1+e.cycle)/20));text="퇴거 완료"}
  else if(action==="openShop"&&!t&&!s.ask&&s.i!==5&&(l?l.tenant===uid:own)){
   if(!valid(b.kind,s.i===6?0:5,s.i===6?4:7)||typeof b.name!=="string"||!/^[-가-힣A-Za-z0-9 ]{2,16}$/.test(b.name.trim())||!spend(100000*scale))return error;
   z.store={scale,boss:uid,name:b.name.trim(),kind:b.kind,stock:30,level:1,price:0,hours:8,sign:0,due:e.cycle+20,profit:0,sales:0,cost:0,tax:0,closed:false,age:0};
   text="개업 · 재고 30개 포함";amount=100000*scale
+ }else if(t&&action==="meal"&&t.boss!==uid&&!t.closed&&t.kind<3&&t.stock>=1&&!sale&&!s.ask&&scale===1){
+  const shop=cityActor(r,t.boss);amount=retailPrice(t);
+  const tax=Math.floor(amount*.04),royalty=t.chain?.active?Math.floor(amount*.05):0;
+  const hq=t.chain?.active?blocks[t.chain.hq]?.store:undefined,partner=hq&&r.players[hq.boss];
+  if(!shop||shop.out||t.boss===r.operator||p.port?.meals||amount!==b.cost||royalty&&(!partner||partner.out)||!spend(amount))return error;
+  if(partner&&hq&&royalty){cashMove(partner,royalty);hq.profit+=royalty;houseLog(partner,n,"식사 가맹료",royalty)}
+  const net=amount-tax-royalty;cashMove(shop,net);t.stock--;t.profit+=net;
+  houseLog(shop,n,"방문 매출 · 세금·가맹료 차감",net);
+  (p.port??=portfolio()).meals=3;text="식사 · 배송 경비 3회 절감"
+ }else if(t&&action==="rush64"&&t.boss===uid&&scale===1&&!s.ask&&!sale&&!t.closed&&t.stock<=290){
+  const pay=10*stockPrice(e,t.kind)+3600;
+  if(t.dispatch&&t.dispatch.until>e.cycle||b.pay!==pay||free<pay)return error;
+  t.dispatch={pay,until:e.cycle+40};text="긴급 납품 요청 · 인도 시 결제"
+ }else if(t&&action==="withdrawDispatch"&&t.boss===uid&&t.dispatch){
+  delete t.dispatch;text="긴급 납품 철회"
+ }else if(t&&action==="deliver"&&t.boss!==uid&&t.boss!==r.operator&&scale===1&&!s.ask&&!sale&&!t.closed&&t.stock<=290&&t.dispatch&&t.dispatch.until>e.cycle){
+  const shop=r.players[t.boss],pay=t.dispatch.pay,fee=cityRoutes(r,uid)[district(c,n)].cost;
+  const cost=stockPrice(e,t.kind)*10+fee;
+  if(!shop||shop.out||b.cost!==cost||pay!==b.pay||pay<=cost||free<cost||(p.port?.routeUntil||0)>e.cycle||townCash(r,shop)<pay||!cashMove(shop,-pay))return error;
+  cashMove(p,pay-cost);t.stock+=10;t.profit-=pay;delete t.dispatch;
+  const a=p.port??=portfolio();a.routeUntil=e.cycle+8;if(a.meals)a.meals--;
+  houseLog(shop,n,"긴급 입고 10개",-pay);amount=pay-cost;text="10개 납품 · 원가·운송비 차감"
  }else if(t&&t.boss===uid&&action==="unquote"&&t.quote){
   delete t.quote;text="도매 공급 철회"
  }else if(t&&t.boss===uid&&action==="quote"){
@@ -3524,7 +3643,7 @@ function townAction(r:Room,p:Player,b:any){
  else if(t&&t.boss===uid&&["affiliate","approveBrand","dropBrand"].includes(action)){
   if(!valid(b.branch,1,c.next-1)||b.branch===n)return error;
   const other=blocks[b.branch]?.store;
-  if(!other||other.handover||other.kind!==t.kind||other.boss===uid||s.ask||lotOwner(r,b.branch)?.port?.sites.find(v=>v.lot===b.branch)?.ask)return error;
+  if(!other||other.boss==="@local"||other.handover||other.kind!==t.kind||other.boss===uid||s.ask||lotOwner(r,b.branch)?.port?.sites.find(v=>v.lot===b.branch)?.ask)return error;
   if(action==="affiliate"){
    if(t.chain||other.chain||Object.values(blocks).some(x=>x.store?.chain?.hq===n))return error;
    t.chain={hq:b.branch,active:false,left:6};text="가맹 신청"
@@ -3543,7 +3662,10 @@ function townAction(r:Room,p:Player,b:any){
   if(resident<0)return "이 구역에서 일할 AI가 없습니다.";
   j.resident=resident;j.ai=c.people![resident].name;j.due=e.cycle+20;j.apps=[];text="AI 채용"
  }else if(t&&j&&!j.worker&&!j.ai&&action==="applyJob"&&t.boss!==uid&&!j.apps.includes(uid)){
-  j.apps.push(uid);text="입사 지원"
+  if(t.boss==="@local"){
+   if(Object.values(blocks).some(x=>x.store?.job?.worker===uid||x.store?.late?.worker===uid)||j.reserve<j.wage||t.closed)return "중복 근무 또는 채용 마감";
+   j.worker=uid;j.apps=[];j.due=e.cycle+20;text="AI 즉시 채용 · 근무 시작"
+  }else{j.apps.push(uid);text="입사 지원"}
  }else if(j&&action==="withdrawJob"&&j.apps.includes(uid)){j.apps=j.apps.filter(x=>x!==uid);text="지원 철회"}
  else if(t&&j&&!j.worker&&!j.ai&&t.boss===uid&&(action==="hire"||action==="rejectJob")){
   const worker=pick(j.apps);if(!worker||worker.out||worker.userId===r.operator||worker===p)return error;
@@ -3555,6 +3677,7 @@ function townAction(r:Room,p:Player,b:any){
   houseLog(worker,n,text,0)
  }else if(t&&j&&action==="endJob"&&(t.boss===uid||j.worker===uid)){endJob(r,n,t,e.cycle,slot);text="고용 종료"}
  else return error;
+ if(t?.dispatch&&(t.closed||t.stock>290||t.handover||t.dispatch.until<=e.cycle))delete t.dispatch;
  if(t?.quote&&t.stock<10)delete t.quote;
  if(z.lease||z.store||z.sale||z.build||z.family)blocks[n]=z;else delete blocks[n];
  houseLog(p,n,text,amount);c.rev++;return ""
@@ -3588,9 +3711,30 @@ function advanceBlocks(r:Room,e:EconMarket){
  const city=r.city!;
  const zones=city.zones??=Array.from({length:6},()=>({budget:300000,flow:1,text:"일상 소비"}));
  if(e.cycle%20===0){
+  for(const [idx,firm] of (city.firms||[]).entries()){
+   const a=firm.port!;
+   for(const s of a.sites){
+    const n=s.lot!,z=(city.blocks??={})[n]??={},d=district(city,n);
+    if(z.lease?.tenant)continue;
+    if(a.taxDue||s.fund<s.value*.02||e.cycle%100===20){
+     delete z.lease;s.ask=Math.round(s.value*(idx?1.025:1));city.rev++
+    }else if(!z.lease){
+     delete s.ask;agencyLease64(z,s.i,d);
+     if(!idx)z.lease={deposit:850000,rent:0,term:12,due:0,left:0,apps:[]};
+     city.rev++
+    }
+   }
+   if(a.taxDue||firm.cash<8e9||Math.random()>.32)continue;
+   const candidates=Object.values(r.players).flatMap(p=>(p.port?.sites||[]).filter(s=>s.ask&&s.ask<=s.value*1.005&&s.factor>=100&&s.lot&&s.lot<=144&&!city.blocks?.[s.lot]?.store&&!city.blocks?.[s.lot]?.lease&&s.i===5+idx));
+   const listed=candidates[Math.floor(Math.random()*candidates.length)];
+   const n=listed?.lot||1+Math.floor(Math.random()*144),spec=lotSpecs(n);
+   if(!listed&&(lotOwner(r,n)||spec.i!==5+idx||city.investor?.lots.includes(n)))continue;
+   const price=listed?.ask||Math.round(e.offers[spec.i]*spec.factor*(city.growth?.[district(city,n)]||1));
+   if(price<firm.cash*.75)cityTrade(r,firm,e,{lot:n,action:"buyLot",seq:a.seq,cycle:e.cycle,rev:city.rev,attempt:0,price},firm.cash)
+  }
   const investor=city.investor??={cash:24000000,lots:[]};
   // A single bounded market maker acquires only vacant municipal parcels.
-  if(investor.lots.length<5&&Math.random()<.32){
+  if(!city.agency&&investor.lots.length<5&&Math.random()<.32){
    const lot=1+Math.floor(Math.random()*144),{i,factor}=lotSpecs(lot),cost=Math.round(e.offers[i]*factor);
    if(zones[Math.floor((lot-1)/24)].flow>1&&cost<=investor.cash&&!lotOwner(r,lot)&&!investor.lots.includes(lot)&&!Object.values(city.sleep).some(ids=>ids.includes(lot))){
     investor.lots.push(lot);investor.cash-=cost;city.rev++
@@ -3618,6 +3762,15 @@ function advanceBlocks(r:Room,e:EconMarket){
   }
  }
  const blocks=city.blocks;if(!blocks)return;
+ const agent=city.agency;
+ if(agent&&e.cycle%20===0)for(const s of agent.port!.sites){
+  const n=s.lot!,d=district(city,n),t=blocks[n]?.store;
+  
+  if(t?.boss!=="@local")continue;
+  const cost=30*stockPrice(e,t.kind);
+  if(t.stock<=15&&agent.cash>=cost&&cashMove(agent,-cost)){t.stock+=30;t.profit-=cost}
+  if(t.stock&&zones[d].flow>.6)staff64(agent,t,d)
+ }
  // One active-store census per cycle. A closed branch contributes neither competition nor reach.
  let pulse:ReturnType<typeof districtPulse>|undefined;
  const competition=new Map<string,number>(),brands=new Map<string,Set<number>>();
@@ -3645,7 +3798,7 @@ function advanceBlocks(r:Room,e:EconMarket){
   }
   const t=z.store;
   if(t){
-   const p=r.players[t.boss];
+   const p=cityActor(r,t.boss);
    if(!p){closeOutlet(r,n,z);continue}
    for(const slot of ["job","late"] as const){const j=t[slot];
    if(j&&(j.worker||j.ai)&&j.due<=e.cycle){
@@ -3677,12 +3830,12 @@ function advanceBlocks(r:Room,e:EconMarket){
       return v+(j.part?2:5)*Math.min(1.25,h/(j.part?4:8))*(start<=busy&&busy<start+h?1.15:.8)
      },0);
      const local=(pulse??=districtPulse(city,e.cycle))[district(city,n)];
-     const works=city.works?.[district(city,n)+(s.metro?6:0)];
+     const works=city.works?.[district(city,n)+(s.metro&&n>144?6:0)];
      const amenity=works&&works.until>e.cycle?1.12+Math.min(4,local.count)*.01:1;
      const campaign=promo?(promo.mode?1.38:1.18):1;
      const demand=local.demand[t.kind]/100*amenity*campaign*(1+.025*(t.stars||0))*(franchisor?1.12:1)*(1+.03*Math.min(3,reach-1))*zone.flow*e.demand*(.72+Math.random()*.55)*(1-t.price*.24)*(s.metro?Math.min(1.8,(s.value/1e10)**.2):s.factor**.4)*(1+Math.min(20,t.age)*.008)/(1+.22*Math.max(0,rivals-1));
      const scale=t.scale||1;
-     const ticket=scale*Math.round([1820,2020,1620,2130,2430,1910,2200,1860][t.kind]*(1+t.price*.15));
+     const ticket=retailPrice(t);
      const units=Math.min(t.stock,Math.floor(zone.budget*scale/ticket),layout?.capacity??(4+(6-service)*3+t.level),Math.floor((3+service+t.level*2+staffing)*t.hours/8*demand));
      const gross=units*ticket;
      const energy=(layout?.upkeep||0)+scale*Math.ceil((100+t.kind*8)*t.hours*(e.quotes[1].ref/products[1][3])+t.level*400);
