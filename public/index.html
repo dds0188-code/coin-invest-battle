@@ -988,6 +988,10 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <div class="boardHead"><button id="versionBack" hidden>‹ 목록으로</button><h2 id="patchTitle">패치노트</h2><form method="dialog"><button autofocus>닫기</button></form></div>
 <div class="boardBody">
 <div id="versionList"></div>
+<article hidden><h3><span>v6.3.1</span>활성 시간 기준 과열 점검과 시장 유동성<time>2026.12.31 KST</time></h3>
+<p><b>상승 폭과 확산 범위</b> · 공개 시장에서 접속이 뜸하면 몇 개 시간봉이 긴 휴식 구간에 걸쳤습니다. 이제 5분마다 활성 시세를 모아 한 시간 이상 쌓이면 최근 최대 4시간의 상승 폭과 상승 종목 비중으로 과열을 평가합니다. 시작가 대비 수익률과는 다릅니다.</p>
+<p><b>위험 회피와 반등</b> · 상승이 넓게 이어지면 차익 실현 가능성이 커지고 약세장에서는 매도세가 더 오래 지속될 수 있습니다. 위험 회피 중에는 소형 종목의 호가 잔량이 더 크게 줄어 같은 금액도 여러 가격에 체결될 수 있습니다.</p>
+<p><b>가상 신용시장 이벤트</b> · 전체 시장 공시에서 환매 압력과 유동성 변화를 확인하세요. 저가 매수와 개별 뉴스로 흐름이 달라질 수 있으며 기존 증거금·청산 규칙은 그대로입니다. 모든 거래는 환전 불가한 모의 거래입니다.</p></article>
 <article hidden><h3><span>v6.3.0</span>점포 간 도매 거래와 우리 동네 공동 개발<time>2026.12.30 KST</time></h3>
 <p><b>경제 → 부동산 → 내 점포 → 물류</b>에서 재고 10개의 공급 가격을 정하세요. 조달 기준가의 70~105% 사이에서 등록하면 활성 약 20분 동안 한 번 판매할 수 있습니다. 구매 전까지 철회할 수 있고, 판매나 기여로 재고가 10개 미만이 되면 제안이 종료됩니다.</p>
 <p><b>사장님끼리 직거래</b> · 같은 업종끼리 구시가지와 신시가지 규모를 구분해 거래합니다. 예를 들어 같은 규모의 카페끼리 원가와 운임을 비교해 보세요. 구매자가 수락하면 재고와 대금이 즉시 이동합니다. 매입자가 내는 운임은 거리와 유가에 따라 변하며 판촉 실적에는 포함되지 않습니다.</p>
@@ -2259,7 +2263,7 @@ function announcements(){
  let read=[];
  try{read=JSON.parse(localStorage.getItem(key)||"[]")}catch{}
  const unread=important.filter(e=>!read.includes(e.id)&&!readCache.has(key+e.id));
- const major=unread.find(e=>Math.abs(e.impact||0)>=.035);
+ const major=unread.find(e=>e.id?.startsWith("credit31-")||Math.abs(e.impact||0)>=.035);
  $("newsCount").textContent=unread.length?String(unread.length):"";
  $("importantNews").hidden=!major;
  $("importantNews").textContent=major?"주요 뉴스  ›  "+newsLabel(major.text):"";
