@@ -1,0 +1,45 @@
+name: Deploy standalone buffet scheduler
+on:
+  push:
+    branches: [ops-menu-scheduler]
+    paths:
+      - "ops/today-buffer-scheduler/**"
+      - ".github/workflows/deploy-menu-scheduler.yml"
+permissions:
+  contents: read
+concurrency:
+  group: today-buffer-scheduler-deploy
+  cancel-in-progress: false
+jobs:
+  standalone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Deploy only the separate Worker and configure its dedicated secret
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MENU_TOKEN: ${{ secrets.TODAY_BUFFER_ACTIONS_TOKEN }}
+        working-directory: ops/today-buffer-scheduler
+        run: |
+          if [ -z "$MENU_TOKEN" ]; then
+            echo "::notice::Awaiting TODAY_BUFFER_ACTIONS_TOKEN repository secret; no deployment performed."
+            exit 0
+          fi
+          test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID"
+          # Permit only the intended read-only health checks and dispatch scope.
+          printf '%s' "$MENU_TOKEN" | node --input-type=module -e '
+            let b="";for await (const s of process.stdin)b+=s;
+            for(const path of ["/contents/data/today.json?ref=main","/actions/workflows/collect.yml/runs?per_page=1"]){
+              const r=await fetch("https://api.github.com/repos/dds0188-code/today-buffer"+path,{headers:{Authorization:"Bearer "+b,Accept:"application/vnd.github+json","User-Agent":"TodayBufferSetup"}});
+              if(!r.ok)throw Error("Repository credential check failed: HTTP "+r.status);
+            }
+            console.log("Repository credential read access verified");'
+          npx --yes wrangler@4 deploy
+          printf '%s' "$MENU_TOKEN" | npx --yes wrangler@4 secret put GITHUB_ACTIONS_TOKEN
+          npx --yes wrangler@4 secret list
+          echo "Separate scheduler Worker deployed; no coin game deployment performed."
