@@ -27,28 +27,50 @@ export function ceremony(scene,world,camera,card){
    stand.visible=false;world().visible=true
    for(const r of racers){r.g.visible=true;r.g.scale.setScalar(1)}
   }
-  if(last){last='';card.hidden=true;card.className=''}
+  if(last){card.style.removeProperty('top');card.style.removeProperty('transform');last='';card.hidden=true;card.className=''}
  }
- function shot(seconds,race,racers,roster,paint,pace){
+ function shot(seconds,race,racers,roster,paint,pace,stripe=null,studio=false){
   const top=race.finishes.slice(0,3),idx=Math.floor(seconds/3.65)
   card.hidden=false;judge.visible=false
   if(idx<3){
    const cross=top[idx],local=seconds-idx*3.65
-   const metric=race.length===1400
+   const metric=!!stripe||race.length===1400
    const t=cross.t-(metric?1.32:1.95)*Math.max(0,1-local/2.65)
    const {rs}=sampleFrame(race.frames,t)
    paint(rs,t,0,false)
    // Render the recorded poses from the side, centre the judged lane and
    // mark its precise scoring plane. The camera has no X parallax.
    const lane=metric?racers[cross.i].lane:0
-   judge.position.set(0,2,lane);judge.visible=metric&&local>=2.65
+   judge.rotation.y=0;judge.position.set(0,2,lane);judge.visible=metric&&local>=2.65
    camera.zoom=Math.min(camera.right/(metric?11:8.7),camera.top/(metric?6:4.9))
    camera.position.set(-1.65,8.4,19+lane);camera.lookAt(-1.65,1.65,lane)
+   if(stripe){
+    const at=stripe.pos.clone().addScaledVector(stripe.normal,lane)
+    judge.position.copy(at);judge.position.y=2
+    judge.rotation.y=Math.atan2(stripe.normal.x,stripe.normal.z)
+    at.addScaledVector(stripe.dir,-1.65)
+    camera.position.copy(at).addScaledVector(stripe.normal,19);camera.position.y=8.4
+    camera.lookAt(at.x,1.65,at.z)
+   }
    const label=(idx+1)+'위  '+roster[cross.i].name+'  ·  '+(local<2.65?'슬로 모션':(cross.t/pace).toFixed(3)+'초 · 통과')
-   if(last!==label){last=label;card.textContent=label}
+   if(last!==label){
+    last=label
+    if(studio){
+     card.textContent=local<2.65?'결승 판독 · 슬로 모션':label
+     if(local>=2.65){
+      camera.updateProjectionMatrix();camera.updateMatrixWorld()
+      const r=racers[cross.i],point=r.g.position.clone()
+      point.y+=r.h*r.g.scale.y+.25
+      const top=(1-point.project(camera).y)*50
+      card.style.top=Math.min(78,Math.max(21,top))+'%'
+      card.style.transform='translate(-50%,-100%)'
+     }else{card.style.removeProperty('top');card.style.removeProperty('transform')}
+    }else card.textContent=label
+   }
   }else{
    if(!stand.visible){
     stand.visible=true;world().visible=false
+    if(studio){card.style.removeProperty('top');card.style.removeProperty('transform')}
     card.className='awards';last='awards'
     card.replaceChildren(...[1,0,2].map(i=>{
      const tag=document.createElement('span')
