@@ -258,5 +258,32 @@ try{
  const later=(await get(5)).city.people.find(x=>x.name===hired.worker)
  assert.equal(later.cash,initial.cash+later.income-later.spend+3800000)
  assert.ok(later.spend>0)
+ const promo={mode:0,cost:3000000}
+ await act(4,'promote',n,promo,true)
+ await act(5,'promote',n,{...promo,cost:1},true)
+ await act(5,'supply',n)
+ await act(5,'supply',n)
+ const planned=await get(5),before=planned.me.cash
+ const ad={...form(planned,"promote",n),town:true,...promo}
+ await Promise.all([send(5,"economy",ad),send(5,"economy",ad,true)])
+ assert.equal((await get(5)).me.cash,before-promo.cost)
+ await act(5,'promote',n,promo,true)
+ game=new GameRoom({storage},{})
+ await advance(80)
+ const final=await get(5),shop=final.city.blocks[n].store
+ assert.equal(shop.promo.left,0)
+ assert.equal(shop.promo.sold,planned.city.blocks[n].store.stock-shop.stock)
+ assert.equal(shop.promo.receipts,shop.promo.sold*1820000)
+ assert.equal(shop.stars,1)
+ assert.equal((await get(6)).city.blocks[n].store.promo,undefined)
+ console.log("District campaign",shop.promo,shop.stars)
+ await act(5,'supply',n)
+ await act(5,'promote',n,{mode:1,cost:6500000})
+ await act(5,'pauseShop',n)
+ await advance(80)
+ const paused=(await get(5)).city.blocks[n].store
+ assert.equal(paused.promo.sold,0)
+ assert.equal(paused.promo.left,0)
+ assert.equal(paused.stars,1)
  console.log("12 plots, 24 households, deposit maturity and cancellation, competing construction and shop acquisitions, AI payroll and consumption OK")
 }finally{Math.random=original}
