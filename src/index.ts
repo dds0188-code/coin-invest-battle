@@ -51,6 +51,7 @@ type LimitOrder = Stops & { automatic?:boolean; id:string; userId:string; symbol
 type Fill = { order?:string;fee?:number;basis?:number;entryFee?:number; source?:string; contract?:string; style?:string;impact?:number; id:string; userId:string; username:string; symbol:string; side:"buy"|"sell"; price:number; quantity:number; total:number; at:number };
 type Operation={moves?:{symbol:string;old:number;next:number}[];detail?:string;id:string;at:number;actor:string;code:string;symbol:string;kind:string;before:number;after:number;total:number;quantity:number};
 type Plan={reason?:string;id:string;symbol:string;kind:"list"|"delist";announced:number;due:number;at:number;done?:number};
+type Trial={owner:string;id:string;start:number;until:number;course:string;weather:string;picks:number[];legs:number[];seed:number;token:string};
 type Room = {credit31?:{start:number;end:number;stage:number};city?:City;economy?:EconMarket;sellCycle?:{samples?:Record<string,number>[];check:number;rest:number;heat:number};derby?:Derby;btcCommon?:number;spin?:Spin;pockets?:number[]; launch?:Launch;launchSeq?:number;flightRecent?:number[]; season?:{start:number;phase:string;until:number;strength:number;flow:number;noise:number}; lastFundingTick?:number; chat?:{id:string;name:string;text:string;at:number}[]; regimeUntil?:number;manualRegime?:string;theme?:string;themeUntil?:number;priorBTC?:number;cycleStart?:number;nextCycle?:number;phase?:number;surge?:{symbol:string;remaining:number}; fundingSeconds?:number; fundingReserve?:number; controlVersion?:number; plans?:Plan[];lastStep?:number;retired?:string[];finalBars?:Record<string,Series>;signalId?:string; legacyChart?:boolean;archived?:boolean;archiveFull?:number;clearArchive?:boolean;blocks?:Block[];carry?:Series; reaction?:{id:string;symbol:string;at:number;direction:number;remaining:number};operator?:string;audit?:Operation[]; indexed?:boolean; activityAt?:number; publicMarket?:boolean; contracts?:Contract[]; listing?:string; listingStep?:number; used?:string[]; review?:string; echo?:{symbol:string;move:number;tick:number}[]; flows?:Room["events"]; bars?:Record<string,number[][]>; revision?:number; bots?:Record<string,Player>; quotes?:LimitOrder[]; regime?:string; tick?:number; deleteAt?:number; stopped?:boolean; code:string; hostId:string; settings:{mode?:string;difficulty?:number;volatility?:number;aiRace?:boolean;feeBps?:number;allowFutures?:boolean;maxLeverage?:number;startingCash:number; duration:number; allowLateJoin:boolean; maxPlayers:number}; status:"waiting"|"running"|"finished"; createdAt:number; startedAt:number; endsAt:number|null; coins:Coin[]; players:Record<string,Player>; history:{t:number;ranges?:Record<string,number[]>;amounts?:Record<string,number>;units?:Record<string,number>;volumes?:Record<string,number>;prices:Record<string,number>}[]; events:{id:string;text:string;t:number;sentiment?:"positive"|"negative";impact?:number}[]; orders:LimitOrder[]; fills:Fill[]; playerHistory?:{t:number;values:Record<string,number>}[]; playerFills?:Record<string,Fill[]> };
 const START_COINS:Coin[] = [
  {symbol:"BTC",name:"비트코인",price:95000000,change:0},{symbol:"ETH",name:"이더리움",price:3500000,change:0},
@@ -1610,6 +1611,7 @@ export class GameRoom {
   if(size!==this.viewers.size)this.announceAudience(room);
   return this.viewers.size>0;
  }
+ private trials?:Trial[];
  private paddock=new Map<string,{id:string;until:number}>();
  private async derbyStep(room:Room,now:number){
   const r=room.derby;
@@ -1652,6 +1654,39 @@ export class GameRoom {
   if(action==="studio")return body.identity.admin===true&&room.operator===uid?json({studio:true}):fail("권한 없음",403);
   if(typeof tab!=="string"||!/^[a-f0-9-]{36}$/.test(tab))return fail("탭 확인");
   const key=uid+":"+tab;
+  // Practice runs have no stakes, alarm, or dependency on paddock presence.
+  // Every viewer can replay the immutable inputs until the podium expires.
+  const open=this.trials??=await this.state.storage.get<Trial[]>("practice")||[];
+  const trials=this.trials=open.filter(t=>t.until>now&&room.players[t.owner]);
+  if(open.length!==trials.length)await this.state.storage.put("practice",trials);
+  if(action==="trial"||action==="host"){
+   let t=trials.find(x=>x.id===body.id);
+   if(action==="host"){
+    const {token,picks,weather,course}=body;
+    t=trials.find(x=>x.owner===uid);
+    if(t&&t.token!==token)return fail("이미 진행 중인 내 연습 경기를 관전해 주세요.",409);
+    if(!t){
+     // @ts-ignore Shared browser simulation.
+     const {characters,courses,weathers}=await import("../derby/src/data.js");
+     // @ts-ignore Shared browser simulation.
+     const {practiceRace,practicePace}=await import("../derby/src/practice.js");
+     // @ts-ignore Shared browser simulation.
+     const {encore,STEP}=await import("../derby/src/shared.js");
+     const track=[encore,...courses].find(c=>c.id===course);
+     if(typeof token!=="string"||!/^[a-f0-9-]{36}$/.test(token)||!track||!weathers.some((w:any)=>w.id===weather)||!Array.isArray(picks)||picks.length<3||picks.length>8||new Set(picks).size!==picks.length||!picks.every(n=>Number.isInteger(n)&&characters[n]))return fail("경기 설정을 확인하세요.");
+     const seed=crypto.getRandomValues(new Uint32Array(1))[0],legs=Array.from(crypto.getRandomValues(new Uint32Array(Math.ceil(track.meters/30)+12)));
+     const sim=practiceRace(picks.map(n=>characters[n]),track,seed,weather,legs);
+     for(let i=0;i<18000&&!sim.done;i++)sim.step(STEP);
+     if(!sim.done)return fail("코스 완주 확인 실패");
+     const start=Date.now()+3450;
+     t={owner:uid,id:crypto.randomUUID(),token,start,until:start+Math.ceil(sim.t*1000/practicePace)+18000,course,weather,picks,legs,seed};
+     await this.state.storage.put("practice",[...trials,t]);this.trials=[...trials,t];
+    }
+   }
+   if(!t)return fail("종료된 연습 경기입니다.",409);
+   const {owner,token,...config}=t;
+   return json({...config,now:Date.now(),mine:owner===uid});
+  }
   if(action==="exit"){
    this.paddock.delete(key);await this.derbyStep(room,now);return json({ok:true});
   }
@@ -1699,7 +1734,7 @@ export class GameRoom {
   const viewers=[...new Set(Array.from(this.paddock.values(),v=>v.id))]
    .filter(id=>id!==room.operator&&room.players[id])
    .map(id=>({name:room.players[id].username,entered:r.bets.some(b=>b.uid===id)}));
-  return json({viewers,track:r.track,pool:r.pool??12,odds:r.odds||oldOdds,now,id:r.id,draw:r.draw,start:r.start,pace:r.pace||1,seed:r.order?r.seed:undefined,
+  return json({trials:trials.map(t=>({id:t.id,mine:t.owner===uid,name:t.owner===room.operator?"연습":room.players[t.owner].username})),viewers,track:r.track,pool:r.pool??12,odds:r.odds||oldOdds,now,id:r.id,draw:r.draw,start:r.start,pace:r.pace||1,seed:r.order?r.seed:undefined,
    legs:r.order?r.legs?.slice(0,Math.floor((now-r.start)/2000)+1):undefined,finish:r.done?r.finish:undefined,
    result:r.done?r.order:undefined,next:r.done?r.done+18000:undefined,
    ticket:mine,log:p.derbyLog||[],cash:this.flightBalance(room,p).availableCash,out:p.out,

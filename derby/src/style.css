@@ -31,3 +31,17 @@ body:not(.shared) #raceStrip{display:none}
 #medals.awards span{overflow-wrap:anywhere}
 .stage:has(#medals.awards:not([hidden])) .ticker{display:none}
 #medals.awards{bottom:3%;line-height:1.4;background:#091626fa}
+
+#quitWide{display:none}
+html.lockWide,html.lockWide body{overflow:hidden;overscroll-behavior:none}
+#game.wide{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;z-index:9999;display:flex;flex-direction:column;border:0;border-radius:0;overflow:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#game.wide .stage{flex:1;min-height:0;height:auto}
+#game.wide #raceStrip{position:relative;flex:none;margin:0;max-height:19%;overflow:auto;padding:3px 10px}
+#game.wide .bar{padding:4px 10px;flex:none}
+#game.wide .controlbar{display:flex;flex-wrap:nowrap;overflow-x:auto;flex:none;padding:4px 122px 4px 8px;min-height:52px}
+#game.wide .controlbar button{flex:none;font-size:13px;padding:8px}
+#game.wide #quitWide{display:block;position:absolute;right:max(6px,env(safe-area-inset-right));bottom:max(4px,env(safe-area-inset-bottom));z-index:100;background:#f8d98e;color:#14232d;min-height:44px;width:112px;padding:4px;font-size:13px;touch-action:manipulation}
+@media(orientation:portrait){
+ #game.wide.phoneWide{inset:0 auto auto 100vw!important;width:100vh!important;width:100dvh!important;height:100vw!important;transform-origin:0 0;transform:rotate(90deg);padding:env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) env(safe-area-inset-top)}
+ #game.wide.phoneWide #quitWide{right:max(6px,env(safe-area-inset-bottom));bottom:4px}
+}
