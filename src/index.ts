@@ -51,7 +51,7 @@ type LimitOrder = Stops & { automatic?:boolean; id:string; userId:string; symbol
 type Fill = { order?:string;fee?:number;basis?:number;entryFee?:number; source?:string; contract?:string; style?:string;impact?:number; id:string; userId:string; username:string; symbol:string; side:"buy"|"sell"; price:number; quantity:number; total:number; at:number };
 type Operation={moves?:{symbol:string;old:number;next:number}[];detail?:string;id:string;at:number;actor:string;code:string;symbol:string;kind:string;before:number;after:number;total:number;quantity:number};
 type Plan={reason?:string;id:string;symbol:string;kind:"list"|"delist";announced:number;due:number;at:number;done?:number};
-type Trial={owner:string;id:string;start:number;until:number;course:string;weather:string;picks:number[];legs:number[];seed:number;token:string};
+type Trial={version?:number;created?:number;updated?:number;owner:string;id:string;start:number;until:number;course:string;weather:string;picks:number[];legs:number[];seed:number;token:string};
 type Room = {credit31?:{start:number;end:number;stage:number};city?:City;economy?:EconMarket;sellCycle?:{samples?:Record<string,number>[];check:number;rest:number;heat:number};derby?:Derby;btcCommon?:number;spin?:Spin;pockets?:number[]; launch?:Launch;launchSeq?:number;flightRecent?:number[]; season?:{start:number;phase:string;until:number;strength:number;flow:number;noise:number}; lastFundingTick?:number; chat?:{id:string;name:string;text:string;at:number}[]; regimeUntil?:number;manualRegime?:string;theme?:string;themeUntil?:number;priorBTC?:number;cycleStart?:number;nextCycle?:number;phase?:number;surge?:{symbol:string;remaining:number}; fundingSeconds?:number; fundingReserve?:number; controlVersion?:number; plans?:Plan[];lastStep?:number;retired?:string[];finalBars?:Record<string,Series>;signalId?:string; legacyChart?:boolean;archived?:boolean;archiveFull?:number;clearArchive?:boolean;blocks?:Block[];carry?:Series; reaction?:{id:string;symbol:string;at:number;direction:number;remaining:number};operator?:string;audit?:Operation[]; indexed?:boolean; activityAt?:number; publicMarket?:boolean; contracts?:Contract[]; listing?:string; listingStep?:number; used?:string[]; review?:string; echo?:{symbol:string;move:number;tick:number}[]; flows?:Room["events"]; bars?:Record<string,number[][]>; revision?:number; bots?:Record<string,Player>; quotes?:LimitOrder[]; regime?:string; tick?:number; deleteAt?:number; stopped?:boolean; code:string; hostId:string; settings:{mode?:string;difficulty?:number;volatility?:number;aiRace?:boolean;feeBps?:number;allowFutures?:boolean;maxLeverage?:number;startingCash:number; duration:number; allowLateJoin:boolean; maxPlayers:number}; status:"waiting"|"running"|"finished"; createdAt:number; startedAt:number; endsAt:number|null; coins:Coin[]; players:Record<string,Player>; history:{t:number;ranges?:Record<string,number[]>;amounts?:Record<string,number>;units?:Record<string,number>;volumes?:Record<string,number>;prices:Record<string,number>}[]; events:{id:string;text:string;t:number;sentiment?:"positive"|"negative";impact?:number}[]; orders:LimitOrder[]; fills:Fill[]; playerHistory?:{t:number;values:Record<string,number>}[]; playerFills?:Record<string,Fill[]> };
 const START_COINS:Coin[] = [
  {symbol:"BTC",name:"비트코인",price:95000000,change:0},{symbol:"ETH",name:"이더리움",price:3500000,change:0},
@@ -1662,6 +1662,7 @@ export class GameRoom {
   return this.viewers.size>0;
  }
  private trials?:Trial[];
+ private gallery=new Map<string,{uid:string;id:string;at:number}>();
  private paddock=new Map<string,{id:string;until:number}>();
  private async derbyStep(room:Room,now:number){
   const r=room.derby;
@@ -1709,34 +1710,58 @@ export class GameRoom {
   const open=this.trials??=await this.state.storage.get<Trial[]>("practice")||[];
   const trials=this.trials=open.filter(t=>t.until>now&&room.players[t.owner]);
   if(open.length!==trials.length)await this.state.storage.put("practice",trials);
-  if(action==="trial"||action==="host"){
+  const cards=()=>trials.map(t=>({id:t.id,mine:t.owner===uid,name:t.owner===room.operator?"연습":room.players[t.owner].username,course:t.course,count:t.picks.length,phase:!t.start?"대기 중":now>=t.until-18000?"결과":"진행 중"}));
+  for(const [k,v] of this.gallery)if(v.at<now-15000||!trials.some(t=>t.id===v.id))this.gallery.delete(k);
+  if(action==="lobby")return json({trials:cards(),now});
+  if(action==="leaveTrial"){
+   this.gallery.delete(key);
+   const t=trials.find(t=>t.id===body.id);
+   if(t&&!t.start&&t.owner===uid&&body.cancel){
+    trials.splice(trials.indexOf(t),1);await this.state.storage.put("practice",trials)
+   }
+   return json({ok:true})
+  }
+  if(["trial","host","reserve","editTrial","joinTrial"].includes(action)){
    let t=trials.find(x=>x.id===body.id);
-   if(action==="host"){
+   if(action==="host"||action==="reserve"||action==="editTrial"){
     const {token,picks,weather,course}=body;
-    t=trials.find(x=>x.owner===uid);
-    if(t&&t.token!==token)return fail("이미 진행 중인 내 연습 경기를 관전해 주세요.",409);
-    if(!t){
+    if(action==="reserve"||action==="host"&&!body.id)t=trials.find(x=>x.owner===uid);
+    if(body.id&&(!t||t.owner!==uid)||action==="editTrial"&&!t)return fail("방장만 설정하거나 시작할 수 있습니다.",403);
+    if(t?.start&&(action!=="host"||t.token!==token))return fail("진행 중인 내 연습 경기에 다시 입장하세요.",409);
+    if(t&&!t.start&&action==="host"&&!body.id)return fail("대기방에서 시작하세요.",409);
+    if(t&&!t.start&&action==="reserve"&&t.token!==token)return fail("이미 만든 대기방에 다시 입장하세요.",409);
+    if(!t||!t.start&&action!=="reserve"){
+     if(t&&body.version!==t.version)return fail("다른 탭에서 설정이 변경됐습니다. 방에 다시 입장하세요.",409);
      // @ts-ignore Shared browser simulation.
      const {characters,courses,weathers}=await import("../derby/src/data.js");
-     // @ts-ignore Shared browser simulation.
-     const {practiceRace,practicePace}=await import("../derby/src/practice.js");
      // @ts-ignore Shared browser simulation.
      const {encore,STEP}=await import("../derby/src/shared.js");
      const track=[encore,...courses].find(c=>c.id===course);
      if(typeof token!=="string"||!/^[a-f0-9-]{36}$/.test(token)||!track||!weathers.some((w:any)=>w.id===weather)||!Array.isArray(picks)||picks.length<3||picks.length>8||new Set(picks).size!==picks.length||!picks.every(n=>Number.isInteger(n)&&characters[n]))return fail("경기 설정을 확인하세요.");
-     const seed=crypto.getRandomValues(new Uint32Array(1))[0],legs=Array.from(crypto.getRandomValues(new Uint32Array(Math.ceil(track.meters/30)+12)));
-     const sim=practiceRace(picks.map(n=>characters[n]),track,seed,weather,legs);
-     for(let i=0;i<18000&&!sim.done;i++)sim.step(STEP);
-     if(!sim.done)return fail("코스 완주 확인 실패");
-     const start=Date.now()+3450;
-     t={owner:uid,id:crypto.randomUUID(),token,start,until:start+Math.ceil(sim.t*1000/practicePace)+18000,course,weather,picks,legs,seed};
-     await this.state.storage.put("practice",[...trials,t]);this.trials=[...trials,t];
+     let seed=0,legs:number[]=[],start=0,until=now+60000;
+     if(action==="host"){
+      // @ts-ignore Shared browser simulation.
+      const {practiceRace,practicePace}=await import("../derby/src/practice.js");
+      seed=crypto.getRandomValues(new Uint32Array(1))[0];legs=Array.from(crypto.getRandomValues(new Uint32Array(Math.ceil(track.meters/30)+12)));
+      const sim=practiceRace(picks.map(n=>characters[n]),track,seed,weather,legs);
+      for(let i=0;i<18000&&!sim.done;i++)sim.step(STEP);
+      if(!sim.done)return fail("코스 완주 확인 실패");
+      start=Date.now()+3450;until=start+Math.ceil(sim.t*1000/practicePace)+18000;
+     }
+     const next={owner:uid,id:t?.id||crypto.randomUUID(),created:t?.created||now,updated:now,version:(t?.version||0)+1,token,start,until,course,weather,picks,legs,seed};
+     if(t)trials.splice(trials.indexOf(t),1,next);else trials.push(next);
+     t=next;await this.state.storage.put("practice",trials);
     }
    }
-   if(!t)return fail("종료된 연습 경기입니다.",409);
+   if(!t)return fail("취소되었거나 종료된 연습 경기입니다.",409);
+   if(!t.start&&t.owner===uid&&action==="joinTrial"&&t.until-now<35000){t.until=now+60000;await this.state.storage.put("practice",trials)}
    const {owner,token,...config}=t;
-   return json({...config,now:Date.now(),mine:owner===uid});
+   if(action==="trial"&&!t.start)return fail("대기방으로 입장하세요.",409);
+   if(action!=="trial")this.gallery.set(key,{uid,id:t.id,at:now});
+   const audience=[...new Set([...this.gallery.values()].filter(v=>v.id===config.id&&v.uid!==owner&&v.uid!==room.operator&&room.players[v.uid]).map(v=>room.players[v.uid].username))];
+   return json({...config,now:Date.now(),mine:owner===uid,hostName:owner===room.operator?"연습":room.players[owner].username,audience});
   }
+
   if(action==="exit"){
    this.paddock.delete(key);await this.derbyStep(room,now);return json({ok:true});
   }
@@ -1784,7 +1809,7 @@ export class GameRoom {
   const viewers=[...new Set(Array.from(this.paddock.values(),v=>v.id))]
    .filter(id=>id!==room.operator&&room.players[id])
    .map(id=>({name:room.players[id].username,entered:r.bets.some(b=>b.uid===id)}));
-  return json({trials:trials.map(t=>({id:t.id,mine:t.owner===uid,name:t.owner===room.operator?"연습":room.players[t.owner].username})),viewers,track:r.track,pool:r.pool??12,odds:r.odds||oldOdds,now,id:r.id,draw:r.draw,start:r.start,pace:r.pace||1,seed:r.order?r.seed:undefined,
+  return json({trials:cards(),viewers,track:r.track,pool:r.pool??12,odds:r.odds||oldOdds,now,id:r.id,draw:r.draw,start:r.start,pace:r.pace||1,seed:r.order?r.seed:undefined,
    legs:r.order?r.legs?.slice(0,Math.floor((now-r.start)/2000)+1):undefined,finish:r.done?r.finish:undefined,
    result:r.done?r.order:undefined,next:r.done?r.done+18000:undefined,
    ticket:mine,log:p.derbyLog||[],cash:this.flightBalance(room,p).availableCash,out:p.out,
@@ -3064,7 +3089,31 @@ type EconMarket={seq:number;cycle:number;demand:number;interest:number;event:str
  quotes:{price:number;ref:number;history:number[];ask:Depth;bid:Depth;volume:number}[]};
 type EOrder={id:number;i:number;buy:boolean;limit:number;left:number;held:number;gross:number};
 type Site={land?:boolean;custom?:boolean;levy?:number;lastTax?:number;wear?:number;metro?:boolean;built?:boolean;lot?:number;ask?:number;debt:number;factor:number;i:number;basis:number;value:number;fund:number;policy:number;vacancy:number;income:number;cost:number;net:number;due:number};
-type Portfolio={taxDue?:number;taxPaid?:number;taxClock?:number;taxFloat?:number;routeUntil?:number;meals?:number;saving?:{principal:number;due:number;interest:number};seq:number;units:number[];basis:number[];orders:EOrder[];sites:Site[];log:(string|number)[][]};
+type TaxSlip={at:number;cycle:number;lot:number;kind:string;bill:number;paid:number;due:number;before:number;after:number;gross:number};
+function taxSlip(p:Player,e:EconMarket,lot:number,kind:string,bill:number,paid:number,before:number,gross=0){
+ if(!p.port||p.userId.startsWith("@"))return;
+ const rows=p.port.taxes??=[];
+ rows.unshift({at:Date.now(),cycle:e.cycle,lot,kind,bill,paid,due:lot?0:p.port.taxDue||0,before,after:p.cash,gross});
+ rows.length=Math.min(rows.length,60)
+}
+type RentReceipt={lot:number;cycle:number;at:number;kind:string;cash:number;income:number;cost:number;short:number};
+function rentReceipt(e:EconMarket,p:Player,lot:number,kind:string,cash=0,income=0,cost=0,short=0){
+ if(!p.port||p.userId.startsWith("@"))return;
+ const rows=p.port.rents??=[];
+ rows.unshift({lot,cycle:e.cycle,at:Date.now(),kind,cash,income,cost,short});
+ if(rows.length>240)rows.length=240
+}
+function rawLand(r:Room,n:number){
+ const c=r.city!;
+ if(!c.plots||n<145||n>=c.next||metroZone(c,n)>=0||c.vacant?.[n]||lotOwner(r,n)||
+    c.investor?.lots.includes(n)||Object.values(c.sleep).some(v=>v.includes(n)))return;
+ const block=c.blocks?.[n];
+ if(block&&(block.sale||block.build||block.lease||block.store||block.family))return;
+ const zone=district(c,n),factor=(.8+.04*zone)*1120;
+ return {factor,value:Math.round(r.economy!.offers[5]*factor*(c.growth?.[zone]||1)),area:Math.round(factor*.5)}
+}
+
+type Portfolio={taxes?:TaxSlip[];rents?:RentReceipt[];taxDue?:number;taxPaid?:number;taxClock?:number;taxFloat?:number;routeUntil?:number;meals?:number;saving?:{principal:number;due:number;interest:number};seq:number;units:number[];basis:number[];orders:EOrder[];sites:Site[];log:(string|number)[][]};
 const portfolio=():Portfolio=>({seq:0,units:products.map(()=>0),basis:products.map(()=>0),orders:[],sites:[],log:[]});
 function quoteBook(ref:number,i:number){
  const side=(dir:number):Depth=>[1,2,3,4,5].map(n=>[Math.max(1,ref+dir*Math.ceil(ref*(i>=7?.00035:.001)*n)),Math.ceil(products[i][5]*n*(.7+Math.random()*.6))]);
@@ -3246,14 +3295,15 @@ function advanceEconomy(room:Room){
    for(const x of a.sites)if(x.lot){
     const amount=levy64(x.value,x.i)/240;
     a.taxFloat=(a.taxFloat||0)+amount;x.levy=(x.levy||0)+amount;
-    if(due>=20){x.lastTax=Math.round(x.levy);x.levy=0}
+    if(due>=20){x.lastTax=Math.round(x.levy);x.levy=0;if(x.lastTax)rentReceipt(e,p,x.lot,"보유세",0,0,x.lastTax)}
    }
    if(due>=20){
     a.taxClock=0;
     const bill=Math.round(a.taxFloat||0);
     a.taxFloat=0;a.taxDue=(a.taxDue||0)+bill;
-    const pay=Math.min(a.taxDue,Math.floor(townCash(room,p)));
-    if(pay&&cashMove(p,-pay)){a.taxDue-=pay;a.taxPaid=(a.taxPaid||0)+pay}
+    const before=p.cash;let pay=Math.min(a.taxDue,Math.floor(townCash(room,p)));
+    if(pay&&cashMove(p,-pay)){a.taxDue-=pay;a.taxPaid=(a.taxPaid||0)+pay}else pay=0;
+    if(bill||pay||a.taxDue)taxSlip(p,e,0,"보유세",bill,pay,before);
     if(bill||pay)ecoLog(a,"한빛시","보유세 부과 "+bill.toLocaleString("ko-KR")+"원 · 미납 "+a.taxDue.toLocaleString("ko-KR")+"원",-pay)
    }
   }
@@ -3294,6 +3344,7 @@ function advanceEconomy(room:Room){
    }
    const profit=s.income-s.cost;
    s.net+=profit;s.fund+=profit;
+   if(s.lot)rentReceipt(e,p,s.lot,"건물",0,s.income,s.cost);
    ecoLog(a,sites[i][0],property?"임대 결산":"사업 결산",profit);
    if(s.fund<0||s.fund+s.value*.98<=s.debt){if(s.lot){if(!room.city!.blocks?.[s.lot]?.build)preserveShell(room.city!,s);clearBlock(room,s.lot);room.city!.rev++}a.sites=a.sites.filter(x=>x!==s);ecoLog(a,sites[i][0],"운영금 부족 · 폐업",0)}
   }
@@ -3367,7 +3418,14 @@ function cityView(r:Room,uid:string){
  for(const firm of firms64(r))for(const s of firm.port!.sites)owned.push([s.lot!,s.i,s.factor,firm.username,false,s.ask||0,s.value,s.wear||0,true]);
  const structures:Record<number,{land?:boolean;custom?:boolean;built?:boolean}>={};
  for(const p of [...Object.values(r.players),...firms64(r)])for(const s of p.port?.sites||[])if(s.lot&&(s.land||s.custom||s.built))structures[s.lot]={land:s.land,custom:s.custom,built:s.built};
- return {structures,vacant:c.vacant,versions:c.versions,nonce:r.players[uid]?.economyNonce||0,routes:cityRoutes(r,uid),works:c.works,pulse:districtPulse(c,r.economy?.cycle||0),metro:c.metro,growth:c.growth,people:c.people,plots:c.plots,investors:c.investor?.lots||[],zones:c.zones,blocks:publicBlocks(r,uid),rev:c.rev,owned,locked:Object.values(c.sleep).flat(),sales:c.sales}
+ const plots:Record<number,{factor:number;value:number;area:number}>={};
+ if(c.plots&&c.metro){
+  for(let n=145;n<c.next;n++){
+   if(n===c.metro){n+=431;continue}
+   const entry=rawLand(r,n);if(entry)plots[n]=entry
+  }
+ }
+ return {rawLots:plots,structures,vacant:c.vacant,versions:c.versions,nonce:r.players[uid]?.economyNonce||0,routes:cityRoutes(r,uid),works:c.works,pulse:districtPulse(c,r.economy?.cycle||0),metro:c.metro,growth:c.growth,people:c.people,plots:c.plots,investors:c.investor?.lots||[],zones:c.zones,blocks:publicBlocks(r,uid),rev:c.rev,owned,locked:Object.values(c.sleep).flat(),sales:c.sales}
 }
 function metroSpec(k:number){
  const z=Math.floor(k/72),j=k%72,t=(j*37+z*19)%71;
@@ -3497,6 +3555,7 @@ function endLease(r:Room,n:number,z:CityBlock,arrears=0){
  if(tenant){
   closeOutlet(r,n,z);
   const owner=lotOwner(r,n),paid=owner?Math.min(arrears,l.deposit):0;
+  if(owner&&arrears)rentReceipt(r.economy!,owner,n,"보증금 차감",paid,0,0,arrears-paid);
   if(owner&&paid){cashMove(owner,paid);houseLog(owner,n,"미납 임대료 회수",paid)}
   cashMove(tenant,l.deposit-paid);houseLog(tenant,n,"보증금 반환 · 미납 공제 후",l.deposit-paid)
  }
@@ -3604,7 +3663,18 @@ function townAction(r:Room,p:Player,b:any,free:number){
   houseLog(p,n,"주민 배송 · 운임 "+route.pay.toLocaleString("ko-KR")+"원 − 비용 "+route.cost.toLocaleString("ko-KR")+"원",route.pay-route.cost);
   c.rev++;return ""
  }
+ if(action==="acquireLand"){
+  const quote=rawLand(r,n);
+  if(!quote||!b.guard||!b.confirm)return "부지 소유자 또는 계약 상태를 확인하세요.";
+  const {factor,value}=quote,fund=Math.ceil(value*.05);
+  if(b.cost!==value+fund||b.guard.value!==value)return "토지가 변동 · 새 견적을 확인하세요.";
+  if(free<value+fund||townCash(r,p)<value+fund||!cashMove(p,-value-fund))return "토지대금과 운영금 잔액이 부족합니다.";
+  const a=p.port??=portfolio();
+  a.sites.push({lot:n,i:5,metro:true,land:true,custom:true,factor,value,fund,basis:value,policy:0,debt:0,vacancy:1,income:0,cost:0,net:0,due:e.cycle+20});
+  c.rev++;houseLog(p,n,"토지 매입 · 운영금 포함",value+fund);return ""
+ }
  if(action==="develop"){
+  if(!rawLand(r,n))return "부지 소유자 또는 계약 상태를 확인하세요.";
   if(c.vacant?.[n])return "건물이 남아 있습니다. 매매 화면에서 매입하세요.";
   if(!c.plots||n<c.plots||n>=c.plots+12||lotOwner(r,n)||Object.values(c.sleep).some(ids=>ids.includes(n))||
     ![5,6,7].includes(b.kind))return "부지 또는 용도를 확인하세요.";
@@ -3728,7 +3798,7 @@ function townAction(r:Room,p:Player,b:any,free:number){
   const hq=t.chain?.active?blocks[t.chain.hq]?.store:undefined,partner=hq&&r.players[hq.boss];
   if(!shop||shop.out||t.boss===r.operator||p.port?.meals||amount!==b.cost||royalty&&(!partner||partner.out)||!spend(amount))return error;
   if(partner&&hq&&royalty){cashMove(partner,royalty);hq.profit+=royalty;houseLog(partner,n,"식사 가맹료",royalty)}
-  const net=amount-tax-royalty;cashMove(shop,net);t.stock--;t.profit+=net;
+  const net=amount-tax-royalty,before=shop.cash;cashMove(shop,net);if(tax)taxSlip(shop,e,n,"방문 매출세",tax,tax,before,amount);t.stock--;t.profit+=net;
   houseLog(shop,n,"방문 매출 · 세금·가맹료 차감",net);
   (p.port??=portfolio()).meals=3;text="식사 · 배송 경비 3회 절감"
  }else if(t&&action==="rush64"&&t.boss===uid&&scale===1&&!s.ask&&!sale&&!t.closed&&t.stock<=290){
@@ -3957,7 +4027,7 @@ function advanceBlocks(r:Room,e:EconMarket){
    houseLog(owner,n,"증축 완료 · 가치 기준 +12%",0);city.rev++
   }
   if(z.family&&z.family.due<=e.cycle){
-   const f=z.family;cashMove(owner,f.rent);houseLog(owner,n,"AI 가구 임대료",f.rent);f.due+=20;
+   const f=z.family;if(!cashMove(owner,f.rent))continue;rentReceipt(e,owner,n,"AI 월세",f.rent);houseLog(owner,n,"AI 가구 임대료",f.rent);f.due+=20;
    if(!--f.left)delete z.family;city.rev++
   }
   if(z.sale&&z.sale.due<=e.cycle){
@@ -4015,7 +4085,7 @@ function advanceBlocks(r:Room,e:EconMarket){
       }
       if(promo){promo.sold+=units;promo.receipts+=gross}
       zone.budget-=gross/scale;t.stock-=units;if(t.stock<10)delete t.quote;t.age++;t.sales=gross;t.cost=energy;t.tax=tax;
-      t.profit+=delta;cashMove(p,delta);houseLog(p,n,"영업 현금흐름",delta)
+      const before=p.cash;t.profit+=delta;cashMove(p,delta);if(tax)taxSlip(p,e,n,"영업 매출세",tax,tax,before,gross);houseLog(p,n,"영업 현금흐름",delta)
      }
     }
     if(promo&&!promo.left){
@@ -4027,8 +4097,10 @@ function advanceBlocks(r:Room,e:EconMarket){
   }
   if(l?.tenant&&l.due<=e.cycle){
    const tenant=r.players[l.tenant];
-   if(!tenant||townCash(r,tenant)<l.rent){endLease(r,n,z,l.rent);r.city!.rev++;continue}
-   cashMove(tenant,-l.rent);cashMove(owner,l.rent);
+   if(!tenant||townCash(r,tenant)<l.rent){if(!tenant)rentReceipt(e,owner,n,"계약 종료",0,0,0,l.rent);endLease(r,n,z,l.rent);r.city!.rev++;continue}
+   if(!cashMove(tenant,-l.rent))continue;
+   if(!cashMove(owner,l.rent)){cashMove(tenant,l.rent);continue}
+   rentReceipt(e,owner,n,l.rent?"월세":"전세",l.rent);
    houseLog(tenant,n,"임차료",-l.rent);houseLog(owner,n,"임대료",l.rent);
    l.due+=20;
    if(--l.left<=0){endLease(r,n,z);r.city!.rev++}

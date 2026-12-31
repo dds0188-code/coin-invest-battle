@@ -13,11 +13,11 @@ const reset=()=>game=new GameRoom({storage},{})
 for(const p of Object.values(db.get('room').players))p.cash=5e11
 reset()
 const state=id=>send(id,'state')
-const n=(await state('buyer')).city.plots
+let n=(await state('buyer')).city.plots
 const q=async (id,action,extra={})=>{
  const {city:c,me,economy:e}=await state(id)
  const x=c.owned.find(v=>v[0]===n),s=me.port?.sites.find(v=>v.lot===n)
- const value=x?.[6]??c.vacant?.[n]?.value
+ const value=x?.[6]??c.vacant?.[n]?.value??c.rawLots?.[n]?.value
  return {lot:n,action,i:x?.[1]??6,price:value,town:!['sellSite','buyLot'].includes(action),attempt:0,rev:c.rev,seq:me.port?.seq||0,cycle:e.cycle,guard:{version:c.versions?.[n]||0,nonce:c.nonce,cash:Math.floor(me.cash),terms:JSON.stringify(c.blocks[n]??null),owner:x?.[3]||'',value,fund:s?.fund,debt:s?.debt},...extra}
 }
 const run=(id,d,ok)=>send(id,'economy',d,ok)
@@ -63,3 +63,43 @@ const last=await state('buyer')
 assert.equal(last.me.port.sites[0].i,5)
 assert.ok(!last.city.blocks[n]?.build&&last.city.structures[n].custom)
 console.log('PASS site',n,listing.value,land.value,build,last.me.port.sites[0].value)
+
+// Isolated pre-metro gap, one sleeping title and the first undeveloped plot.
+const raw=db.get('room')
+raw.city.plots=147;raw.city.metro=159;raw.city.next=591
+raw.city.sleep['sleeper']=[146]
+for(const p of Object.values(raw.players))if(p.port)p.port.sites=[]
+raw.city.blocks={};raw.city.vacant={}
+reset()
+assert.ok(!(await state('buyer')).city.rawLots[146])
+for(n of [145,147]){
+ const initial=await state('buyer'),land=initial.city.rawLots[n]
+ const cost=land.value+Math.ceil(land.value*.05)
+ const buy=await q('buyer','acquireLand',{cost,confirm:true})
+ const rival=await q('other','acquireLand',{cost,confirm:true})
+ await Promise.all([run('buyer',buy),run('other',rival,false)])
+ await run('buyer',buy,false);reset()
+ const owned=await state('buyer')
+ assert.equal(owned.me.cash,initial.me.cash-cost)
+ assert.ok(owned.city.structures[n].land)
+ const expense=Math.ceil(Math.ceil(land.value*1.5)*clip(owned.economy))
+ const build=await q('buyer','rebuild',{confirm:true,kind:5,cost:expense})
+ await run('buyer',build);await run('buyer',build,false)
+ assert.equal((await state('buyer')).me.cash,owned.me.cash-expense)
+ await advance(40);reset()
+ const built=await state('buyer')
+ assert.ok(built.city.structures[n].custom&&!built.city.blocks[n]?.build)
+ console.log('land + rebuild',n,cost,expense)
+}
+const owner=await state('buyer'),site2=owner.me.port.sites.find(s=>s.lot===n)
+const bond=Math.ceil(site2.value*.31)
+await run('buyer',await q('buyer','offerLease',{deposit:bond,rent:0,term:3}))
+await run('other',await q('other','applyLease'))
+const balance=(await state('other')).me.cash
+await run('buyer',await q('buyer','approveLease',{index:0}))
+assert.equal((await state('other')).me.cash,balance-bond)
+await advance(20);reset()
+assert.equal((await state('buyer')).me.port.rents.find(x=>x.kind==='전세').cash,0)
+await run('other',await q('other','moveOut'))
+assert.equal((await state('other')).me.cash,balance)
+console.log('deposit return',bond)

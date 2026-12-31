@@ -309,7 +309,7 @@ function comment(text,kind=''){ $('comment').textContent=text; if(kind==='ultima
 function log(text,t,kind=''){const node=document.createElement('div');node.className='event '+(kind==='ultimate'?'ult':'');let b=document.createElement('b');b.textContent=fmt(t);let d=document.createElement('span');d.textContent=text;node.append(b,d);$('log').prepend(node);while($('log').children.length>9)$('log').lastChild.remove()}
 function setPhase(p){$('phase').textContent=p}
 function rosterHTML(){ $('roster').innerHTML=roster.map((c,i)=>'<div class="runner" data-i="'+i+'"><span class="num" style="background:'+c.color+'">'+(i+1)+'</span><img src="'+(thumbnails.get(c.id)||'')+'" alt=""><div class="desc"><strong>'+c.name+'</strong><small>'+c.title+'</small></div><span class="rank">대기</span></div>').join('');$('trackMap').innerHTML=roster.map((c,i)=>'<span class="marker" id="marker'+i+'" style="background:'+c.color+';left:0%">'+(i+1)+'</span>').join('')}
-function controls(){const locked=hosting||!!trial;const ready=state==='ready',live=state==='running'||state==='countdown',result=state==='result',replaying=state==='replay'||state==='photo';$('start').disabled=!ready||locked;$('new').disabled=state==='loading'||live||replaying;$('pause').disabled=!live&&state!=='replay';$('pause').textContent=paused?'▶ 계속하기':'Ⅱ 일시정지';$('replay').disabled=!result&&!replaying;$('photo').disabled=!result&&!replaying;['count','course','weather'].forEach(id=>$(id).disabled=locked||!ready&&state!=='result');$('assign').disabled=locked;$('pause').hidden=true;$('new').disabled||=hosting||!!trial&&(!trial.mine||serverTime()<trial.until)}
+function controls(){const locked=hosting||!!trial||!!suite&&!suite.mine;const ready=state==='ready',live=state==='running'||state==='countdown',result=state==='result',replaying=state==='replay'||state==='photo';$('start').disabled=!ready||locked;$('new').disabled=state==='loading'||live||replaying;$('pause').disabled=!live&&state!=='replay';$('pause').textContent=paused?'▶ 계속하기':'Ⅱ 일시정지';$('replay').disabled=!result&&!replaying;$('photo').disabled=!result&&!replaying;['count','course','weather'].forEach(id=>$(id).disabled=locked||!ready&&state!=='result');$('assign').disabled=locked;$('pause').hidden=true;$('new').disabled||=hosting||!!trial&&(!trial.mine||serverTime()<trial.until)}
 async function prepare(newRoster=true){
  finals.reset(racers);$('roster').querySelectorAll('.runner').forEach(o=>o.hidden=false);
  let token=++generation;state='loading';paused=false;race=null;elapsed=0;firstFinish=null;follow=0;finishMode=false;photo=false;clearFX();$('loading').hidden=false;$('countdown').textContent='';$('results').innerHTML='<span class="muted">경기 종료 후 판독 결과가 공개됩니다.</span>';$('log').innerHTML='<p class="muted">경기가 시작되면 주요 장면이 표시됩니다.</p>';controls();
@@ -334,7 +334,7 @@ async function prepare(newRoster=true){
 
    racers.push(r);thumbnail(c)
   }
-  if(!shared||!stageWorld.children.length||stageWorld.userData.course!==course){buildWorld();stageWorld.userData.course=course}cutShading(stageWorld);if(economical)cutShading(raceGroup);if(reduceGeometry&&!lite)prepareDetail(racers);resize();rosterHTML();for(const r of racers){r.row=$('roster').children[r.i];r.rank=r.row?.querySelector('.rank')}$('courseLabel').textContent=course.name;$('weatherLabel').textContent=({sun:'☀',rain:'☂',night:'☾'})[weather.id]+' '+weather.name;$('distance').textContent=course.meters.toLocaleString('ko-KR')+'m';$('clock').textContent='00:00.00';setPhase('PRE-RACE');comment('출전 명단 확정. 선수들이 출발선에 대기합니다.');state='ready';$('loading').hidden=true;controls();renderRacers(roster.map(()=>({x:0,v:0})),0,.016,false);setCamera(roster.map(()=>({x:0})),.016,true);if(shared&&round.seed!=null&&!busy)sync();
+  if(!shared||!stageWorld.children.length||stageWorld.userData.course!==course){buildWorld();stageWorld.userData.course=course}cutShading(stageWorld);if(economical)cutShading(raceGroup);if(reduceGeometry&&!lite)prepareDetail(racers);resize();rosterHTML();for(const r of racers){r.row=$('roster').children[r.i];r.rank=r.row?.querySelector('.rank')}$('courseLabel').textContent=course.name;$('weatherLabel').textContent=({sun:'☀',rain:'☂',night:'☾'})[weather.id]+' '+weather.name;$('distance').textContent=course.meters.toLocaleString('ko-KR')+'m';$('clock').textContent='00:00.00';setPhase('PRE-RACE');comment('출전 명단 확정. 선수들이 출발선에 대기합니다.');state='ready';if(!shared)fillTeam();$('loading').hidden=true;controls();renderRacers(roster.map(()=>({x:0,v:0})),0,.016,false);setCamera(roster.map(()=>({x:0})),.016,true);if(shared&&round.seed!=null&&!busy)sync();
  }catch(e){console.error(e);$('loading').textContent='3D 모델을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.';state='error';controls()}
 }
 const neckShape=new THREE.CylinderGeometry(1,1,1,12).rotateZ(Math.PI/2);
@@ -619,14 +619,7 @@ function updateUI(rs,t){
  }
 if(!shared&&course.metric)put($('distance'),'1,400m · '+Math.min(2,1+Math.floor(Math.max(...rs.map(s=>s.x))/700))+'/2');
 $('clock').textContent=fmt(t);const order=rs.map((s,i)=>({i,x:s.x,finish:s.finish})).sort((a,b)=>a.finish!=null&&b.finish!=null?a.finish-b.finish:a.finish!=null?-1:b.finish!=null?1:b.x-a.x);for(let j=0;j<order.length;j++){let i=order[j].i;const row=racers[i]?.row;if(row){put(racers[i].rank,state==='ready'?'대기':(j+1)+'위');row.classList.toggle('active',!!rs[i].skill)}const m=$('marker'+i);if(m){m.hidden=shared&&!!round.result&&j>=3;m.style.left=clamp(rs[i].x/course.length*100,0,100)+'%'}}}
-async function hostRace(){
- if(shared||state!=='ready'||hosting||trial)return;
- hosting=true;controls();
- try{
-  const d=await parent.trackRequest('host',{picks:roster.map(c=>characters.findIndex(x=>x.id===c.id)),weather:weather.id,course:course.id,token:crypto.randomUUID()});
-  offset=d.now-performance.now();trial=d;start()
- }catch(e){alert(e.message)}finally{hosting=false;controls()}
-}
+async function hostRace(){await command('host')}
 function start(){
  if(shared||state!=='ready')return;state='countdown';raceClock=0;race=practiceRace(roster,course,trial.seed,weather.id,trial.legs);countdown=3.45;eventsSeen=0;paused=false;setPhase('STARTING');$('countdown').textContent='3';$('log').innerHTML='';comment('출발 3초 전!');rateSound('start');controls();resize();
 }
@@ -638,7 +631,7 @@ function showResults(){
  };rateSound('finish');controls()
 }
 function replay(startPhoto=false){if(!race?.done&&race?.finishes.length!==8)return;finals.reset(racers);clearFX();photo=startPhoto;state=startPhoto?'photo':'replay';paused=false;const when=race.finishes[0].t;replayTime=startPhoto?when:Math.max(0,when-2.2);replayEnd=Math.min(race.t,Math.max(...race.finishes.map(f=>f.t))+1.4);setPhase(startPhoto?'PHOTO FINISH':'SLOW MOTION');comment(startPhoto?'실제 통과 시각 · '+roster[race.finishes[0].i].name+' '+fmt(when):'결승선 리플레이 · 실제 기록 기반');controls();if(startPhoto){const frame=sampleFrame(race.frames,replayTime);renderRacers(displayFrame(frame.rs),replayTime,.016,false);setCamera(displayFrame(frame.rs),.016,true)}}
-$('start').onclick=hostRace;$('new').onclick=()=>{if(shared||hosting||trial&&serverTime()<trial.until)return;trial=null;$('lineupTitle').textContent='출전 명단';prepare(true)};$('pause').onclick=()=>{if(shared)return;paused=!paused;controls()};$('replay').onclick=()=>{if(!shared&&state==='result'){finals.reset(racers);ceremonyStart=performance.now();return}if(state==='replay'){state='result';photo=false;paused=false;controls()}else replay(false)};$('photo').onclick=()=>{if(state==='photo'){state='result';photo=false;controls()}else replay(true)};
+$('start').onclick=hostRace;$('new').onclick=()=>{if(shared||hosting||trial&&serverTime()<trial.until)return;if(suite){location.reload();return}trial=null;$('lineupTitle').textContent='출전 명단';prepare(true)};$('pause').onclick=()=>{if(shared)return;paused=!paused;controls()};$('replay').onclick=()=>{if(!shared&&state==='result'){finals.reset(racers);ceremonyStart=performance.now();return}if(state==='replay'){state='result';photo=false;paused=false;controls()}else replay(false)};$('photo').onclick=()=>{if(state==='photo'){state='result';photo=false;controls()}else replay(true)};
 $('sound').onclick=()=>{soundOn=!soundOn;$('sound').textContent=soundOn?'🔊 효과음':'🔇 효과음';if(soundOn)rateSound('start')};
 $('course').innerHTML=studioCourses.map(c=>'<option value="'+c.id+'">'+c.name+' · '+c.meters.toLocaleString('ko-KR')+'m</option>').join('');
 $('count').onchange=()=>!shared&&prepare(true);$('course').onchange=()=>!shared&&prepare(false);$('weather').onchange=()=>!shared&&prepare(false);
@@ -856,13 +849,7 @@ async function sync(action='watch',data={}){
    $('log').innerHTML='';setPhase('LIVE');comment(course.name+' · 출발!');controls();rateSound('start');
   }
   $('private').hidden=false;
-  if(lobby.dataset.list!==JSON.stringify(d.trials)){
-   lobby.dataset.list=JSON.stringify(d.trials);
-   lobby.replaceChildren(...(d.trials||[]).map(t=>{
-    const btn=document.createElement('button');btn.textContent='▶ '+(t.mine?'내 경기 다시 입장':t.name+' · 연습 관전');
-    btn.onclick=()=>openTrial(t.id);return btn
-   }))
-  }
+  lastListed=serverTime();showRooms(d.trials||[]);
   $('ticket').hidden=!!d.ticket||d.seed!=null||d.studio||d.out;
   $('send').disabled=!!d.ticket||d.out||d.seed!=null||serverTime()>=d.start;
   $('account').textContent=d.studio?'관전 중':d.out?'재참가 후 이용하세요':'사용 가능 · '+won(d.cash);
@@ -891,28 +878,116 @@ $('send').onclick=()=>{
  busy=true;clearTimeout(timer);$('send').disabled=true;$('status').textContent='접수 확인 중';
  sync('ticket',{round:round.id,pool:round.pool,kind,a,b,c,stake})
 };
-const lobby=document.createElement('div');$('private').after(lobby);
+const lobby=document.createElement('section');
+lobby.className='panel';lobby.id='trialLobby';$('booth').after(lobby);
+lobby.innerHTML='<div class="paneltitle"><h2>연습 대기방 · 관전</h2><button id="refreshRooms">새로고침</button></div><p id="roomNotice" role="status"></p><div id="practiceRooms">목록 연결 중…</div><button id="reserveRoom" hidden>대기방 만들기</button><button id="leaveRoom" hidden>방 나가기</button>';
+let suite=null,listing=false,refreshTimer,selectedVersion=0,token=crypto.randomUUID(),draft='',changing=false;
+const settings=document.querySelector('.settings');
+function config(){return {picks:roster.map(c=>characters.findIndex(x=>x.id===c.id)),weather:weather.id,course:course.id}}
+function showRooms(list){
+ const root=$('practiceRooms'),sig=JSON.stringify(list);
+ if(root.dataset.rooms===sig)return;
+ root.dataset.rooms=sig;root.replaceChildren();
+ if(!list.length)root.textContent='현재 대기하거나 진행 중인 연습 경기가 없습니다.';
+ for(const t of list){
+  const btn=document.createElement('button');
+  btn.textContent=(t.mine?'내 방 · 다시 입장':t.name+' · 관전')+' ｜ '+t.phase+' · '+t.count+'명 · '+(studioCourses.find(c=>c.id===t.course)?.name||t.course);
+  btn.onclick=()=>openTrial(t.id);root.append(btn)
+ }
+}
+function notice(d){
+ $('roomNotice').textContent=(d.start?serverTime()>=d.until-18000?'결과':'경기 중':'시작 대기')+' · 방장 '+d.hostName+' · 관전 '+d.audience.length+'명 '+d.audience.join(', ');
+ $('leaveRoom').textContent=d.mine&&!d.start?'대기방 취소':'방 나가기'
+}
+async function applyRoom(d){
+ offset=d.now-performance.now();
+ const changed=!suite||suite.id!==d.id||selectedVersion!==d.version;
+ suite=d;notice(d);$('reserveRoom').hidden=true;$('leaveRoom').hidden=false;
+ $('practiceRooms').hidden=true;settings.hidden=!d.mine||!!d.start;
+ document.querySelector('h1').textContent=d.mine?'내 연습 경주':'연습 중계 · 관전 전용';
+ $('start').hidden=!d.mine;$('new').hidden=!d.mine;
+ if(!changed||trial)return;
+ selectedVersion=d.version;
+ const same=state==='ready'&&JSON.stringify(config())===JSON.stringify({picks:d.picks,weather:d.weather,course:d.course});
+ $('count').value=String(d.picks.length);$('weather').value=d.weather;$('course').value=d.course;
+ roster=d.picks.map(n=>characters[n]);draft=JSON.stringify(configFrom(d));
+ if(!same)await prepare(false);
+ if(suite?.id!==d.id||state!=='ready')return;
+ fillTeam();
+ if(d.start){trial=d;start()}else{setPhase('시작 대기');controls()}
+}
+function configFrom(d){return {picks:d.picks,weather:d.weather,course:d.course}}
+function fillTeam(){roster.forEach((c,i)=>$('team').children[i].value=characters.findIndex(x=>x.id===c.id))}
+async function command(action){
+ if(shared||hosting||trial||state!=='ready'||suite&&!suite.mine)return;
+ hosting=true;controls();
+ try{
+  const d=await parent.trackRequest(action,{...config(),id:suite?.id,version:selectedVersion,token});
+  await applyRoom(d)
+ }catch(e){$('roomNotice').textContent=e.message}
+ finally{hosting=false;controls();scheduleRooms()}
+}
+function scheduleRooms(){
+ clearTimeout(refreshTimer);
+ if(!document.hidden)refreshTimer=setTimeout(refreshRooms,suite?(trial?5500:1400):shared?4000:3500)
+}
+async function refreshRooms(force=false){
+ if(document.hidden||listing||hosting||changing)return scheduleRooms();
+ listing=true;
+ const id=suite?.id;
+ try{
+  if(id){
+   if(!trial&&suite.mine&&state==='ready'&&draft!==JSON.stringify(config())){await command('editTrial');return}
+   const d=await parent.trackRequest('joinTrial',{id});
+   if(suite?.id===id&&!hosting&&!changing&&d.version>=selectedVersion&&(!suite.mine||d.start||state==='ready'&&draft===JSON.stringify(config())))await applyRoom(d)
+  }else if(force||!shared||!round||serverTime()-(lastListed||0)>3100){
+   const d=await parent.trackRequest('lobby');
+   if(!suite)showRooms(d.trials)
+  }
+ }catch(e){
+  if(!trial)$('roomNotice').textContent=e.message+' · 새로고침 또는 공개 경기로 복귀';
+  if(trial&&serverTime()>=trial.until){$('roomNotice').textContent='연습 종료 · 결과 다시 보기';return}
+ }finally{listing=false;if(!trial||serverTime()<trial.until)scheduleRooms()}
+}
+let lastListed=0;
+$('refreshRooms').onclick=()=>refreshRooms(true);
+$('reserveRoom').onclick=()=>command('reserve');
+async function leaveSuite(){
+ if(changing)return;changing=true;
+ try{if(suite)await parent.trackRequest('leaveTrial',{id:suite.id,cancel:suite.mine&&!suite.start});location.reload()}
+ catch(e){changing=false;$('roomNotice').textContent=e.message+' · 다시 시도하세요.'}
+}
+$('leaveRoom').onclick=leaveSuite;
 $('private').onclick=()=>openTrial();
 async function openTrial(id){
+ if(changing||hosting||suite)return;
+ changing=true;
  try{
-  if(id){trial=await parent.trackRequest('trial',{id});offset=trial.now-performance.now()}
-  ++requesting;
-  shared=false;clearTimeout(timer);parent.trackRequest('exit').catch(()=>{});
-  $('count').value='8';$('weather').value='sun';$('course').value=encore.id;document.body.classList.remove('shared');document.querySelector('h1').textContent='자유 연습 · 정산 없음';
-  $('team').innerHTML=Array.from({length:8},(_,i)=>'<select aria-label="'+(i+1)+'번">'+characters.map((c,j)=>'<option '+(i===j?'selected':'')+' value="'+j+'">'+c.name+'</option>').join('')+'</select>').join('');
-  $('assign').onclick=()=>{
-   if(hosting||trial||!['ready','result'].includes(state))return;
-   const picks=[...$('team').children].slice(0,+$('count').value).map(x=>characters[x.value]);
-   if(new Set(picks).size!==picks.length)return alert('선수 중복을 확인하세요.');
-   roster=picks;prepare(false)
-  };
-  const back=document.createElement('button');back.textContent='← 공개 경기';back.onclick=()=>location.reload();document.querySelector('h1').after(back);
-  if(trial){
-   $('count').value=String(trial.picks.length);$('weather').value=trial.weather;$('course').value=trial.course;
-   roster=trial.picks.map(n=>characters[n]);document.querySelector('.settings').hidden=true;
-   document.querySelector('h1').textContent='연습 중계 · 관전 전용';
-   await prepare(false);start()
-  }else prepare(true)
- }catch(e){$('status').textContent=e.message}
-};
+  const d=id?await parent.trackRequest('joinTrial',{id}):null;
+  if(shared){
+   ++requesting;shared=false;clearTimeout(timer);parent.trackRequest('exit').catch(()=>{});
+   document.body.classList.remove('shared');document.querySelector('h1').textContent='자유 연습 · 정산 없음';
+   $('team').innerHTML=Array.from({length:8},(_,i)=>'<select aria-label="'+(i+1)+'번">'+characters.map((c,j)=>'<option '+(i===j?'selected':'')+' value="'+j+'">'+c.name+'</option>').join('')+'</select>').join('');
+   $('assign').onclick=()=>{
+    if(hosting||trial||suite&&!suite.mine||state!=='ready')return;
+    const picks=[...$('team').children].slice(0,+$('count').value).map(x=>characters[x.value]);
+    if(new Set(picks).size!==picks.length)return alert('선수 중복을 확인하세요.');
+    roster=picks;prepare(false)
+   };
+   const back=document.createElement('button');back.textContent='← 공개 경기';back.onclick=leaveSuite;document.querySelector('h1').after(back);
+   history.pushState({practice:true},'');
+  }
+  if(d)await applyRoom(d);
+  else{
+   $('count').value='8';$('weather').value='sun';$('course').value=encore.id;
+   $('reserveRoom').hidden=false;$('roomNotice').textContent='대기방을 만들면 다른 사람이 시작 전부터 입장할 수 있습니다.';
+   await prepare(true);fillTeam()
+  }
+ }catch(e){$('roomNotice').textContent=e.message}
+ finally{changing=false;scheduleRooms()}
+}
+window.addEventListener('popstate',e=>{if(!shared&&!wide&&!e.state?.practice&&!e.state?.wide)leaveSuite()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshRooms(true)});
+if(parent!==window)scheduleRooms();
+
 if(parent!==window)sync();else $('loading').textContent='공개 거래소에서 입장해 주세요.';

@@ -45,3 +45,11 @@ html.lockWide,html.lockWide body{overflow:hidden;overscroll-behavior:none}
  #game.wide.phoneWide{inset:0 auto auto 100vw!important;width:100vh!important;width:100dvh!important;height:100vw!important;transform-origin:0 0;transform:rotate(90deg);padding:env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) env(safe-area-inset-top)}
  #game.wide.phoneWide #quitWide{right:max(6px,env(safe-area-inset-bottom));bottom:4px}
 }
+
+#trialLobby{min-width:0;display:grid;gap:8px}
+#trialLobby h2{font-size:15px}
+#practiceRooms{max-height:180px;overflow:auto;color:#bbccdf;font-size:13px}
+#practiceRooms button{display:block;width:100%;white-space:normal;line-height:1.45;margin:4px 0;text-align:left;overflow-wrap:anywhere}
+#roomNotice{font-size:13px;color:#ffd788;overflow-wrap:anywhere;max-height:85px;overflow:auto;margin:0}
+#roomNotice:empty{display:none}
+#reserveRoom{background:#ffd788;color:#152437}

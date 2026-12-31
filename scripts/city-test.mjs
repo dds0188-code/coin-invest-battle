@@ -81,6 +81,13 @@ const prior=(await get(1)).me.cash
 for(let i=0;i<20;i++)await game.alarm()
 assert.equal((await get(1)).me.cash,prior+8000-(await get(1)).me.port.taxPaid)
 assert.equal((await get(2)).city.blocks[25].lease.left,2)
+const ownerRent=(await get(1)).me.port
+assert.equal(ownerRent.rents.filter(x=>x.lot===25&&x.kind==='월세').length,1)
+assert.equal(ownerRent.rents.find(x=>x.lot===25&&x.kind==='월세').cash,5000)
+assert.equal(ownerRent.taxes[0].before-ownerRent.taxes[0].after,ownerRent.taxPaid)
+console.log('rent transfer',ownerRent.taxes[0],ownerRent.rents.filter(x=>x.lot===25))
+game=new GameRoom({storage},{})
+assert.deepEqual((await get(1)).me.port.rents,ownerRent.rents)
 await act(2,'renew',25);await act(1,'extend',25)
 await act(1,'endJob',25)
 await act(2,'closeShop',25)
@@ -161,8 +168,13 @@ try{
  await ticks(40)
  assert.ok((await get(0)).me.port.sites.find(s=>s.lot===1).built)
  await act(0,'family',1)
+ const aiBefore=(await get(0)).me
  await ticks(60)
  assert.ok(!(await get(0)).city.blocks[1]?.family)
+ const aiAfter=(await get(0)).me
+ assert.equal(aiAfter.port.rents.filter(x=>x.kind==='AI 월세'&&x.lot===1).length,3)
+ assert.equal(aiAfter.cash-aiBefore.cash,72000-(aiAfter.port.taxPaid-aiBefore.port.taxPaid))
+ console.log('AI cash 3 x 24000 verified')
  console.log('Outbid refund, auction restart, negotiated sale, construction, AI lease expiry OK')
  const shop=await listLot(0,'buyLot',27,await lotPrice(27))
  await act(0,'openShop',27,{kind:0,name:'가맹점'})
@@ -225,6 +237,9 @@ try{
  assert.equal((await get(2)).me.cash,w+2500-((await get(2)).me.port.taxPaid-prevTax))
  const outlet=(await get(0)).city.blocks[27].store
  assert.equal(outlet.chain.left,5)
+ const withheld=(await get(0)).me.port.taxes.find(x=>x.lot===27&&x.kind==='영업 매출세')
+ assert.equal(withheld.paid,Math.floor(withheld.gross*.04))
+ assert.equal(withheld.after-withheld.before,outlet.sales-outlet.tax-outlet.cost-Math.floor(outlet.sales*.05))
  assert.ok((await get(1)).me.port.log.some(x=>x[2].includes('가맹료 수입')&&x[3]===Math.floor(outlet.sales*.05)))
  await act(0,'closeShop',27)
  assert.ok(!(await get(1)).city.blocks[25].store.requests.length)
@@ -363,6 +378,8 @@ db.get("room").players["user-3"].cash=0
 game=new GameRoom({storage},{})
 for(let t=0;t<20;t++)await game.alarm()
 const bill=(await get(3)).me.port
+assert.equal(bill.taxes[0].paid,0)
+assert.equal(bill.taxes[0].due,bill.taxDue)
 assert.ok(bill.taxDue>0&&bill.sites.length>=14)
 console.log("Uncapped holding and arrears",bill.sites.length,bill.taxDue)
 const sim=db.get('room')
@@ -374,6 +391,10 @@ try{
  const cycle=async count=>{for(let j=0;j<count;j++)await game.alarm()}
  await cycle(20)
  assert.equal((await get(3)).me.port.taxDue,0)
+ const payment=(await get(3)).me.port.taxes[0]
+ assert.equal(payment.paid,payment.bill+bill.taxDue)
+ assert.equal(payment.before-payment.after,payment.paid)
+ console.log('tax recovery',payment)
  const snapshot=db.get("room")
  snapshot.city.firms[0].cash=200000000000
  snapshot.economy.cycle=20*Math.ceil(snapshot.economy.cycle/20)+19
