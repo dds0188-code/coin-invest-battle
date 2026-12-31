@@ -1,3 +1,4 @@
+import "./property-test.mjs";
 import "./cross-test.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

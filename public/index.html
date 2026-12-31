@@ -1023,6 +1023,10 @@ button:focus-visible,input:focus,select:focus{outline:2px solid #74adff;outline-
 <div class="boardHead"><button id="versionBack" hidden>‹ 목록으로</button><h2 id="patchTitle">패치노트</h2><form method="dialog"><button autofocus>닫기</button></form></div>
 <div class="boardBody">
 <div id="versionList"></div>
+<article hidden><h3><span>v6.6.0</span>한빛시 · 주소별 매매와 철거·재건축<time>2026.12.31 KST</time></h3>
+<p><b>거래 확인</b> · 다른 필지의 활동으로 도시 전체가 갱신돼도 같은 조건의 신청을 처리합니다. 선택한 건물의 계약·소유자나 잔액이 달라지면 다시 확인하세요. 원자재·외환 시장가 주문은 예상 체결액과 수량이 바뀌면 재확인을 요청합니다.</p>
+<p><b>건물 매입</b> · 매매가에 감정가의 5%를 운영금으로 더합니다. 예를 들어 감정가 50억 원인 건물의 매도 호가가 52억 원이면 총 54억 5,000만 원이 필요합니다. 앞으로 즉시 매각한 신축 건물도 주소와 용도, 증축 및 감가 상태를 유지해 다시 매입할 수 있습니다.</p>
+<p><b>철거와 재건축</b> · 대출과 계약을 정리한 통건물에서 철거 탭을 확인하세요. 감정가 2.5%를 납부하면 건물이 소멸하고 감정가 40%의 토지와 운영금이 남습니다. 보유세는 계속 부과됩니다. 보유 토지에서 주거·상업·물류 중 선택해 구리 시세에 따른 건축비만 내고 활성 시간 10~20분 후 준공됩니다. 새로고침 후 이용하세요.</p></article>
 <article hidden><h3><span>v6.5.0</span>선물 · 교차와 격리 증거금 선택<time>2026.12.31 KST</time></h3>
 <p><b>신규 주문</b> · 선물 주문창에서 증거금 방식을 선택하세요. 기존 포지션과 기본 주문은 격리입니다. 같은 종목·방향은 미체결 진입을 취소하고 보유분을 종료한 뒤 방식을 바꿀 수 있습니다.</p>
 <p><b>교차 위험</b> · 주문 예약금과 격리 증거금을 제외한 현금에 모든 교차 증거금, 평가손익과 펀딩을 합산합니다. 다른 종목의 손실이나 현금 사용으로 청산가가 가까워질 수 있습니다. 유지증거금 합계의 두 배 이하에서 마진콜을 표시하며 유지증거금 이하에서는 교차 전체가 청산됩니다.</p>
@@ -3421,7 +3425,7 @@ function landMenu(l){
  const panel=$("parcelSheet"),root=$("townPanel"),list=$("landTabs");
  if(citySelected!==hbLot){citySelected=hbLot;cityPage="매매";panel.scrollTop=0}
  const pages=["매매",...(l?["상권"]:[]),...new Set([...root.querySelectorAll("[data-part]")].map(el=>el.dataset.part))];
- if(l?.mine)pages.push("재무");
+ if(l?.mine&&!l.bare)pages.push("재무");
  if(!pages.includes(cityPage))cityPage="매매";
  const tabHTML=pages.length>1?pages.map(v=>'<button data-viewlot="'+v+'" aria-pressed="'+(v===cityPage)+'">'+v+'</button>').join(""):"";
  if(list.innerHTML!==tabHTML)list.innerHTML=tabHTML;
@@ -3574,6 +3578,14 @@ $("routes64").onclick=e=>{
 $("siteStrip").onkeydown=e=>{if(["Enter"," "].includes(e.key)){e.preventDefault();$("siteStrip").click()}};
 function townPanel(x){
  const root=$("townPanel"),c=room.city,z=c.blocks?.[x?.n]||{},l=z.lease,t=z.store,j=t?.job;
+ if(x?.bare){
+  root.dataset.k="";root.dataset.lot="";
+  const copper=room.economy.quotes[4].ref/ecData[4][3],site=room.me.port?.sites.find(s=>s.lot===x.n);
+  root.innerHTML='<h3>HB-'+x.n+' · 토지 보유</h3>'+ecRow("소유자",esc(x.owner))+ecRow("토지 감정가",money(x.value))+(x.mine?ecRow("운영금",money(site.fund))+tax64(site,room.me.port)+'<p>토지비 없이 건축비만 납부합니다. 보유세는 계속 부과됩니다.</p><div class="landCards">'+[5,6,7].map((i,k)=>{
+   const cost=Math.ceil(Math.ceil(x.value*[1.5,1.95,1.3][k])*Math.max(.9,Math.min(1.4,.5+.5*copper)));
+   return '<article><b>'+["공동주택","상업빌딩","물류센터"][k]+'</b><p>활성 '+[10,15,20][k]+'분</p><button data-town="rebuild" data-kind="'+i+'" data-cost="'+cost+'">재건축 '+money(cost)+'</button></article>'
+  }).join("")+'</div>':"");return
+ }
  if(x?.land){
   root.dataset.k="";root.dataset.lot="";
   const copper=room.economy.quotes[4].ref/ecData[4][3];
@@ -3599,6 +3611,10 @@ function townPanel(x){
   root.innerHTML=html+(z.build?ecRow(z.fresh?"신축 진행":"증축 진행",(z.build-room.economy.cycle)+"회차 남음"):ecRow(c.people?.[z.family.resident]?.name||"AI 한빛가구 "+x.n,money(z.family.rent)+" × 잔여 "+z.family.left+"회"));return
  }
  if(x.mine&&!x.ask&&!sale&&!l&&!t){
+  if(!x.unit&&room.me.port.sites.some(s=>s.lot===x.n&&s.metro&&!s.debt)){
+   const cost=Math.ceil(x.value*.025);
+   html+='<details data-part="철거"><summary>철거 견적 확인</summary><p>건물과 증축분은 사라지고 현재 감정가의 40%인 토지 '+money(Math.round(x.value*.4))+'와 운영금만 유지됩니다. 되돌릴 수 없습니다.</p><button data-town="demolish" data-cost="'+cost+'">건물 영구 철거 · '+money(cost)+'</button></details>'
+  }
   if(x.wear>=.005)html+=act("repair","노후 보수 · "+money(Math.ceil(x.value*x.wear*1.4)));
   if(!x.unit&&x.factor>=100&&!room.me.port.sites.find(s=>s.lot===x.n)?.built){
    const cost=Math.ceil(x.value*.15*Math.max(.9,Math.min(1.4,.5+.5*room.economy.quotes[4].ref/ecData[4][3])));
@@ -3723,12 +3739,14 @@ $("townPanel").onclick=async ev=>{
   data.cost=floorStats(data.floor,data.prior,studio.kind,studio.scale).cost;
   b.textContent="시설 시공 "+money(data.cost)+" · 철거 환급 없음"
  }
+ if(action==="rebuild"||action==="demolish"){data.confirm=true;data.kind=+b.dataset.kind;data.cost=+b.dataset.cost}
  if(action==="develop"){data.cost=+b.dataset.cost;data.kind=+b.dataset.kind}
  if(action==="listShop")data.price=read("hbGoodwill");
  data.start=read("shiftStart"+slot);data.hoursShift=read("shiftLen"+slot);
  const z=room.city.blocks?.[data.lot],l=z?.lease,j=z?.store?.[slot];
+ guardQuote(data);
  const terms=action==="offerLease"?data:l;
- const details=(action==="quote"?" · "+money(data.price):"")+(action==="develop"?" · "+ecSites[data.kind][0]:action==="listShop"?" · 권리금 "+money(data.price):action==="recruit"?" · "+data.start+"시부터 "+data.hoursShift+"시간":"")+(action==="affiliate"?" · "+$("hbHQ").selectedOptions[0].textContent:"")+(["invite","auction","bid","acceptBid"].includes(action)?" · "+money(action==="acceptBid"?z.sale.price:data.bid)+(action==="bid"?" + 운영금 "+money(z?.sale?.fund??Math.ceil(hbInfo(hbLot).value*.05)):""):"")+(action==="dispatch"?" → "+$("hbTarget").selectedOptions[0].textContent:"")+(terms?"\n보증금 "+money(terms.deposit)+" · 회당 "+money(terms.rent)+" · "+terms.term+"회":"")+(j||action==="recruit"?"\n회당 급여 "+money(j?.wage||data.wage):"")+(b.dataset.index!=null&&b.dataset.index!==""?"\n대상 "+(action.includes("Lease")?l:j).apps[data.index]:"");
+ const details=(action==="demolish"?" · 건물 소멸, 토지 40%만 유지 · 취소 불가":action==="rebuild"?" · "+["공동주택","상업빌딩","물류센터"][data.kind-5]:"")+(action==="quote"?" · "+money(data.price):"")+(action==="develop"?" · "+ecSites[data.kind][0]:action==="listShop"?" · 권리금 "+money(data.price):action==="recruit"?" · "+data.start+"시부터 "+data.hoursShift+"시간":"")+(action==="affiliate"?" · "+$("hbHQ").selectedOptions[0].textContent:"")+(["invite","auction","bid","acceptBid"].includes(action)?" · "+money(action==="acceptBid"?z.sale.price:data.bid)+(action==="bid"?" + 운영금 "+money(z?.sale?.fund??Math.ceil(hbInfo(hbLot).value*.05)):""):"")+(action==="dispatch"?" → "+$("hbTarget").selectedOptions[0].textContent:"")+(terms?"\n보증금 "+money(terms.deposit)+" · 회당 "+money(terms.rent)+" · "+terms.term+"회":"")+(j||action==="recruit"?"\n회당 급여 "+money(j?.wage||data.wage):"")+(b.dataset.index!=null&&b.dataset.index!==""?"\n대상 "+(action.includes("Lease")?l:j).apps[data.index]:"");
  if(!confirm((action==="route"?hbZones[hbDistrict(data.lot)]:"HB-"+data.lot)+" · "+b.textContent+details+"\n가상 계약을 확정할까요?"))return;
  if(action==="fitout")$("studio").close();
  const key=++epoch;busy=true;
@@ -3760,6 +3778,7 @@ function nodeXY(a){
  return [130+(z%3)*1460+col*109+Math.floor(col/4)*36,175+Math.floor(z/3)*1250+row*106+Math.floor(row/3)*24]
 }
 function cityName(x){
+ if(x.bare)return "보유 토지 · 재건축";
  if(x.land)return "개발 부지";
  if(!x.modern&&x.factor>=100)return ["주거동","상가 건물","물류 건물"][x.i-5]+" · 구시가지 전체";
  if(!x.modern)return ["소형 주거권","시장 점포권","창고 이용권"][x.i-5]+" · 구시가지";
@@ -3822,7 +3841,7 @@ function cityFrame(){
   const high=o.modern&&!o.unit,wide=o.i===7?59:high?45:34,dy=high?14:9;
   const elev=z?.build?15:high?Math.min(84,12+(o.floors||5)*3):14;
   const X=x-wide/2-4,Y=y+22-elev;
-  if(o.land||z?.build){
+  if(o.land||o.bare||z?.build){
    if(k>.4){for(let i=0;i<5;i++)path([[x-30+i*14,y+25],[x-18+i*14,y-20]],"#899162",3)}
    if(z?.build){rect(x-20,y-72,4,94,"#ffbc47");rect(x-34,y-71,70,5,"#ffbc47");rect(x+25,y-68,1,50,"#ffd371");rect(x+18,y-20,13,8,"#ea7e41")}
   }else{
@@ -3903,14 +3922,29 @@ function hbDistrict(n){const m=n-room.city.metro;if(m>=0&&m<432)return Math.floo
 function oldSpec64(n){const z=Math.floor((n-1)/24),j=(n-1)%24;const i=5+(j%6<3?z%3:j%3),floors=(i===7?2:5)+j%(i===7?3:6),area=floors*((i===7?950:270)+j%5*55);
  const base=Math.max(3500000000,Math.round(area*[3100000,4500000,2150000][i-5]*[1.55,1.28,1,.89,1.06,.81][z]/10000)*10000);
  return {i,floors,area,z,factor:base/[1500000,3600000,7200000][i-5]}}
+function guardQuote(b){
+ const c=room.city,e=room.economy,m=room.me,n=b.lot,row=c.owned.find(x=>x[0]===n);
+ const site=m.port?.sites.find(x=>n?x.lot===n:x.i===b.i),t=c.blocks?.[n]?.store;
+ const g=b.guard={nonce:c.nonce||0,cash:Math.floor(m.cash),version:c.versions?.[n]||0,owner:row?.[3]||"",terms:JSON.stringify(c.blocks?.[n]??null),value:n?hbInfo(n)?.value:site?.value??e.offers[b.i],fund:site?.fund,debt:site?.debt,interest:e.interest};
+ if(b.action==="build")g.cost=Math.ceil(g.value*.15*Math.max(.9,Math.min(1.4,.5+.5*e.quotes[4].ref/ecData[4][3])));
+ if(b.action==="supply"&&t){
+  const a=[7,1,8,9,1,0,4,7][t.kind];g.cost=Math.max(600,Math.round(1000*(.6+.4*e.quotes[a].ref/ecData[a][3])))*30*(hbInfo(n).modern?1000:1)
+ }
+ if(b.action==="dispatch")g.cost=Math.ceil((hbDistrict(n)===hbDistrict(b.target)?600:1600)*e.quotes[0].ref/ecData[0][3])*(hbInfo(n).modern?1000:1);
+ if(["buy","sell"].includes(b.action)&&!b.limit){
+  g.left=b.qty;g.total=0;
+  for(const [price,size] of e.quotes[b.i][b.action==="buy"?"ask":"bid"]){const v=Math.min(size,g.left);g.total+=price*v;g.left-=v}
+ }
+}
 function hbInfo(n){
+ const shell=room.city.vacant?.[n],shape=room.city.structures?.[n]||shell;
  const m=n-room.city.metro,spec=m>=0&&m<432?metroSpec(m):n<=144?oldSpec64(n):null,old=room.city.owned.find(x=>x[0]===n),offset=n-room.city.plots,newSite=offset>=0&&offset<12,z=spec?spec.z:newSite?offset%6:Math.min(6,Math.floor((n-1)/24)),j=(n-1)%24;
- if(newSite&&!old&&!room.city.locked.includes(n))return {n,z,i:5,land:true,usage:"택지 · 신축",owner:"",extension:true,state:"신규 부지",factor:.8+.04*z};
- if(!old&&n>144&&!newSite&&!spec)return null;
- const i=old?old[1]:spec?spec.i:5+(j%6<3?z%3:j%3),factor=old?old[2]:spec?spec.factor:Math.round([1.35,1.18,1,.89,1.06,.73][z]*(.84+.04*(j%9))*100)/100;
- const value=old?.[6]??Math.round(room.economy.offers[i]*factor*(spec?room.city.growth?.[z]||1:1)),owner=old?old[3]:room.city.investors?.includes(n)?"AI 한빛리츠":room.city.locked.includes(n)?"휴면 보유":"",mine=old?.[4],ask=old?.[5]||(room.city.investors?.includes(n)?value:0);
+ if(newSite&&!old&&!shell&&!room.city.locked.includes(n))return {n,z,i:5,land:true,usage:"택지 · 신축",owner:"",extension:true,state:"신규 부지",factor:.8+.04*z};
+ if(!old&&!shell&&n>144&&!newSite&&!spec)return null;
+ const i=old?old[1]:shell?shell.i:spec?spec.i:5+(j%6<3?z%3:j%3),factor=old?old[2]:shell?shell.factor:spec?spec.factor:Math.round([1.35,1.18,1,.89,1.06,.73][z]*(.84+.04*(j%9))*100)/100;
+ const value=old?.[6]??shell?.value??Math.round(room.economy.offers[i]*factor*(spec?room.city.growth?.[z]||1:1)),owner=old?old[3]:room.city.investors?.includes(n)?"AI 한빛리츠":room.city.locked.includes(n)?"휴면 보유":"",mine=old?.[4],ask=old?.[5]||(room.city.investors?.includes(n)?value:0);
  const state=mine?"내 건물":ask?"매물":owner?"보유 중":"분양";
- const block=room.city.blocks?.[n],usage=[block?.store?.quote?"도매 공급":"",block?.store?.handover?"매장 양도":"",block?.store?"운영 "+block.store.boss:"",block?.family?(room.city.people?.[block.family.resident]?.name||"AI")+" 입주":block?.build?"공사 중":"",block?.sale?(block.sale.mode==="auction"?"경매":"협의"):"",(block?.lease?.tenant?"입주 "+block.lease.tenant:"")|| (block?.lease?"임대 모집":""),block?.store?.name,block?.store?.late?.worker||(block?.store?.late?"구인":""),block?.store?.job?.worker||(block?.store?.job?"구인":"")].filter(Boolean).join(" · ");return {ai:!!old?.[8]||room.city.investors?.includes(n),modern:!!spec&&n>144||newSite&&factor>=100,wear:old?.[7]||0,extension:newSite,metroPlot:!!spec&&n>144,unit:spec?.unit,landmark:spec?.landmark,floors:spec?.floors||(factor>100?[8,10,3][i-5]:1),contract:block?.sale?.mine||block?.lease?.mine||block?.store?.mine||block?.store?.job?.mine||block?.store?.late?.mine,i,n,usage,z,factor,value,owner,mine,ask,state,price:ask||value,area:spec?.area||(factor>100?[1600,3800,4200][i-5]:[24,70,310][i-5]+(n%7)*[2,5,23][i-5])}
+ const block=room.city.blocks?.[n],usage=[block?.store?.quote?"도매 공급":"",block?.store?.handover?"매장 양도":"",block?.store?"운영 "+block.store.boss:"",block?.family?(room.city.people?.[block.family.resident]?.name||"AI")+" 입주":block?.build?"공사 중":"",block?.sale?(block.sale.mode==="auction"?"경매":"협의"):"",(block?.lease?.tenant?"입주 "+block.lease.tenant:"")|| (block?.lease?"임대 모집":""),block?.store?.name,block?.store?.late?.worker||(block?.store?.late?"구인":""),block?.store?.job?.worker||(block?.store?.job?"구인":"")].filter(Boolean).join(" · ");return {bare:shape?.land,ai:!!old?.[8]||room.city.investors?.includes(n),modern:!!spec&&n>144||newSite&&factor>=100,wear:old?.[7]||shell?.wear||0,extension:newSite,metroPlot:!!spec&&n>144,unit:spec?.unit,landmark:spec?.landmark,floors:shape?.land?0:(!shape?.custom&&spec?.floors)||(factor>100?[8,10,3][i-5]:1),contract:block?.sale?.mine||block?.lease?.mine||block?.store?.mine||block?.store?.job?.mine||block?.store?.late?.mine,i,n,usage,z,factor,value,owner,mine,ask,state,price:ask||value,area:Math.round((shape?.built?1.12:1)*((!shape?.custom&&spec?.area)||(factor>100?[1600,3800,4200][i-5]:[24,70,310][i-5]+(n%7)*[2,5,23][i-5])))}
 }
 function hbIcon(i,mine,ask){
  const tint=mine?"#ffa843":ask?"#cd96ff":["#7fcde9","#ff9082","#6be0bd"][i-5],h=[19,12,8][i-5];
@@ -3949,8 +3983,9 @@ function hbDraw(){
  $("hbLegend").textContent='목록 보기 · '+visible.length+'건 / '+(filter||find?"전체 구역":hbZones[hbZone]);
  if(prev!==hbLot)$("parcelSheet").scrollTop=0;
   const block=c.blocks?.[l?.n];
- $("hbAsk").hidden=!l?.mine||!l.modern&&l.factor<100||!!l?.ask||!!block?.sale||!!block?.store?.handover||!!block?.family||!!block?.build||!!((block?.lease||block?.store?.job||block?.store?.late||block?.store?.chain||block?.store?.requests?.length)&&!block?.lease?.tenant);
+ $("hbAsk").hidden=l?.bare||!l?.mine||!l.modern&&l.factor<100||!!l?.ask||!!block?.sale||!!block?.store?.handover||!!block?.family||!!block?.build||!!((block?.lease||block?.store?.job||block?.store?.late||block?.store?.chain||block?.store?.requests?.length)&&!block?.lease?.tenant);
  townPanel(l);landMenu(l);
+ if(l?.bare){$("hbTrade").textContent="건축물 철거 완료 · 토지 소유권 유지";$("ecGrid").style.display="none";return null}
  if(l?.land){$("hbTrade").textContent="공유 부지 · 먼저 계약한 참가자에게 귀속됩니다.";$("ecGrid").style.display="none";return null}
  if(!l){$("hbTrade").textContent="조건에 맞는 건물이 없습니다.";$("ecGrid").style.display="none";return null}
  const h=c.sales.filter(x=>x[0]===l.n),fund=Math.ceil(l.value*.05);
@@ -3959,7 +3994,7 @@ function hbDraw(){
  (l.modern?ecRow("상권 지수 · 누적 감가",Math.round((c.growth[l.z]||1)*100)+" · "+(l.wear*100).toFixed(3)+"%")+ecRow("기본 임대 예상 순익 / 회",ecSign(Math.round(ecSites[l.i][1]*l.factor*.005*(1-[.05,.14,.1][l.i-5]-.79))))+'<small>표준 공실·기본 비용 기준, 대출 이자 전. 직접 운영·계약 시 대체됩니다.</small>':'<small>'+(l.factor>=100?"통건물 · 직접 운영 및 임대는 한 구획, 나머지 층은 기존 임대 수익 반영":"종전 소액 이용권 · 신규 매매 불가, 재무에서 반환")+'</small>')+
  ecRow("소유자",esc(l.owner||"미분양"))+ecRow("평가액 · ㎡당",money(l.value)+" · "+money(Math.round(l.value/l.area)))+
  (l.ask?ecRow("매도 호가",money(l.ask)):"")+
- (!l.modern&&l.factor<100&&!l.ask?"종전 이용권 보존":l.mine?l.ask?'<button data-act="listLot" data-remove="yes">매물 등록 취소</button>':"다른 참가자는 매물 등록 후 즉시 살 수 있습니다.":l.owner&&!l.ask?"소유자가 매물로 등록하지 않은 건물입니다.":ecRow("매매가 + 초기 운영금",money(l.price)+" + "+money(fund))+'<button data-act="buyLot">매입 · '+money(l.price+fund)+'</button>')+
+ (!l.modern&&l.factor<100&&!l.ask?"종전 이용권 보존":l.mine?l.ask?'<button data-act="listLot" data-remove="yes">매물 등록 취소</button>':"다른 참가자는 매물 등록 후 즉시 살 수 있습니다.":l.owner&&!l.ask?"소유자가 매물로 등록하지 않은 건물입니다.":ecRow("매매가 + 운영금(감정가 5%)",money(l.price)+" + "+money(fund))+'<button data-act="buyLot">매입 · '+money(l.price+fund)+'</button>')+
  '<p>가상 거래 · 내 소유 '+c.owned.filter(v=>v[4]).length+'곳 · 수량 제한 없음 · 매각비 2% · 대출 및 운영금은 매도자 정산. 시세 범위를 벗어난 매물은 자동 취소됩니다.</p>'+
  (h.length?'<details><summary>최근 실거래 · 도시 최근 32건 중</summary>'+h.map(x=>ecRow(new Date(x[2]).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"}),money(x[1]))).join("")+'</details>':"");
  if($("hbInput").dataset.lot!==String(l.n)){$("hbInput").dataset.lot=String(l.n);$("hbInput").value=cityDigits(l.value)}
@@ -4030,7 +4065,7 @@ function drawEconomyBody(force=false){
   const locked=ecPage===3&&room.city?.blocks?.[hbLot];
   const factor=s?.factor??parcel?.factor??(i<5?1:[.82,1,1.22][(i+Math.floor(e.cycle/20))%3]),price=s?.value??Math.round(e.offers[i]*factor),fund=Math.ceil(price*.05);
   $("ecQuote").innerHTML='<h2>'+(parcel?cityName(parcel):ecSites[i][0])+'</h2><p>'+(parcel?hbZones[parcel.z]:ecSites[i][2])+(i>=5?" · HB-"+hbLot:"")+'</p>'+ecRow("현재 가치",money(price))+(s?
-  (s.lot?tax64(s,a):"")+ecRow("인수가 · 평가손익",money(s.basis)+" / "+ecSign(price-s.basis))+ecRow("운영금 · 회수 가능",money(s.fund)+" / "+money(Math.max(0,s.fund-s.debt)))+ecRow("대출 · 추가 한도",money(s.debt)+" / "+money(Math.max(0,Math.floor(s.value*(s.net<0||s.vacancy>.5?.10:s.fund-s.debt<s.value*.02?.15:.2))-s.debt)))+ecRow("다음 이자 예상",money(Math.ceil(s.debt*e.interest/12)))+ecRow("누적 영업손익",ecSign(s.net))+ecRow("다음 결산","약 "+ecNum((s.due-e.cycle)*15)+"초 후")+
+  (s.lot?tax64(s,a):"")+ecRow("인수가 · 평가손익",money(s.basis)+" / "+ecSign(price-s.basis))+ecRow("보유 현금",money(m.cash))+ecRow("운영금 · 회수 가능",money(s.fund)+" / "+money(Math.max(0,s.fund-s.debt)))+ecRow("대출 · 추가 한도",money(s.debt)+" / "+money(Math.max(0,Math.floor(s.value*(s.net<0||s.vacancy>.5?.10:s.fund-s.debt<s.value*.02?.15:.2))-s.debt)))+ecRow("다음 이자 예상",money(Math.ceil(s.debt*e.interest/12)))+ecRow("누적 영업손익",ecSign(s.net))+ecRow("다음 결산","약 "+ecNum((s.due-e.cycle)*15)+"초 후")+
   (s.income||s.cost?ecRow(ecPage===3?"임대료 수입":"매출",money(s.income))+ecRow(ecPage===3?"유지비":"영업 비용",money(s.cost))+ecRow(ecPage===3?"공실률":"미판매율",ecNum(s.vacancy*100)+"%")+ecRow("최근 순익",ecSign(s.income-s.cost)):"첫 결산 대기")+
   '<p>'+(ecPage===3?'임대료':'판매가')+' 설정 · 높일수록 수요 이탈 위험</p><div class="ecRow">'+["할인 −9%","표준","인상 +9%"].map((v,n)=>'<button data-act="policy" data-level="'+(n-1)+'" class="'+(s.policy===n-1?"on":"")+'">'+v+'</button>').join("")+'</div><p><button data-act="sellSite">매각 · '+money(Math.floor(price*.98)+s.fund-s.debt)+' 회수</button></p>':
   ecRow("초기 운영금 5%",money(fund))+'<p>약 5분마다 결산 · 매각비 2% · 운영금 적자 시 자산 상실</p><button data-act="take">인수 · '+money(price+fund)+'</button>');
@@ -4070,7 +4105,8 @@ $("econ").onclick=async ev=>{
   payload.lot=hbLot;payload.rev=room.city.rev;
   payload.price=act==="buyLot"?hbInfo(hbLot).price:btn.dataset.remove?0:cityRead("hbInput");
  }
- const label=ecPage===5?btn.textContent:(payload.lot&&room.city.blocks?.[hbLot]?.store&&!room.city.blocks[hbLot].lease?"직영 매장 · 재고 및 설비 전체 양도 포함\n":"")+(payload.lot&&room.city.blocks?.[hbLot]?.lease?.tenant?"기존 임대차 계약 및 잔여 기간 승계 · "+room.city.blocks[hbLot].lease.tenant+"\n":"")+(payload.lot?"HB-"+hbLot+" · "+(act==="listLot"&&payload.price?money(payload.price)+" · ":""):"")+(order?btn.textContent+" "+ecNum(qty)+" "+ecData[ecPick][2]+" · "+(limit?won(limit):"시장가"):""+(act==="cancel"?"주문 #"+id:ecSites[ecPick][0])+" "+btn.textContent+(["draw","fund","borrow","repay"].includes(act)?" "+money(qty):""));
+ guardQuote(payload);
+ const label=act==="buyLot"?"HB-"+hbLot+" · 매매가 "+money(payload.price)+" + 감정가 5% 운영금 "+money(Math.ceil(payload.guard.value*.05))+" = "+money(payload.price+Math.ceil(payload.guard.value*.05))+(room.city.blocks?.[hbLot]?.lease?.tenant?" · 임대차 승계 "+room.city.blocks[hbLot].lease.tenant:room.city.blocks?.[hbLot]?.store?" · 직영점 전체 양도":""):ecPage===5?btn.textContent:(payload.lot&&room.city.blocks?.[hbLot]?.store&&!room.city.blocks[hbLot].lease?"직영 매장 · 재고 및 설비 전체 양도 포함\n":"")+(payload.lot&&room.city.blocks?.[hbLot]?.lease?.tenant?"기존 임대차 계약 및 잔여 기간 승계 · "+room.city.blocks[hbLot].lease.tenant+"\n":"")+(payload.lot?"HB-"+hbLot+" · "+(act==="listLot"&&payload.price?money(payload.price)+" · ":""):"")+(order?btn.textContent+" "+ecNum(qty)+" "+ecData[ecPick][2]+" · "+(limit?won(limit):"시장가"):""+(act==="cancel"?"주문 #"+id:ecSites[ecPick][0])+" "+btn.textContent+(["draw","fund","borrow","repay"].includes(act)?" "+money(qty):""));
  if(!confirm(label+"\n가상 원화 계좌에 반영할까요?"))return;
  $("ecMsg").textContent="처리 중…";busy=true;const key=++epoch;
  try{

@@ -46,7 +46,7 @@ const raceOdds={win:8,pair:27,exact:55,triple:320};
 const oldOdds={win:7,pair:25,exact:50,triple:0};
 type Ticket={c?:number;uid:string;stake:number;a:number;b:number|null;kind:"win"|"pair"|"exact"|"triple";paid?:number};
 type Derby={track?:number;pool?:number;legs?:number[];odds?:typeof raceOdds;pace?:number;id:string;draw:number;seed:number;start:number;finish?:number;done?:number;order?:number[];bets:Ticket[]};
-type Player = {crossDue?:number;port?:Portfolio;ecoMark?:number;derbyLog?:(Omit<Ticket,"uid">&{round:string;at:number;refund:boolean;draw:number;order?:number[]})[];reels?:ReelReceipt[];styles?:StyleBag;spins?:SpinLog[]; flightCarry?:number;flights?:Flight[]; spotResults?:Results; contractResults?:Results; entries?:{cross?:boolean;at:number;symbol:string;side:string;price:number;quantity:number;margin:number;fee:number}[]; lastChat?:number; fundingLog?:{cross?:boolean;at:number;symbol:string;side:string;amount:number;rate:number}[]; buyFees?:Record<string,number>; adjustment?:number; publicPolicy?:number; lastWave?:string; out?:boolean; periods?:{day:number;week:number;daily:number;weekly:number}; retries?:number; lastFill?:number; admitted?:number; nextAt?:number;lastAt?:number;newsId?:string;target?:string;holdUntil?:number; lastBuys?:Record<string,number>;quick?:number; seed?:number;floor?:number;futuresCount?:number; fees?:number;liquidations?:number;requests?:string[]; positions?:Position[];settlements?:{cross?:boolean;entry?:number;entryFee?:number;funding?:number;orderId?:string;released?:number;credit?:number;cost?:number;left?:number;quantity?:number;price?:number;levels?:number;symbol:string;side:string;profit:number;reason:string;at:number}[]; userId:string; username:string; cash:number; holdings:Record<string,number>; avgCost?:Record<string,number>; realizedPnl?:number; joinedAt:number; trades:number };
+type Player = {economyNonce?:number;crossDue?:number;port?:Portfolio;ecoMark?:number;derbyLog?:(Omit<Ticket,"uid">&{round:string;at:number;refund:boolean;draw:number;order?:number[]})[];reels?:ReelReceipt[];styles?:StyleBag;spins?:SpinLog[]; flightCarry?:number;flights?:Flight[]; spotResults?:Results; contractResults?:Results; entries?:{cross?:boolean;at:number;symbol:string;side:string;price:number;quantity:number;margin:number;fee:number}[]; lastChat?:number; fundingLog?:{cross?:boolean;at:number;symbol:string;side:string;amount:number;rate:number}[]; buyFees?:Record<string,number>; adjustment?:number; publicPolicy?:number; lastWave?:string; out?:boolean; periods?:{day:number;week:number;daily:number;weekly:number}; retries?:number; lastFill?:number; admitted?:number; nextAt?:number;lastAt?:number;newsId?:string;target?:string;holdUntil?:number; lastBuys?:Record<string,number>;quick?:number; seed?:number;floor?:number;futuresCount?:number; fees?:number;liquidations?:number;requests?:string[]; positions?:Position[];settlements?:{cross?:boolean;entry?:number;entryFee?:number;funding?:number;orderId?:string;released?:number;credit?:number;cost?:number;left?:number;quantity?:number;price?:number;levels?:number;symbol:string;side:string;profit:number;reason:string;at:number}[]; userId:string; username:string; cash:number; holdings:Record<string,number>; avgCost?:Record<string,number>; realizedPnl?:number; joinedAt:number; trades:number };
 type LimitOrder = Stops & { automatic?:boolean; id:string; userId:string; symbol:string; side:"buy"|"sell"; price:number; quantity:number; remaining:number; createdAt:number };
 type Fill = { order?:string;fee?:number;basis?:number;entryFee?:number; source?:string; contract?:string; style?:string;impact?:number; id:string; userId:string; username:string; symbol:string; side:"buy"|"sell"; price:number; quantity:number; total:number; at:number };
 type Operation={moves?:{symbol:string;old:number;next:number}[];detail?:string;id:string;at:number;actor:string;code:string;symbol:string;kind:string;before:number;after:number;total:number;quantity:number};
@@ -2352,6 +2352,34 @@ export class GameRoom {
    if(path==="/economy"){
     const e=room.economy??=economy();
     const block=room.city?.blocks?.[body.lot];
+    // The account command number survives unrelated settlements. Older clients
+    // still require an exact snapshot. Never overwrite submitted prices.
+    if(body.guard!==undefined){
+     const g=body.guard,c=room.city!,n=body.lot;
+     if(!g||g.nonce!==(p.economyNonce||0))return fail("이미 처리된 요청이거나 다른 탭에서 거래했습니다. 내역을 확인하세요.",409);
+     if(g.cash!==Math.floor(p.cash))return fail("현금 잔액이 변경됐습니다. 금액을 다시 확인하세요.",409);
+     if(n!=null){
+      if(!Number.isSafeInteger(n)||n<1||n>=c.next)return fail("유효하지 않은 주소입니다.",409);
+      const owner=lotOwner(room,n),site=owner?.port?.sites.find(x=>x.lot===n);
+      if(g.version!==(c.versions?.[n]||0)||g.owner!==(owner?.username||""))return fail("이 주소의 소유자 또는 계약이 바뀌었습니다. 최신 공고를 확인하세요.",409);
+      if(g.terms!==JSON.stringify(publicBlocks(room,p.userId)[n]??null))return fail("입주·영업·공사 또는 신청 조건이 변경됐습니다.",409);
+      if(["buyLot","listLot","sellSite","auction","invite","build","repair","demolish","rebuild","bid","borrow"].includes(body.action)&&site&&g.value!==site.value)return fail("감정가가 변경됐습니다. 총액을 다시 확인하세요.",409);
+      if(body.action==="sellSite"&&site&&(g.fund!==site.fund||g.debt!==site.debt))return fail("운영금 또는 대출이 변경됐습니다.",409);
+      if(body.action==="buyLot"&&!site&&g.value!==body.price)return fail("매입가를 재확인하세요.",409);
+      if(body.action==="build"&&site&&g.cost!==Math.ceil(site.value*.15*clipCost(e)))return fail("공사비가 변경됐습니다.",409);
+      if(body.action==="supply"&&block?.store&&g.cost!==stockPrice(e,block.store.kind)*30*(block.store.scale||1))return fail("재고 조달 단가가 변경됐습니다.",409);
+      if(body.action==="dispatch"&&block?.store&&g.cost!==freight(c,e,n,body.target)*(block.store.scale||1))return fail("운송비가 변경됐습니다.",409);
+     }
+     if(body.action==="take"&&g.value!==e.offers[body.i])return fail("인수가가 변경됐습니다.",409);
+     if(body.action==="deposit"&&g.interest!==e.interest)return fail("예금 금리가 변경됐습니다.",409);
+     if(body.action==="sellSite"&&body.i<5&&g.value!==p.port?.sites.find(s=>s.i===body.i)?.value)return fail("기업 평가액이 변경됐습니다.",409);
+     if(["buy","sell"].includes(body.action)&&!body.limit&&Number.isInteger(body.i)&&e.quotes[body.i]){
+      let left=body.qty,total=0;
+      for(const {row:[price,size]} of levels(room,e,p.userId,body.i,body.action==="buy")){const v=Math.min(size,left);total+=price*v;left-=v}
+      if(total!==g.total||left!==g.left)return fail("시장가 체결 금액 또는 수량이 변경됐습니다. 호가를 다시 확인하세요.",409)
+     }
+     body.seq=p.port?.seq||0;body.rev=c.rev;body.cycle=e.cycle;
+    }
     if((block?.build||block?.family||block?.store?.handover)&&body.i>=5&&["sellSite","draw","borrow"].includes(body.action))return fail("공사·거주 계약 중에는 제한됩니다.",409);
     if(block?.sale&&body.i>=5&&["sellSite","borrow","draw"].includes(body.action))return fail("입찰 중에는 매각·추가 대출·인출 불가",409);
     if(block?.lease?.tenant&&["draw","borrow"].includes(body.action)&&body.i>=5)return fail("입주 중에는 건물 운영금 회수와 추가 대출이 제한됩니다.",409);
@@ -2359,6 +2387,10 @@ export class GameRoom {
     const error=body.town===true?townAction(room,p,body,budget):body.action==="listLot"||body.action==="buyLot"?cityTrade(room,p,e,body,budget):ecoAction(p,e,body,budget,room);
     if(!error&&body.action==="sellSite"&&body.lot)room.city!.rev++;
     if(error)return fail(error,409);
+    p.economyNonce=(p.economyNonce||0)+1;
+    if(Number.isSafeInteger(body.lot)&&body.lot>0&&body.lot<room.city!.next){
+     const v=room.city!.versions??={};v[body.lot]=(v[body.lot]||0)+1
+    }
     markTown(room);
     await this.persist(room);return json({room:await this.publicRoom(room,p.userId)});
    }
@@ -3031,7 +3063,7 @@ type Depth=[number,number][];
 type EconMarket={seq:number;cycle:number;demand:number;interest:number;event:string;offers:number[];
  quotes:{price:number;ref:number;history:number[];ask:Depth;bid:Depth;volume:number}[]};
 type EOrder={id:number;i:number;buy:boolean;limit:number;left:number;held:number;gross:number};
-type Site={levy?:number;lastTax?:number;wear?:number;metro?:boolean;built?:boolean;lot?:number;ask?:number;debt:number;factor:number;i:number;basis:number;value:number;fund:number;policy:number;vacancy:number;income:number;cost:number;net:number;due:number};
+type Site={land?:boolean;custom?:boolean;levy?:number;lastTax?:number;wear?:number;metro?:boolean;built?:boolean;lot?:number;ask?:number;debt:number;factor:number;i:number;basis:number;value:number;fund:number;policy:number;vacancy:number;income:number;cost:number;net:number;due:number};
 type Portfolio={taxDue?:number;taxPaid?:number;taxClock?:number;taxFloat?:number;routeUntil?:number;meals?:number;saving?:{principal:number;due:number;interest:number};seq:number;units:number[];basis:number[];orders:EOrder[];sites:Site[];log:(string|number)[][]};
 const portfolio=():Portfolio=>({seq:0,units:products.map(()=>0),basis:products.map(()=>0),orders:[],sites:[],log:[]});
 function quoteBook(ref:number,i:number){
@@ -3142,8 +3174,11 @@ function ecoAction(p:Player,e:EconMarket,b:any,free:number,r:Room){
    a.sites.push({i,debt:0,factor,value:price,basis:price,fund,policy:0,vacancy:0,income:0,cost:0,net:0,due:e.cycle+20});
    ecoLog(a,item[0],"인수 및 운영금",price+fund)
   }else if(!s)return "미보유 매물입니다.";
+  else if(s.land)return "빈 토지는 재건축 메뉴를 이용하세요.";
   else if(b.action==="sellSite"){
    if(s.ask)return "매물 등록을 먼저 취소하세요.";
+   if(s.land)return "토지는 재건축 후 건물과 함께 매각하세요.";
+   if(s.lot)preserveShell(r.city!,s);
    const paid=Math.max(0,Math.floor(s.value*.98)+s.fund-s.debt);
    flightTransfer(p,BigInt(paid)*100n);a.sites=a.sites.filter(x=>x!==s);ecoLog(a,item[0],"매각 · 운영금 포함",paid)
   }else if(b.action==="policy"&&[-1,0,1].includes(b.policy)){s.policy=b.policy;ecoLog(a,item[0],"가격 정책 변경",0)}
@@ -3196,6 +3231,9 @@ function advanceEconomy(room:Room){
  const spread=[.35*oil+.18*dollar,-.5*oil-.16*gas,-.25*li-.22*nd-.18*yen+.12*dollar,.25*gold+.2*silver+.28*cu-.22*oil,.28*euro-.22*gas,0,0,.14*dollar-.1*oil];
  const baseVac=[0,0,0,0,0,.05,.14,.1];
  e.offers=sites.map((item,i)=>Math.round(item[1]*clip(1+(e.demand-1)*(i===5?.25:.6)+.36*spread[i]-(e.interest-.035)*(i>=5?4:1),.35,2.4)));
+ for(const [id,s] of Object.entries(room.city?.vacant||{})){
+  s.value=Math.round(e.offers[s.i]*s.factor*(s.metro?(room.city?.growth?.[district(room.city,+id)]||1)*(1-(s.wear||0)):1))
+ }
  for(const p of players){
   const a=p.port!;
   if(a.saving&&a.saving.due<=e.cycle){
@@ -3221,13 +3259,14 @@ function advanceEconomy(room:Room){
   }
   for(const s of [...a.sites]){
    const i=s.i;
-   if(s.metro&&s.due<=e.cycle)s.wear=Math.min(.18,(s.wear||0)+.00025);
+   if(s.metro&&!s.land&&s.due<=e.cycle)s.wear=Math.min(.18,(s.wear||0)+.00025);
    s.value=Math.round(e.offers[i]*s.factor*(s.metro?(room.city?.growth?.[district(room.city,s.lot!)]||1)*(1-(s.wear||0)):1));
    if(s.lot&&!s.metro&&s.factor<100&&s.ask){delete s.ask;room.city!.rev++;ecoLog(a,"HB-"+s.lot,"종전 소액권 등록 해제",0)}
    if(s.ask&&(s.ask<s.value*.98||s.ask>s.value*1.25)){delete s.ask;room.city!.rev++;ecoLog(a,"HB-"+s.lot,"시세 범위 이탈 · 등록 취소",0)}
    if(s.debt>0&&s.value*.98+s.fund<=s.debt){
-    if(s.lot){clearBlock(room,s.lot);room.city!.rev++}a.sites=a.sites.filter(x=>x!==s);ecoLog(a,sites[i][0],"담보 부족 · 청산",0);continue
+    if(s.lot){if(!room.city!.blocks?.[s.lot]?.build)preserveShell(room.city!,s);clearBlock(room,s.lot);room.city!.rev++}a.sites=a.sites.filter(x=>x!==s);ecoLog(a,sites[i][0],"담보 부족 · 청산",0);continue
    }
+   if(s.land){if(s.due<=e.cycle)s.due=e.cycle+20;continue}
    if(s.due>e.cycle)continue;
    s.due+=20;
    const property=i>=5,base=sites[i][1]*s.factor,d=e.demand-1;
@@ -3256,7 +3295,7 @@ function advanceEconomy(room:Room){
    const profit=s.income-s.cost;
    s.net+=profit;s.fund+=profit;
    ecoLog(a,sites[i][0],property?"임대 결산":"사업 결산",profit);
-   if(s.fund<0||s.fund+s.value*.98<=s.debt){if(s.lot){clearBlock(room,s.lot);room.city!.rev++}a.sites=a.sites.filter(x=>x!==s);ecoLog(a,sites[i][0],"운영금 부족 · 폐업",0)}
+   if(s.fund<0||s.fund+s.value*.98<=s.debt){if(s.lot){if(!room.city!.blocks?.[s.lot]?.build)preserveShell(room.city!,s);clearBlock(room,s.lot);room.city!.rev++}a.sites=a.sites.filter(x=>x!==s);ecoLog(a,sites[i][0],"운영금 부족 · 폐업",0)}
   }
  }
  advanceBlocks(room,e);markTown(room);
@@ -3267,7 +3306,7 @@ function advanceEconomy(room:Room){
 // remain unavailable until the archived portfolio returns or is retired.
 type Household={cash:number;income:number;spend:number;district:number;name:string}
 type Works={goods:number;until:number;built:number;last:number}
-type City={firms?:Player[];agency?:Player;drops?:Record<number,{period:number;count:number}>;works?:Record<number,Works>;metro?:number;growth?:number[];plots?:number;people?:Household[];investor?:{cash:number;lots:number[]};zones?:{budget:number;flow:number;text:string}[];blocks?:Record<number,CityBlock>;next:number;rev:number;sleep:Record<string,number[]>;sales:[number,number,number][]};
+type City={versions?:Record<number,number>;vacant?:Record<number,Shell>;firms?:Player[];agency?:Player;drops?:Record<number,{period:number;count:number}>;works?:Record<number,Works>;metro?:number;growth?:number[];plots?:number;people?:Household[];investor?:{cash:number;lots:number[]};zones?:{budget:number;flow:number;text:string}[];blocks?:Record<number,CityBlock>;next:number;rev:number;sleep:Record<string,number[]>;sales:[number,number,number][]};
 function migrateCity(r:Room){
  if(!r.publicMarket)return false;
  let changed=!r.city;
@@ -3313,6 +3352,12 @@ function staff64(a:Player,t:Outlet,d:number){
 }
 function firms64(r:Room){return r.city?.agency?[r.city.agency,...(r.city.firms||[])]:[]}
 function cityActor(r:Room,id:string){return id==="@local"?r.city?.agency:r.players[id]}
+type Shell=Pick<Site,"i"|"factor"|"wear"|"built"|"custom"|"metro"|"value">;
+function preserveShell(c:City,s:Site){
+ if(!s.lot||s.land||(!s.metro&&s.factor<100))return;
+ const {i,factor,wear,built,custom,metro,value}=s;
+ (c.vacant??={})[s.lot]={i,factor,wear,built,custom,metro,value};
+}
 function cityView(r:Room,uid:string){
  if(!r.publicMarket||!r.city)return;
  const c=r.city,owned:[number,number,number,string,boolean,number,number,number,boolean?][]=[];
@@ -3320,7 +3365,9 @@ function cityView(r:Room,uid:string){
   if(s.lot)owned.push([s.lot,s.i,s.factor,p.userId===r.operator?"비공개":p.username,p.userId===uid,p.userId===r.operator?0:s.ask||0,s.value,s.wear||0])
  }
  for(const firm of firms64(r))for(const s of firm.port!.sites)owned.push([s.lot!,s.i,s.factor,firm.username,false,s.ask||0,s.value,s.wear||0,true]);
- return {routes:cityRoutes(r,uid),works:c.works,pulse:districtPulse(c,r.economy?.cycle||0),metro:c.metro,growth:c.growth,people:c.people,plots:c.plots,investors:c.investor?.lots||[],zones:c.zones,blocks:publicBlocks(r,uid),rev:c.rev,owned,locked:Object.values(c.sleep).flat(),sales:c.sales}
+ const structures:Record<number,{land?:boolean;custom?:boolean;built?:boolean}>={};
+ for(const p of [...Object.values(r.players),...firms64(r)])for(const s of p.port?.sites||[])if(s.lot&&(s.land||s.custom||s.built))structures[s.lot]={land:s.land,custom:s.custom,built:s.built};
+ return {structures,vacant:c.vacant,versions:c.versions,nonce:r.players[uid]?.economyNonce||0,routes:cityRoutes(r,uid),works:c.works,pulse:districtPulse(c,r.economy?.cycle||0),metro:c.metro,growth:c.growth,people:c.people,plots:c.plots,investors:c.investor?.lots||[],zones:c.zones,blocks:publicBlocks(r,uid),rev:c.rev,owned,locked:Object.values(c.sleep).flat(),sales:c.sales}
 }
 function metroSpec(k:number){
  const z=Math.floor(k/72),j=k%72,t=(j*37+z*19)%71;
@@ -3355,6 +3402,7 @@ function cityTrade(r:Room,p:Player,e:EconMarket,b:any,free:number){
  if(block?.lease?.tenant===p.userId)return "본인 임차 계약을 먼저 종료하세요.";
  const seller=lotOwner(r,n);
  const old=seller?.port?.sites.find(s=>s.lot===n);
+ if(old?.land)return "철거한 토지는 재건축이 필요합니다.";
  if(seller&&seller.userId===r.operator)return "거래 불가";
  if(b.action==="listLot"){
   if(!old||seller!==p)return "소유자만 등록할 수 있습니다.";
@@ -3365,9 +3413,10 @@ function cityTrade(r:Room,p:Player,e:EconMarket,b:any,free:number){
   const mz=metroZone(c,n);
   if(seller===p)return "이미 내 소유입니다.";
   if(old&&!old.ask)return "소유자가 매물로 등록하지 않았습니다.";
-  if(!old&&n>144&&mz<0)return "분양 대상이 아닙니다. 빈 부지는 신축 메뉴를 이용하세요.";
+  const shell=c.vacant?.[n];
+  if(!old&&!shell&&n>144&&mz<0)return "분양 대상이 아닙니다. 빈 부지는 신축 메뉴를 이용하세요.";
   if(old&&!old.metro&&old.factor<100)return "종전 소액 이용권은 시장에 반환만 가능합니다.";
-  const {i,factor}=old||(mz>=0?metroSpec(n-c.metro!):lotSpecs(n)),value=old?.value??Math.round(e.offers[i]*factor*(c.growth?.[district(c,n)]||1)),price=old?.ask||value;
+  const {i,factor}=old||shell||(mz>=0?metroSpec(n-c.metro!):lotSpecs(n)),value=old?.value??shell?.value??Math.round(e.offers[i]*factor*(c.growth?.[district(c,n)]||1)),price=old?.ask||value;
   const fund=Math.ceil(value*.05),paid=Math.floor(price*.98)+(old?old.fund-old.debt:0);
   if(price!==b.price||price<value*.98||price>value*1.25)return "매매가가 바뀌었습니다. 다시 확인하세요.";
   if(paid<0)return "매도자 담보가 부족합니다.";
@@ -3381,7 +3430,9 @@ function cityTrade(r:Room,p:Player,e:EconMarket,b:any,free:number){
   if(c.investor?.lots.includes(n)){c.investor.lots=c.investor.lots.filter(x=>x!==n);c.investor.cash+=price}
   if(block?.lease)delete block.lease.renew;
   if(block?.store&&!block.lease){delete block.store.dispatch;delete block.store.quote;delete block.store.promo;block.store.boss=p.userId;block.store.profit=0;block.store.tax=0;block.store.sales=0;block.store.cost=0}
-  a.sites.push({metro:!old||old.metro,wear:old?.wear,built:old?.built,lot:n,i,factor,basis:price,value,fund,debt:0,policy:0,vacancy:0,income:0,cost:0,net:0,due:e.cycle+20});
+  const source=old||shell;
+  if(shell)delete c.vacant![n];
+  a.sites.push({metro:source?source.metro:true,wear:source?.wear,built:source?.built,custom:source?.custom,lot:n,i,factor,basis:price,value,fund,debt:0,policy:0,vacancy:0,income:0,cost:0,net:0,due:e.cycle+20});
   c.sales.unshift([n,price,Date.now()]);c.sales.length=Math.min(32,c.sales.length);
   ecoLog(a,"HB-"+n,"매입 · 운영금 포함",price+fund)
  }
@@ -3471,7 +3522,7 @@ function settleBid(r:Room,n:number,z:CityBlock,s:Site){
  }
  const paid=Math.floor(sale.price*.98)+s.fund-s.debt;
  cashMove(owner,paid);owner.port!.sites=owner.port!.sites.filter(v=>v!==s);
- a.sites.push({metro:s.metro,wear:s.wear,built:s.built,lot:n,i:s.i,factor:s.factor,value:s.value,basis:sale.price,fund:sale.fund,debt:0,policy:0,vacancy:0,income:0,cost:0,net:0,due:r.economy!.cycle+20});
+ a.sites.push({metro:s.metro,wear:s.wear,built:s.built,custom:s.custom,lot:n,i:s.i,factor:s.factor,value:s.value,basis:sale.price,fund:sale.fund,debt:0,policy:0,vacancy:0,income:0,cost:0,net:0,due:r.economy!.cycle+20});
  if(z.lease)delete z.lease.renew;
  houseLog(owner,n,"협의·경매 매각 정산",paid);houseLog(buyer,n,"예치금으로 소유권 이전",sale.price);
  const c=r.city!;c.sales.unshift([n,sale.price,Date.now()]);c.sales.length=Math.min(c.sales.length,32);
@@ -3554,6 +3605,7 @@ function townAction(r:Room,p:Player,b:any,free:number){
   c.rev++;return ""
  }
  if(action==="develop"){
+  if(c.vacant?.[n])return "건물이 남아 있습니다. 매매 화면에서 매입하세요.";
   if(!c.plots||n<c.plots||n>=c.plots+12||lotOwner(r,n)||Object.values(c.sleep).some(ids=>ids.includes(n))||
     ![5,6,7].includes(b.kind))return "부지 또는 용도를 확인하세요.";
   const i=b.kind,factor=(.8+.04*((n-c.plots)%6))*[2800,4200,2100][i-5],value=Math.round(e.offers[i]*factor*(c.growth?.[district(c,n)]||1)),fund=Math.ceil(value*.05);
@@ -3572,6 +3624,30 @@ function townAction(r:Room,p:Player,b:any,free:number){
  const spend=(x:number)=>townCash(r,p)>=x&&cashMove(p,-x);
  const error="조건, 권한, 신청 상태 또는 사용 가능 잔액을 확인하세요.";
  let text="",amount=0;
+ if(action==="demolish"||action==="rebuild"){
+  if(!own||!s.metro||metroZone(c,n)>=0&&metroSpec(n-c.metro!).unit)return "통건물 소유자만 가능합니다.";
+  if(s.ask||z.sale||l||t||s.debt||z.build||z.family||s.fund<0)return "공사·임대·매장·고용·매물과 대출을 먼저 정리하세요.";
+  if(!b.guard||b.confirm!==true)return "주소와 비용 확인이 필요합니다.";
+  if(action==="demolish"){
+   if(s.land)return "이미 철거한 토지입니다.";
+   const cost=Math.ceil(s.value*.025);
+   if(b.cost!==cost||!spend(cost))return "철거비 변경 또는 가용 현금 부족";
+   const land=Math.round(s.value*.4);
+   s.factor=land/(e.offers[s.i]*(c.growth?.[district(c,n)]||1));s.value=land;
+   s.land=true;s.built=false;s.wear=0;s.vacancy=1;s.income=s.cost=0;
+   houseLog(p,n,"철거 · 토지와 운영금 유지",cost)
+  }else{
+   if(!s.land||![5,6,7].includes(b.kind))return "소유한 빈 토지와 신축 용도를 확인하세요.";
+   const base=Math.ceil(s.value*[1.5,1.95,1.3][b.kind-5]),cost=Math.ceil(base*clipCost(e));
+   if(b.cost!==cost||!spend(cost))return "재건축비 변경 또는 가용 현금 부족";
+   delete s.land;s.custom=true;s.i=b.kind;s.basis+=cost;s.value+=base;
+   s.factor=s.value/(e.offers[s.i]*(c.growth?.[district(c,n)]||1));
+   s.due=e.cycle+20;blocks[n]={fresh:true,build:e.cycle+[40,60,80][b.kind-5]};
+   houseLog(p,n,"재건축 착공 · 토지비 제외",cost)
+  }
+  c.rev++;return ""
+ }
+ if(s.land)return "빈 토지는 재건축 후 이용하세요.";
  if(s.ask&&own&&t?.boss===uid)return "매도를 먼저 취소하세요.";
  const sale=z.sale,scale=s.metro&&n>144?1000:1;
  if((action==="auction"||action==="invite"||action==="build")&&!s.metro&&s.factor<100)return "종전 이용권은 증축·신규 매매 불가";
