@@ -148,3 +148,20 @@ try{
  assert.ok(!(await state('buyer')).me.port.sites.some(s=>s.lot===n))
  console.log("PASS workout",offer)
 }finally{Math.random=savedRandom}
+
+// Direct sale transfers the shop and lease only, including existing equipment.
+n=first+1
+await run("buyer",await q("buyer","openShop",{kind:0,name:"온기커피"}))
+const direct=await q("buyer","listShop",{price:20000000,recipient:"seller",confirm:true})
+await run("buyer",direct)
+const bystander=await q("other","buyShop",{confirm:true})
+assert.ok(!bystander.guard.terms.includes('"target":"seller"'))
+await run("other",bystander,false)
+const agreed=await q("seller","buyShop",{confirm:true})
+await run("seller",agreed)
+await run("seller",agreed,false)
+const check=await state("seller")
+assert.equal(check.city.blocks[n].store.boss,"seller")
+assert.equal(check.city.owned.find(x=>x[0]===n)[3],"buyer")
+assert.equal(check.me.cash,agreed.guard.cash-check.city.blocks[n].lease.deposit-20000000)
+console.log("PASS named takeover")
