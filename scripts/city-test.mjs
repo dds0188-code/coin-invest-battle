@@ -395,6 +395,14 @@ try{
  assert.equal(payment.paid,payment.bill+bill.taxDue)
  assert.equal(payment.before-payment.after,payment.paid)
  console.log('tax recovery',payment)
+ const fork=structuredClone(db.get("room"))
+ await cycle(240)
+ const recap=await get(3)
+ const hour=recap.me.port.rents.filter(x=>recap.economy.cycle-x.cycle<240)
+ assert.equal(hour.filter(x=>x.kind==="보유세").length,14*12)
+ assert.equal(hour.filter(x=>x.kind==="건물").length,14*12)
+ console.log('PASS 14 titles',hour.length)
+ db.set('room',fork);game=new GameRoom({storage},{})
  const snapshot=db.get("room")
  snapshot.city.firms[0].cash=200000000000
  snapshot.economy.cycle=20*Math.ceil(snapshot.economy.cycle/20)+19

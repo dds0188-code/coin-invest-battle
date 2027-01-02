@@ -103,3 +103,48 @@ assert.equal((await state('buyer')).me.port.rents.find(x=>x.kind==='전세').cas
 await run('other',await q('other','moveOut'))
 assert.equal((await state('other')).me.cash,balance)
 console.log('deposit return',bond)
+
+// Two independent titles on the same block. Never join across an arterial road.
+const scene=db.get('room'),actor=scene.players.buyer
+const first=scene.city.metro+2
+for(const id of [first,first+1,first+2]){
+ assert.ok(!scene.city.blocks[id])
+ actor.port.sites.push({lot:id,metro:true,custom:true,land:true,value:2e9,i:5,basis:2e9,factor:1200,debt:0,fund:1e9,policy:0,due:scene.economy.cycle+20,income:0,cost:0,net:0,vacancy:1})
+}
+reset()
+const campusCost=Math.ceil(7800000000*clip(scene.economy)*.95)
+const plan={target:first+1,confirm:true,cost:campusCost,value:2e9,other:2e9}
+n=first+1
+await run('buyer',await q('buyer','campus',{...plan,target:first+2}),false)
+n=first
+const campus=await q('buyer','campus',plan),balance0=(await state('buyer')).me.cash
+await run('other',await q('other','campus',plan),false)
+await run('buyer',campus)
+await run('buyer',campus,false)
+assert.equal((await state('buyer')).me.cash,balance0-campusCost)
+await advance(100);reset()
+const cityBuilt=await state('buyer')
+for(const id of [first,first+1]){
+ assert.ok(!cityBuilt.city.blocks[id]?.build)
+ assert.ok(cityBuilt.me.port.sites.some(s=>s.lot===id&&s.i===6&&!s.land))
+}
+assert.ok(cityBuilt.city.pulse.every(x=>x.power>=.78&&x.power<=1.22))
+console.log('PASS combined build',first,campusCost)
+const loan=await q('buyer','borrow',{town:false,qty:100000000})
+await run('buyer',loan)
+const offer=Math.floor(loan.guard.value*1.11)
+const request=await q('buyer','workout',{confirm:true,bid:offer})
+await run('buyer',request)
+await run('buyer',request,false)
+await run('other',await q('other','bid',{bid:offer}),false)
+const savedRandom=Math.random
+try{
+ Math.random=()=>.5
+ await advance(20);reset()
+ assert.ok(!(await state('buyer')).city.blocks[n].sale.notice)
+ await run('other',await q('other','bid',{bid:offer}))
+ await advance(20);reset()
+ assert.ok((await state('other')).me.port.sites.some(s=>s.lot===n&&!s.debt))
+ assert.ok(!(await state('buyer')).me.port.sites.some(s=>s.lot===n))
+ console.log("PASS workout",offer)
+}finally{Math.random=savedRandom}
